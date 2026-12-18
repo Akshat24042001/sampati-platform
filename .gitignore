@@ -14,3 +14,4 @@ secrets/
 node_modules/
 sampati.egg-info/
 .venv-export/
+local/
