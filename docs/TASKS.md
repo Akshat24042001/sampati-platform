@@ -32,7 +32,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: on 20 frames, ONNX boxes match PyTorch boxes within 1 pixel and scores within 0.01. Runtime `pyproject.toml` has no torch.
 - Who: Sonnet (Opus if parity fails twice)
 
-### P1-05 [ ] Detector
+### P1-05 [x] Detector
 - Goal: `Detector` interface, ONNX detector (provider order from config), person class only, confidence and smallest size filters, ignore areas, `FakeDetector`.
 - Files: `vision/detect/base.py`, `vision/detect/onnx_detector.py`, `vision/detect/fake.py`, `vision/detect/tests/test_detect.py`
 - B: 2, 4.2. R: R10, R11, R15
@@ -88,7 +88,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: D6 updated with the real flags and a verdict.
 - Who: Haiku
 
-### P1-14 [ ] Camera import and recorder playback test
+### P1-14 [~] Camera import and recorder playback test
 - Goal: import camera addresses and logins from cam-era's encrypted store (data only, no cam-era code) into Sampati's own encrypted store without printing them; record a 10-minute clip from "Office floor" sub stream; with Akshat's view-only recorder login from `.env`, confirm 192.168.1.200 is the recorder, list recorded ranges (ISAPI search), play back 5 minutes over RTSP, and measure: playback speed vs real time, stream size and codec, key frame spacing, clock offset of recorder and cameras. Read only, no settings changed, at most one login attempt per device.
 - Files: `tools/import_cameras.py`, `tools/record_clip.py`, `tools/recorder_probe.py`, `docs/benchmarks/recorder-<date>.md`, tests with fake responses
 - B: 3.5, 2.4. R: R53, R56, R60

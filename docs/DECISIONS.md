@@ -146,6 +146,17 @@ Zones, boxes and points use normalised coordinates, so a zone stays right when a
 ## D19. Licence allowlist: scipy and matplotlib
 The licence check reads full licence texts, so it flags packages that only mention GPL for a bundled part. scipy bundles libgfortran (GPL-3.0 with the GCC Runtime Library Exception, which permits closed programs). matplotlib's text names FreeType, dual licensed FTL or GPL-2.0, used under FTL. Both come in through `trackers` and `supervision`, are allowed with these reasons in `tools/licence_allowlist.json`, and stay out of any other exception. Not legal advice; recheck before the first paid site.
 
+## D20. Office cameras as measured (P1-14, `docs/benchmarks/cameras-2026-12-18.md`)
+- Sub and main streams are both HEVC (H.265) 1920x1080, 25 fps, about 1.9 Mbit/s, key frame every 4 s. A normal sub stream is H.264 at about 640x360. So decoding costs 4 to 9 times more than needed, and browsers cannot play it (B 3.4). Sampati never changes camera settings; Akshat may set the sub stream to H.264, 640x360 or 704x576, 5 to 10 fps on his own office cameras. For clients, the camera wizard (P3-01) shows this as a plain fix.
+- Clocks: Entrance and Office floor read 1970 (reset, likely by a power cut, no NTP). The other three run 30 to 42 s behind this PC. So camera on-screen clocks and timestamps cannot be trusted; Sampati stamps frames with the box clock, and the catch-up clock correction (B 3.5 rule 8) is needed.
+- Hikvision reports its zone as "CST+5:30:00" meaning UTC+5:30 (opposite of POSIX sign). The probe reads it that way.
+- Cameras drop a stream when too many connections are open at once. Sampati opens one connection per camera stream and shares it (go2rtc later); probes must not run while recording.
+
+## D21. Detector on this PC (P1-05)
+- `onnxruntime-gpu[cuda,cudnn]==1.32.0` with `onnxruntime.preload_dlls()` on Windows; without it CUDA silently falls back to CPU. The detector checks the active provider and logs it.
+- TF32 off on CUDA (scores drifted up to 0.2 with it on). Resize in float32 (uint8 resize shifted scores about 0.05).
+- Rough time per 1080p frame including preprocessing: Nano 188 ms CPU, 52 ms CUDA; Small 374 ms CPU, 67 ms CUDA. Far over the 15 ms target. P1-11 splits decode, preprocessing and inference to find where the time goes.
+
 ## Blueprint review (Phase 0 challenges, with fixes)
 | B | Problem | Fix |
 |---|---|---|
