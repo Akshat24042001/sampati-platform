@@ -118,6 +118,9 @@ With no internet, a public domain's DNS may not resolve on site. Recommend Caddy
 - Late high-severity alerts are sent one by one, marked late. Other late findings go in one summary.
 - SMS and phone calls: later channels (P5-09), designed for now by keeping the channel interface small.
 
+## D18. Positions in 0 to 1 frame coordinates; Unknown carries no number
+Zones, boxes and points use normalised coordinates, so a zone stays right when a camera switches between sub and main stream or its resolution changes. Detectors convert pixels once. `ZoneCount` refuses a number when the state is Unknown and refuses a missing number otherwise, so "can't see" can never be stored as 0 (B 1.2 rule 1). Rejected: pixel coordinates (break on any resolution change).
+
 ## Blueprint review (Phase 0 challenges, with fixes)
 | B | Problem | Fix |
 |---|---|---|

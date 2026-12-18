@@ -11,7 +11,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: `py -3.12 tools/check.py` exits 0; a test feeding a fake GPL package makes the licence check fail; import-linter rule "vision must not import backend" exists.
 - Who: Sonnet
 
-### P1-02 [ ] Shared types
+### P1-02 [x] Shared types
 - Goal: Pydantic types for Frame meta, Detection, Track, ZoneDef (polygon, min, max), ZoneCount, CameraHealth (Healthy, Unknown + reason).
 - Files: `contracts/vision.py`, `contracts/tests/test_vision.py`
 - B: 3.2, 3.3. R: R1, R2
