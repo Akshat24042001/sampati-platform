@@ -1,1 +1,12 @@
-{"allowed": []}
+{
+  "allowed": [
+    {
+      "package": "scipy",
+      "reason": "BSD-3-Clause. Licence text also lists bundled libgfortran under GPL-3.0 with the GCC Runtime Library Exception, which allows closed programs. Pulled in by trackers and supervision. DECISIONS D19."
+    },
+    {
+      "package": "matplotlib",
+      "reason": "Matplotlib licence (PSF-based). Licence text mentions bundled FreeType, dual licensed FTL or GPL-2.0; we use it under FTL. Pulled in by supervision. DECISIONS D19."
+    }
+  ]
+}

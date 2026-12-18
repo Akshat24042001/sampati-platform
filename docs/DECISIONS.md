@@ -121,6 +121,9 @@ With no internet, a public domain's DNS may not resolve on site. Recommend Caddy
 ## D18. Positions in 0 to 1 frame coordinates; Unknown carries no number
 Zones, boxes and points use normalised coordinates, so a zone stays right when a camera switches between sub and main stream or its resolution changes. Detectors convert pixels once. `ZoneCount` refuses a number when the state is Unknown and refuses a missing number otherwise, so "can't see" can never be stored as 0 (B 1.2 rule 1). Rejected: pixel coordinates (break on any resolution change).
 
+## D19. Licence allowlist: scipy and matplotlib
+The licence check reads full licence texts, so it flags packages that only mention GPL for a bundled part. scipy bundles libgfortran (GPL-3.0 with the GCC Runtime Library Exception, which permits closed programs). matplotlib's text names FreeType, dual licensed FTL or GPL-2.0, used under FTL. Both come in through `trackers` and `supervision`, are allowed with these reasons in `tools/licence_allowlist.json`, and stay out of any other exception. Not legal advice; recheck before the first paid site.
+
 ## Blueprint review (Phase 0 challenges, with fixes)
 | B | Problem | Fix |
 |---|---|---|

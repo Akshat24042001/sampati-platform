@@ -1,0 +1,152 @@
+import time
+from datetime import UTC, datetime
+
+from contracts.vision import Box, Point, ZoneDef, ZoneState
+from vision.clock import FakeClock
+from vision.zones.counter import (
+    MedianSmoother,
+    ZoneCounter,
+    combine_cameras,
+    drop_ignored,
+    raw_count,
+    zone_state,
+)
+from vision.zones.geometry import point_in_polygon
+
+START = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+def sq(x1: float, y1: float, x2: float, y2: float) -> list[Point]:
+    return [Point(x=x1, y=y1), Point(x=x2, y=y1), Point(x=x2, y=y2), Point(x=x1, y=y2)]
+
+
+def zone(min_people: int = 1, max_people: int | None = None, cams: tuple[str, ...] = ("a",)) -> ZoneDef:
+    return ZoneDef(
+        zone_id="z",
+        name="Z",
+        polygon=tuple(sq(0.2, 0.2, 0.8, 0.8)),
+        camera_ids=cams,
+        min_people=min_people,
+        max_people=max_people,
+    )
+
+
+def person(cx: float, bottom: float) -> Box:
+    return Box(x1=cx - 0.02, y1=bottom - 0.1, x2=cx + 0.02, y2=bottom)
+
+
+def test_geometry_edge_vertex_outside() -> None:
+    poly = sq(0.2, 0.2, 0.8, 0.8)
+    assert point_in_polygon(Point(x=0.5, y=0.8), poly)  # on the line
+    assert point_in_polygon(Point(x=0.2, y=0.2), poly)  # vertex
+    assert point_in_polygon(Point(x=0.5, y=0.5), poly)
+    assert not point_in_polygon(Point(x=0.9, y=0.5), poly)
+    assert not point_in_polygon(Point(x=0.5, y=0.81), poly)
+
+
+def test_concave_polygon() -> None:
+    poly = [
+        Point(x=0.0, y=0.0),
+        Point(x=1.0, y=0.0),
+        Point(x=1.0, y=1.0),
+        Point(x=0.5, y=0.2),
+        Point(x=0.0, y=1.0),
+    ]
+    assert point_in_polygon(Point(x=0.1, y=0.5), poly)
+    assert not point_in_polygon(Point(x=0.5, y=0.6), poly)  # in the notch
+
+
+def test_foot_on_zone_line_counts() -> None:
+    assert raw_count([person(0.5, 0.8)], zone()) == 1
+
+
+def test_two_overlapping_people_both_counted() -> None:
+    a = Box(x1=0.40, y1=0.3, x2=0.50, y2=0.6)
+    b = Box(x1=0.42, y1=0.3, x2=0.54, y2=0.62)
+    assert raw_count([a, b], zone()) == 2
+
+
+def test_ignore_areas() -> None:
+    boxes = [person(0.3, 0.5), person(0.6, 0.5)]
+    kept = drop_ignored(boxes, [sq(0.5, 0.4, 0.7, 0.6)])
+    assert kept == [boxes[0]]
+
+
+def test_hidden_feet_known_limitation() -> None:
+    # Known limitation: a person standing in the zone behind a machine has the box cut at the
+    # machine edge, so the "foot" is the visible bottom. Current behaviour: counted where the
+    # visible bottom is. Here the visible bottom (0.85) is outside a zone ending at 0.8.
+    z = zone()
+    real_feet_inside = Box(x1=0.4, y1=0.5, x2=0.5, y2=0.75)
+    cut_at_machine_edge = Box(x1=0.4, y1=0.5, x2=0.5, y2=0.85)
+    assert raw_count([real_feet_inside], z) == 1
+    assert raw_count([cut_at_machine_edge], z) == 0
+
+
+def test_one_missed_frame_does_not_change_count() -> None:
+    clock = FakeClock(START)
+    s = MedianSmoother(2.0)
+    for c in (1, 1, 0, 1, 1):
+        s.add(clock.now(), c)
+        clock.advance(0.2)
+    assert s.value(clock.now()) == 1
+
+
+def test_window_expiry_gives_none() -> None:
+    clock = FakeClock(START)
+    s = MedianSmoother(2.0)
+    s.add(clock.now(), 3)
+    assert s.value(clock.now()) == 3
+    clock.advance(2.0)  # sample at exactly now - window is outside (open edge)
+    assert s.value(clock.now()) is None
+
+
+def test_combine_cameras() -> None:
+    assert combine_cameras({"a": 2, "b": 1}) == (2, False)
+    assert combine_cameras({"a": None, "b": 1}) == (1, True)
+    assert combine_cameras({"a": None, "b": None}) == (None, False)
+
+
+def test_zone_state_thresholds() -> None:
+    z = zone(min_people=2, max_people=4)
+    assert zone_state(None, z) == ZoneState.UNKNOWN
+    assert zone_state(0, z) == ZoneState.EMPTY
+    assert zone_state(1, z) == ZoneState.SHORT
+    assert zone_state(2, z) == ZoneState.COVERED
+    assert zone_state(4, z) == ZoneState.COVERED
+    assert zone_state(5, z) == ZoneState.OVER_LIMIT
+    danger = zone(min_people=0, max_people=0)
+    assert zone_state(0, danger) == ZoneState.COVERED
+    assert zone_state(1, danger) == ZoneState.OVER_LIMIT
+
+
+def test_zone_counter_unknown_and_partly_seen() -> None:
+    clock = FakeClock(START)
+    zc = ZoneCounter(zone(cams=("a", "b")), 2.0)
+    zc.observe("a", clock.now(), [person(0.5, 0.5)])
+    zc.observe("b", clock.now(), None)
+    snap = zc.snapshot(clock.now())
+    assert snap.count == 1 and snap.partly_seen and snap.state == ZoneState.COVERED
+    zc.observe("a", clock.now(), None)
+    snap = zc.snapshot(clock.now())
+    assert snap.count is None and snap.state == ZoneState.UNKNOWN
+
+
+def test_zone_counter_two_cameras_never_add() -> None:
+    clock = FakeClock(START)
+    zc = ZoneCounter(zone(cams=("a", "b")), 2.0)
+    zc.observe("a", clock.now(), [person(0.4, 0.5), person(0.6, 0.5)])
+    zc.observe("b", clock.now(), [person(0.4, 0.5)])
+    assert zc.snapshot(clock.now()).count == 2
+
+
+def test_one_simulated_hour_is_fast() -> None:
+    clock = FakeClock(START)
+    zc = ZoneCounter(zone(), 2.0)
+    boxes = [person(0.5, 0.5)]
+    t0 = time.perf_counter()
+    for _ in range(3600 * 5):
+        zc.observe("a", clock.now(), boxes)
+        zc.snapshot(clock.now())
+        clock.advance(0.2)
+    assert time.perf_counter() - t0 < 1.0

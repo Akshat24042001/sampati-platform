@@ -46,7 +46,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: synthetic box moving across 50 frames keeps one ID.
 - Who: Sonnet
 
-### P1-07 [ ] Zones, smoothing, clock
+### P1-07 [x] Zones, smoothing, clock
 - Goal: foot point, point-in-polygon (edge counts inside), per-zone count, median smoothing window, two-camera higher healthy count, injected clock.
 - Files: `vision/zones/geometry.py`, `vision/zones/counter.py`, `vision/clock.py`, `vision/zones/tests/test_zones.py`
 - B: 3.2, 3.3, 11.1. R: R12, R13, R14, R18, R1
@@ -67,7 +67,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: integration test with FakeDetector gives the expected CSV; real run on a sample clip finishes and writes the CSV.
 - Who: Sonnet
 
-### P1-10 [ ] Hand count template and scorer
+### P1-10 [x] Hand count template and scorer
 - Goal: generate a blank hand-count CSV per block; score predicted vs hand counts by rule A3.
 - Files: `tools/label_template.py`, `tools/score.py`, `tools/tests/test_score.py`
 - B: 11. R: R16
