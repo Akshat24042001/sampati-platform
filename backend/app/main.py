@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
 
@@ -10,6 +13,9 @@ from backend.app.core.errors import register_error_handlers
 from backend.app.core.logging import CorrelationMiddleware, configure_logging
 from backend.app.core.responses import ok
 from backend.app.modules.access.router import router as auth_router
+from backend.app.modules.incidents.router import router as incidents_router
+from backend.app.modules.live.hub import make_hub
+from backend.app.modules.live.router import router as live_router
 from backend.app.modules.logs.router import router as logs_router
 from backend.app.modules.settings.router import router as settings_router
 
@@ -23,15 +29,29 @@ async def health() -> JSONResponse:
     return ok({"status": "ok"})
 
 
-def create_app() -> FastAPI:
+def create_app(live_database: str | None = None) -> FastAPI:
+    """`live_database` points the live channel at another database (tests)."""
     configure_logging(get_settings().log_level)
-    app = FastAPI(title="Sampati", docs_url=None, redoc_url=None)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        hub = make_hub(live_database)
+        await hub.start()
+        app.state.live_hub = hub
+        try:
+            yield
+        finally:
+            await hub.stop()
+
+    app = FastAPI(title="Sampati", docs_url=None, redoc_url=None, lifespan=lifespan)
     register_error_handlers(app)
     app.add_middleware(CorrelationMiddleware)
     app.include_router(router)
     app.include_router(auth_router, prefix=API_PREFIX)
     app.include_router(logs_router, prefix=API_PREFIX)
     app.include_router(settings_router, prefix=API_PREFIX)
+    app.include_router(incidents_router, prefix=API_PREFIX)
+    app.include_router(live_router, prefix=API_PREFIX)
     return app
 
 

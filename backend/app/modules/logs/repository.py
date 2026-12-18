@@ -31,3 +31,20 @@ async def list_entries(
     rows = (await session.scalars(query)).all()
     total = (await session.scalar(count)) or 0
     return rows, total
+
+
+async def has_key(
+    session: AsyncSession, *, action: str, entity_type: str, entity_id: str, idempotency_key: str
+) -> bool:
+    """True when an entry for this action on this entity was saved with this idempotency key."""
+    query = (
+        select(AuditLog.id)
+        .where(
+            AuditLog.action == action,
+            AuditLog.entity_type == entity_type,
+            AuditLog.entity_id == entity_id,
+            AuditLog.new_value["idempotency_key"].as_string() == idempotency_key,
+        )
+        .limit(1)
+    )
+    return (await session.scalar(query)) is not None

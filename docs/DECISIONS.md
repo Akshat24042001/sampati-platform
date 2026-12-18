@@ -40,7 +40,7 @@ Each entry: choice, reason, rejected, version, licence. Versions checked on 18 D
 |---|---|---|
 | next | 16.5.3 | MIT |
 | react | 19.3.1 | MIT |
-| typescript | 7.1.2 | Apache-2.0. Next 16 support for TypeScript 7 not verified; pin the range Next documents |
+| typescript | 5.9.3 (was 7.1.2) | Apache-2.0. Changed at scaffold (P2-11): openapi-typescript 7.13.0 needs the TypeScript 5 compiler API (peer `^5.x`) and crashes on 7.1.2. 5.9.3 works with Next 16.5.3 build and `tsc --noEmit` |
 | tailwindcss | 4.3.5 | MIT |
 | shadcn (CLI) | 4.24.1 | MIT |
 | @tanstack/react-query | 5.108.8 | MIT |
@@ -130,7 +130,7 @@ Research behind it (community sources, so treat as "to verify on our recorder" i
 Akshat's rule: nothing in Sampati follows cam-era's design, code, models, settings or measurements. The only things taken from it are camera names, addresses, ports, stream paths and logins. Logins are read once by an import tool that calls the Windows data protection API directly (no cam-era code imported), and are then stored Sampati's own way (B 6.1: encrypted, key outside the database). Everything else in Sampati is designed from the blueprint and from our own measurements. Speed on this PC is unknown until P1-11 measures it.
 
 ## D15. Fonts and assets self-hosted
-`docs/ui-reference.html` loads fonts from jsdelivr. The product must ship Instrument Sans and JetBrains Mono inside the build (both under the SIL Open Font Licence, not re-verified today).
+`docs/ui-reference.html` loads fonts from jsdelivr. The product must ship Instrument Sans and JetBrains Mono inside the build (both under the SIL Open Font Licence 1.1). Done in P2-11: latin variable `woff2` files in `frontend/public/fonts/` from the npm packages `@fontsource-variable/instrument-sans` and `@fontsource-variable/jetbrains-mono` 5.3.1 (npm licence field OFL-1.1, full licence text copied beside each font as `LICENSE-*.txt`). The packages themselves are not dependencies; only the files are kept. Only the latin subset ships, so Gujarati and Hindi text will need extra font files later.
 
 ## D16. HTTPS recommendation for Q3
 With no internet, a public domain's DNS may not resolve on site. Recommend Caddy's internal CA with its root installed once per device during setup, and the box reached by its fixed LAN address. Akshat to confirm.
@@ -192,6 +192,23 @@ The licence check reads full licence texts, so it flags packages that only menti
 - Setting targets (camera, zone, rule id) are checked through the owning module's service, not by a foreign key. Zone and rule ids are stable keys (`zone_key`, `rule_key`) that stay the same across versions.
 - Versions: `config_versions` (draft or published, one draft per site) hold `zones`, `zone_cameras` and `rules`. Published versions are read-only in the service and also by database triggers (migration 0005). A new draft starts empty; copying the last published version into a draft comes with P4-05. File cameras only (`source_kind = file`); stored camera logins arrive with P3-02. The app role may now INSERT and UPDATE `sites`.
 
+## D26. How vision writes to the database (P2-08 to P2-10, decided by Claude, 2026-12-18)
+- Backend Alembic owns every migration. Tables that `vision` writes (`zone_samples`, `zone_state_periods`, `camera_health_periods`, `incidents`, `incident_media`, `vision_watermarks`, and inserts into `audit_log`) are defined once as SQLAlchemy Core `Table`s in `contracts/db/tables.py`. Backend ORM models map those same `Table`s (`__table__`), so there is one definition. A test compares them with the migrated database.
+- `vision` reads the published setup (cameras, zones, zone_cameras, rules, config_versions, setting_values) read-only by reflecting the tables at start. It never imports `backend`, so it keeps running when the API is down (blueprint 3.1).
+- Third database role `sampati_vision`: SELECT on setup tables, INSERT and UPDATE on the tables above, INSERT only on `audit_log`. Its dev password is added to `local/dev.env` by `tools/dev_env.py`.
+- Incidents: one open incident per rule and subject, enforced by a partial unique index (status not resolved). Vision inserts with an idempotency key (`rule_key:version:subject:condition_since`) and ON CONFLICT DO NOTHING, so a restart never doubles an incident. Auto-resolve when the condition clears writes an audit row with actor `system:vision`.
+- Live channel: database triggers (in a migration) send `pg_notify` on new or changed incidents, zone state periods and health periods. The API holds one LISTEN connection and fans out to Server-Sent Events clients (D24).
+- Snapshots: written under `local/media/<site>/<date>/`, path in `incident_media`. Head areas (top part of each person box) are blurred before saving (blueprint 1.2 rule 5).
+
+## D27. Incidents API and live channel (P2-09, P2-10, 2026-12-18)
+- New permissions `incidents.view` (Owner, Admin, Supervisor, Viewer) and `incidents.act` (Owner, Admin, Supervisor), migration 0006. Support has neither. The old `incidents.acknowledge` and `incidents.mark` stay in the seed, unused (like `settings.manage`).
+- `Idempotency-Key` on acknowledge, resolve and mark: the key is saved in the audit row's `new_value`. A repeat with the same key on the same incident and action changes nothing and returns the incident as it is. The incident row is locked while it changes. Vision's own create key is `incidents.idempotency_key` (unique).
+- `acknowledged_by`, `resolved_by`, `marked_by` hold the user name or `system:vision`, not a user id, so they survive user removal.
+- Live events carry only `{kind, id, site_id}`; the screen fetches the detail. `id` is the incident id, the zone key (`zone_state`) or the camera id (`camera_health`). Events go to users of the one site (the oldest site, as everywhere today). The token is checked once when the stream opens; a stream is not cut when the token expires (to do with the login screen, P3).
+- `zone_samples` has the primary key (site, zone, time) as its index; monthly partitions wait for real volume.
+- `audit_log` is mapped onto the shared Core table with no schema change. Foreign keys to `sites` exist in the database, not in the Core tables.
+- App role: SELECT on the event tables and UPDATE on `incidents`. Vision role: SELECT, INSERT, UPDATE on them, INSERT only on `audit_log`, SELECT on setup tables.
+
 ## Blueprint review (Phase 0 challenges, with fixes)
 | B | Problem | Fix |
 |---|---|---|
@@ -221,3 +238,11 @@ Raw SQL in migrations, HTTPS method, live channel WebSocket or SSE (decide in P2
 
 ## P2-07 rule schedules
 Rule `schedule` accepts only `always` and `every_shift` for now, and the engine treats both as always. Real shift schedules arrive in P4-03; any other value is rejected at rule load.
+
+## D28. Frontend scaffold (P2-11, 2026-12-18)
+- npm versions in D1 checked again with `pnpm view`: all unchanged except TypeScript (see D1). Added, not listed in D1: @radix-ui/react-slot 1.5.4, @radix-ui/react-label 2.1.21, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.3 (shadcn base), eslint-config-next 16.5.3, @tailwindcss/postcss 4.3.5, @types/* (MIT or Apache-2.0 per npm).
+- shadcn components (button, input, label, card) are written by hand in shadcn style with `components.json`; the CLI was not run (interactive).
+- `tools/export_openapi.py` writes `frontend/openapi.json` from the app object; `pnpm gen:api` turns it into `src/lib/api-types.ts` (committed). Routes return `JSONResponse`, so the OpenAPI file has request bodies but no response schemas yet; `TokenReply` in `src/lib/api.ts` is written by hand to match backend `TokenOut` until responses are typed.
+- Hex colours in code fail ESLint (`eslint-rules/no-hex-colour.mjs`, tested). Hex values live only in `globals.css` theme tokens.
+- `tools/check.py` runs frontend lint, typecheck and test, and fails with a clear line when `frontend/node_modules` or pnpm is missing. Build is run by hand.
+- Static export has no rewrites; the `/api` forward to uvicorn applies in `next dev` only. Production serves `out/` and `/api` through Caddy.

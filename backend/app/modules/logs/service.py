@@ -50,3 +50,12 @@ async def list_entries(
     session: AsyncSession, params: PageParams, *, action: str | None = None, entity_type: str | None = None
 ) -> tuple[Sequence[AuditLog], int]:
     return await repository.list_entries(session, params, action=action, entity_type=entity_type)
+
+
+async def has_idempotency_key(
+    session: AsyncSession, *, action: str, entity_type: str, entity_id: str, idempotency_key: str
+) -> bool:
+    """Was this action already done for this entity with this key? The key is kept in `new_value`."""
+    return await repository.has_key(
+        session, action=action, entity_type=entity_type, entity_id=entity_id, idempotency_key=idempotency_key
+    )

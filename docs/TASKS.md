@@ -160,21 +160,21 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: with FakeSource and FakeDetector, an empty zone for the rule time creates exactly one incident with all explanation fields; snapshot head area is blurred (pixel test).
 - Who: Sonnet
 
-### P2-09 [ ] Incidents API
+### P2-09 [x] Incidents API
 - Goal: list, get, acknowledge, resolve, mark; auto-resolve; one-open constraint; idempotency key.
 - Files: `backend/app/modules/incidents/*`, migration
 - B: 6.3, 6.2. R: R29, R30, R31
 - Pass: duplicate open insert fails at the database; same idempotency key returns the same incident; each change audited.
 - Who: Sonnet
 
-### P2-10 [ ] Live channel
+### P2-10 [x] Live channel
 - Goal: `/api/v1/live` sends zone states and new incidents. Pick WebSocket or SSE and record it.
 - Files: `backend/app/modules/live/*` (or under `health`), tests
 - B: 6.2. R: R35
 - Pass: test client receives a new incident within 2 s of insert.
 - Who: Sonnet
 
-### P2-11 [ ] Frontend scaffold
+### P2-11 [x] Frontend scaffold
 - Goal: Next static export, tokens from ui-reference, self-hosted fonts (no CDN, R52), shadcn, English language file, generated API types, `api.ts`, TanStack Query, Zustand login state, login page, layout and nav.
 - Files: `frontend/*`
 - B: 5.1, 5.2, 6.2, 7.1. R: R36, R44, R45

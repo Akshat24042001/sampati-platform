@@ -8,6 +8,21 @@ py -3.12 -m venv .venv
 cp .env.example .env
 ```
 
+## Frontend dev start
+
+```
+pnpm -C frontend install
+.venv/Scripts/python tools/export_openapi.py   # writes frontend/openapi.json (no server needed)
+pnpm -C frontend gen:api                       # writes src/lib/api-types.ts, commit both
+pnpm -C frontend dev                           # http://localhost:3000, /api goes to 127.0.0.1:8000
+pnpm -C frontend lint && pnpm -C frontend typecheck && pnpm -C frontend test
+pnpm -C frontend build                         # static export to frontend/out
+```
+
+Needs Node 24 and pnpm 9. Screen text lives in `frontend/src/lang/en.json`. Colours come from
+theme tokens in `src/app/globals.css`; a hex colour in code fails lint. Run the backend first
+(next section) to sign in.
+
 ## Backend dev start
 
 ```
@@ -29,6 +44,15 @@ the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (ne
 
 Demo data (one site, one file camera, one zone, one rule as published version 1; safe to run again):
 `.venv/Scripts/python tools/seed_demo.py`
+
+Incidents: `GET /api/v1/incidents` (filters status, severity, subject_id, date_from, date_to; paging), `GET /{id}`,
+`POST /{id}/acknowledge`, `/resolve`, `/mark` (body `{"mark": "real|false_alert|unsure"}`); changes accept an
+`Idempotency-Key` header. Permissions `incidents.view` (Owner, Admin, Supervisor, Viewer) and `incidents.act`
+(Owner, Admin, Supervisor).
+Live channel: `GET /api/v1/live` is Server-Sent Events (events `incident`, `zone_state`, `camera_health`, each
+`{kind, id, site_id}`; a comment line every 15 s). Token in the `token` query parameter or the Authorization header.
+Event tables are defined once in `contracts/db/tables.py`; a third database role `sampati_vision` (password
+`SAMPATI_VISION_PASSWORD` in `local/dev.env`, added by `tools/dev_env.py`) is made by migration 0006 if missing.
 
 Settings: every adjustable value is declared in `backend/app/core/registry_defs.py` with its label and help in
 `backend/app/modules/settings/lang/en.json`. API: `GET/PUT/DELETE /api/v1/settings` (see `docs/SETTINGS.md`).

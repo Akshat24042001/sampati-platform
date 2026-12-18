@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import backend.app.modules.access.models
 import backend.app.modules.cameras.models
+import backend.app.modules.health.models
+import backend.app.modules.incidents.models
 import backend.app.modules.logs.models
 import backend.app.modules.rules.models
 import backend.app.modules.settings.models

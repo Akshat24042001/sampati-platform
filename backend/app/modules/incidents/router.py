@@ -1,0 +1,85 @@
+"""Incidents API (R29 to R31). Changes accept an `Idempotency-Key` header."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.core.deps import db_session
+from backend.app.core.paging import PageParams, make_page, page_params
+from backend.app.core.responses import ok
+from backend.app.modules.access.deps import Principal, require_permission
+from backend.app.modules.access.permissions import INCIDENTS_ACT, INCIDENTS_VIEW
+from backend.app.modules.incidents import service
+from backend.app.modules.incidents.repository import IncidentFilter
+from backend.app.modules.incidents.schemas import IncidentOut, MarkIn
+
+router = APIRouter(prefix="/incidents", tags=["incidents"])
+
+View = Annotated[Principal, Depends(require_permission(INCIDENTS_VIEW))]
+Act = Annotated[Principal, Depends(require_permission(INCIDENTS_ACT))]
+Db = Annotated[AsyncSession, Depends(db_session)]
+IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", max_length=200)]
+
+
+def _ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
+
+@router.get("")
+async def list_incidents(
+    _: View,
+    session: Db,
+    params: Annotated[PageParams, Depends(page_params)],
+    status: str | None = None,
+    severity: str | None = None,
+    subject_id: uuid.UUID | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+) -> JSONResponse:
+    filters = IncidentFilter(status, severity, subject_id, date_from, date_to)
+    rows, total = await service.list_incidents(session, params, filters)
+    return ok(make_page([IncidentOut.model_validate(r) for r in rows], total=total, params=params))
+
+
+@router.get("/{incident_id}")
+async def get_incident(incident_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
+    return ok(IncidentOut.model_validate(await service.get_incident(session, incident_id)))
+
+
+@router.post("/{incident_id}/acknowledge")
+async def acknowledge(
+    incident_id: uuid.UUID, principal: Act, session: Db, request: Request, key: IdempotencyKey = None
+) -> JSONResponse:
+    row = await service.acknowledge(
+        session, principal, incident_id, idempotency_key=key, source_ip=_ip(request)
+    )
+    return ok(IncidentOut.model_validate(row))
+
+
+@router.post("/{incident_id}/resolve")
+async def resolve(
+    incident_id: uuid.UUID, principal: Act, session: Db, request: Request, key: IdempotencyKey = None
+) -> JSONResponse:
+    row = await service.resolve(session, principal, incident_id, idempotency_key=key, source_ip=_ip(request))
+    return ok(IncidentOut.model_validate(row))
+
+
+@router.post("/{incident_id}/mark")
+async def mark(
+    incident_id: uuid.UUID,
+    body: MarkIn,
+    principal: Act,
+    session: Db,
+    request: Request,
+    key: IdempotencyKey = None,
+) -> JSONResponse:
+    row = await service.mark(
+        session, principal, incident_id, body.mark, idempotency_key=key, source_ip=_ip(request)
+    )
+    return ok(IncidentOut.model_validate(row))

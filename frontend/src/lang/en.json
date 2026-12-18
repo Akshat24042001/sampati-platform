@@ -1,0 +1,35 @@
+{
+  "app": { "name": "Sampati", "loading": "Loading" },
+  "nav": {
+    "label": "Main",
+    "today": "Today",
+    "incidents": "Incidents",
+    "settings": "Settings",
+    "signOut": "Sign out"
+  },
+  "login": {
+    "title": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in",
+    "failed": "Could not sign in. Check your username and password and try again.",
+    "network": "Could not reach the server. Check the connection and try again."
+  },
+  "today": {
+    "title": "Today",
+    "placeholder": "Open problems will show here."
+  },
+  "incidents": {
+    "title": "Incidents",
+    "placeholder": "Incidents will show here."
+  },
+  "settings": {
+    "title": "Settings",
+    "placeholder": "Settings will show here."
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "signedOut": "Your sign in has ended. Sign in again."
+  }
+}

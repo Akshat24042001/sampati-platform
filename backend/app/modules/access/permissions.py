@@ -5,6 +5,8 @@ from __future__ import annotations
 TODAY_VIEW = "today.view"
 LIVE_VIEW = "live.view"
 REPORTS_VIEW = "reports.view"
+INCIDENTS_VIEW = "incidents.view"
+INCIDENTS_ACT = "incidents.act"
 INCIDENTS_ACKNOWLEDGE = "incidents.acknowledge"
 INCIDENTS_MARK = "incidents.mark"
 CAMERAS_MANAGE = "cameras.manage"
@@ -24,6 +26,8 @@ ALL_PERMISSIONS = frozenset(
         TODAY_VIEW,
         LIVE_VIEW,
         REPORTS_VIEW,
+        INCIDENTS_VIEW,
+        INCIDENTS_ACT,
         INCIDENTS_ACKNOWLEDGE,
         INCIDENTS_MARK,
         CAMERAS_MANAGE,

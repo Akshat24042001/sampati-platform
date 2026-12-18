@@ -11,6 +11,8 @@ services:
       POSTGRES_DB: ${SAMPATI_DB_NAME}
       SAMPATI_APP_USER: ${SAMPATI_APP_USER}
       SAMPATI_APP_PASSWORD: ${SAMPATI_APP_PASSWORD}
+      SAMPATI_VISION_USER: ${SAMPATI_VISION_USER}
+      SAMPATI_VISION_PASSWORD: ${SAMPATI_VISION_PASSWORD}
     volumes:
       - sampati_dev_pgdata:/var/lib/postgresql
       - ./db-init:/docker-entrypoint-initdb.d:ro

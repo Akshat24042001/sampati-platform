@@ -1,0 +1,75 @@
+"""GET /api/v1/live: Server-Sent Events with new incidents, zone states and camera health (R35).
+
+EventSource cannot send headers, so the access token may come in the `token` query parameter.
+Never log the URL of this request with its query string.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.responses import StreamingResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.core.deps import db_session
+from backend.app.core.errors import AppError
+from backend.app.modules.access import service as access
+from backend.app.modules.live.hub import LiveEvent, LiveHub
+from backend.app.modules.settings import service as settings_service
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/live", tags=["live"])
+
+HEARTBEAT_SECONDS = 15.0
+READY_WAIT_SECONDS = 5.0
+BEARER_PREFIX = "bearer "
+UNAVAILABLE_MESSAGE = "The live channel is not available right now."
+
+
+async def _site_for_token(session: AsyncSession, request: Request, token: str | None) -> str:
+    header = request.headers.get("authorization", "")
+    if header.lower().startswith(BEARER_PREFIX):
+        token = header[len(BEARER_PREFIX) :].strip()
+    await access.authenticate(session, token or "")
+    site_id = str(await settings_service.require_site(session))
+    # A stream can last for hours: give the database connection back before it starts.
+    await session.close()
+    return site_id
+
+
+async def _events(hub: LiveHub, queue: asyncio.Queue[LiveEvent]) -> AsyncIterator[str]:
+    try:
+        yield ": connected\n\n"
+        while True:
+            try:
+                event = await asyncio.wait_for(queue.get(), HEARTBEAT_SECONDS)
+            except TimeoutError:
+                yield ": keepalive\n\n"
+                continue
+            yield event.sse()
+    finally:
+        hub.unsubscribe(queue)
+
+
+@router.get("")
+async def live(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(db_session)],
+    token: Annotated[str | None, Query()] = None,
+) -> StreamingResponse:
+    site_id = await _site_for_token(session, request, token)
+    hub: LiveHub | None = getattr(request.app.state, "live_hub", None)
+    if hub is None:
+        raise AppError(UNAVAILABLE_MESSAGE, status.HTTP_503_SERVICE_UNAVAILABLE)
+    try:
+        await asyncio.wait_for(hub.ready.wait(), READY_WAIT_SECONDS)
+    except TimeoutError as exc:
+        raise AppError(UNAVAILABLE_MESSAGE, status.HTTP_503_SERVICE_UNAVAILABLE) from exc
+    queue = hub.subscribe(site_id)
+    headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    return StreamingResponse(_events(hub, queue), media_type="text/event-stream", headers=headers)

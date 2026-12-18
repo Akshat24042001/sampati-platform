@@ -1,0 +1,164 @@
+"""Incident life (blueprint 6.3): open, acknowledged, resolved; the mark is separate.
+
+Every change writes an audit entry in the same transaction. Vision opens incidents and resolves them
+by itself (actor `system:vision`); this service is what people do through the API (R29 to R31).
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.core.errors import ConflictError, NotFoundError
+from backend.app.core.paging import PageParams
+from backend.app.modules.access.service import Principal
+from backend.app.modules.incidents import repository
+from backend.app.modules.incidents.models import Incident
+from backend.app.modules.incidents.repository import IncidentFilter
+from backend.app.modules.logs import service as audit
+from backend.app.modules.settings import service as settings_service
+
+ENTITY = "incident"
+NOT_FOUND_MESSAGE = "That incident was not found."
+ALREADY_ACKNOWLEDGED = "This incident is already acknowledged."
+ALREADY_RESOLVED = "This incident is already resolved."
+
+
+async def _site(session: AsyncSession) -> uuid.UUID:
+    return await settings_service.require_site(session)
+
+
+async def list_incidents(
+    session: AsyncSession, params: PageParams, filters: IncidentFilter
+) -> tuple[Sequence[Incident], int]:
+    return await repository.list_incidents(session, await _site(session), params, filters)
+
+
+async def get_incident(session: AsyncSession, incident_id: uuid.UUID) -> Incident:
+    incident = await repository.get(session, await _site(session), incident_id)
+    if incident is None:
+        raise NotFoundError(NOT_FOUND_MESSAGE)
+    return incident
+
+
+def _check_acknowledge(incident: Incident) -> None:
+    if incident.status == "resolved":
+        raise ConflictError(ALREADY_RESOLVED)
+    if incident.status == "acknowledged":
+        raise ConflictError(ALREADY_ACKNOWLEDGED)
+
+
+def _check_resolve(incident: Incident) -> None:
+    if incident.status == "resolved":
+        raise ConflictError(ALREADY_RESOLVED)
+
+
+async def _change(
+    session: AsyncSession,
+    principal: Principal,
+    incident_id: uuid.UUID,
+    *,
+    action: str,
+    idempotency_key: str | None,
+    source_ip: str | None,
+    check: Callable[[Incident], None],
+    apply: Callable[[Incident, datetime], dict[str, Any]],
+) -> Incident:
+    """Lock, check, change and audit one incident. A repeated idempotency key changes nothing."""
+    site_id = await _site(session)
+    incident = await repository.get(session, site_id, incident_id, lock=True)
+    if incident is None:
+        raise NotFoundError(NOT_FOUND_MESSAGE)
+    if idempotency_key and await audit.has_idempotency_key(
+        session,
+        action=action,
+        entity_type=ENTITY,
+        entity_id=str(incident.id),
+        idempotency_key=idempotency_key,
+    ):
+        return incident
+    check(incident)
+    old = {"status": incident.status, "mark": incident.mark}
+    new = apply(incident, datetime.now(UTC))
+    if idempotency_key:
+        new = {**new, "idempotency_key": idempotency_key}
+    await audit.record(
+        session,
+        action=action,
+        entity_type=ENTITY,
+        entity_id=str(incident.id),
+        actor_label=principal.username,
+        actor_user_id=principal.user_id,
+        old_value=old,
+        new_value=new,
+        source_ip=source_ip,
+        site_id=site_id,
+    )
+    await session.flush()
+    return incident
+
+
+async def acknowledge(
+    session: AsyncSession,
+    principal: Principal,
+    incident_id: uuid.UUID,
+    *,
+    idempotency_key: str | None = None,
+    source_ip: str | None = None,
+) -> Incident:
+    def apply(incident: Incident, now: datetime) -> dict[str, Any]:
+        incident.status = "acknowledged"
+        incident.acknowledged_by = principal.username
+        incident.acknowledged_at = now
+        return {"status": incident.status, "mark": incident.mark}
+
+    return await _change(
+        session, principal, incident_id, action="incident.acknowledge", idempotency_key=idempotency_key,
+        source_ip=source_ip, check=_check_acknowledge, apply=apply,
+    )  # fmt: skip
+
+
+async def resolve(
+    session: AsyncSession,
+    principal: Principal,
+    incident_id: uuid.UUID,
+    *,
+    idempotency_key: str | None = None,
+    source_ip: str | None = None,
+) -> Incident:
+    def apply(incident: Incident, now: datetime) -> dict[str, Any]:
+        incident.status = "resolved"
+        incident.resolved_by = principal.username
+        incident.resolved_at = now
+        incident.resolved_reason = "user"
+        return {"status": incident.status, "mark": incident.mark, "resolved_reason": "user"}
+
+    return await _change(
+        session, principal, incident_id, action="incident.resolve", idempotency_key=idempotency_key,
+        source_ip=source_ip, check=_check_resolve, apply=apply,
+    )  # fmt: skip
+
+
+async def mark(
+    session: AsyncSession,
+    principal: Principal,
+    incident_id: uuid.UUID,
+    value: str,
+    *,
+    idempotency_key: str | None = None,
+    source_ip: str | None = None,
+) -> Incident:
+    def apply(incident: Incident, now: datetime) -> dict[str, Any]:
+        incident.mark = value
+        incident.marked_by = principal.username
+        incident.marked_at = now
+        return {"status": incident.status, "mark": value}
+
+    return await _change(
+        session, principal, incident_id, action="incident.mark", idempotency_key=idempotency_key,
+        source_ip=source_ip, check=lambda _: None, apply=apply,
+    )  # fmt: skip

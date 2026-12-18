@@ -1,0 +1,63 @@
+"""Incident database access."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import ColumnElement, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.core.paging import PageParams
+from backend.app.modules.incidents.models import Incident
+
+
+@dataclass(frozen=True)
+class IncidentFilter:
+    status: str | None = None
+    severity: str | None = None
+    subject_id: uuid.UUID | None = None
+    date_from: datetime | None = None
+    date_to: datetime | None = None
+
+    def clauses(self, site_id: uuid.UUID) -> list[ColumnElement[bool]]:
+        found: list[ColumnElement[bool]] = [Incident.site_id == site_id]
+        if self.status:
+            found.append(Incident.status == self.status)
+        if self.severity:
+            found.append(Incident.severity == self.severity)
+        if self.subject_id:
+            found.append(Incident.subject_id == self.subject_id)
+        if self.date_from:
+            found.append(Incident.opened_at >= self.date_from)
+        if self.date_to:
+            found.append(Incident.opened_at < self.date_to)
+        return found
+
+
+async def list_incidents(
+    session: AsyncSession, site_id: uuid.UUID, params: PageParams, filters: IncidentFilter
+) -> tuple[Sequence[Incident], int]:
+    where = filters.clauses(site_id)
+    query = (
+        select(Incident)
+        .where(*where)
+        .order_by(Incident.opened_at.desc(), Incident.id)
+        .offset(params.offset)
+        .limit(params.limit)
+    )
+    rows = (await session.scalars(query)).all()
+    total = await session.scalar(select(func.count()).select_from(Incident).where(*where))
+    return rows, total or 0
+
+
+async def get(
+    session: AsyncSession, site_id: uuid.UUID, incident_id: uuid.UUID, *, lock: bool = False
+) -> Incident | None:
+    """Lock the row when changing it, so two identical requests are handled one after the other."""
+    query = select(Incident).where(Incident.id == incident_id, Incident.site_id == site_id)
+    if lock:
+        query = query.with_for_update()
+    return await session.scalar(query)

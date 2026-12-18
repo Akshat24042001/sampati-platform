@@ -26,6 +26,8 @@ def build_env_text() -> str:
         f"SAMPATI_OWNER_PASSWORD={secrets.token_urlsafe(PASSWORD_BYTES)}",
         "SAMPATI_APP_USER=sampati_app",
         f"SAMPATI_APP_PASSWORD={secrets.token_urlsafe(PASSWORD_BYTES)}",
+        "SAMPATI_VISION_USER=sampati_vision",
+        f"SAMPATI_VISION_PASSWORD={secrets.token_urlsafe(PASSWORD_BYTES)}",
         f"SAMPATI_JWT_SECRET={secrets.token_urlsafe(PASSWORD_BYTES * 2)}",
     ]
     return "\n".join(lines) + "\n"

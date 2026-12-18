@@ -38,6 +38,7 @@ backend = [
 [tool.setuptools]
 packages = [
     "contracts",
+    "contracts.db",
     "vision",
     "vision.sources",
     "vision.track",
@@ -51,6 +52,9 @@ packages = [
     "backend.app.modules",
     "backend.app.modules.logs",
     "backend.app.modules.access",
+    "backend.app.modules.incidents",
+    "backend.app.modules.live",
+    "backend.app.modules.health",
 ]
 
 [tool.setuptools.package-data]
@@ -70,6 +74,10 @@ strict = true
 python_version = "3.12"
 explicit_package_bases = true
 mypy_path = "."
+
+[[tool.mypy.overrides]]
+module = ["asyncpg", "asyncpg.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["contracts", "vision", "backend", "tools", "tests"]
