@@ -93,6 +93,8 @@ Version 0.1, written in Phase 0 on 18 December 2026. Source of truth for design 
 | R60 | Recorder and camera clock offsets are read without changing anything and used to correct catch-up times. | 3.5 | P1-14, P5-06 |
 | R61 | After power returns, the box comes back with no visit: services start, database checks itself, cameras reconnect with growing waits, booting cameras are Unknown. | 3.5 | P5-08, P7-04 |
 | R62 | Updates install from an offline bundle. | 3.5 | P7-03 |
+| R64 | Before publishing camera, check rate or model changes, the screen compares the box's measured capacity with what the setup needs and blocks over-capacity publishing unless an Owner overrides with a reason. | 4.1, 2.4 | P4-07 |
+| R65 | Any camera or zone setting can be applied to all or selected cameras in one step. | 4.1 | P6-03 |
 | R63 | SMS (USB GSM modem) and phone call alert channels can be added behind the alert channel interface without changing the rule engine. | 3.5, 7.2 | P5-09 |
 
 ## 2. Assumptions (correct me if wrong)
@@ -110,6 +112,8 @@ Version 0.1, written in Phase 0 on 18 December 2026. Source of truth for design 
 - A12. Catch-up checks at 1 per second by default, decoding key frames only, which is enough for rules measured in minutes.
 
 ## 3. Settings registry coverage (B 4.2)
+Full design with defaults, limits, levels and permissions: `docs/SETTINGS.md` (it wins over this table).
+
 Entities (cameras, zones, rules, shifts, holidays, users, roles, contacts, templates) are edited on their own screens and versioned, not stored as registry keys. Scalar values go in the registry:
 
 | B 4.2 area | Registry keys (level) | Phase |

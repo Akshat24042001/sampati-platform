@@ -122,7 +122,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Goal: declaration list, level resolution with source, `setting_values` table, generated list/get/set API, limits check, audit in the same transaction.
 - Files: `backend/app/core/registry.py`, `backend/app/modules/settings/*`
 - B: 4.1, 4.2. R: R19, R20, R21, R22, R6
-- Pass: tests for each level override, out-of-range rejected, "from Site" source shown, audit row written or rolled back with the change. Phase 1 and 2 keys from SPEC section 3 declared.
+- Pass: tests for each level override, out-of-range rejected, "from Site" source shown, audit row written or rolled back with the change. Phase 1 and 2 keys from docs/SETTINGS.md declared.
 - Who: Sonnet (Opus reviews the design first)
 
 ### P2-04 [ ] Audit log
@@ -209,6 +209,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - P4-03 Schedules, shifts, holidays, midnight crossing. R40
 - P4-04 Replay on clips and on 24 h of counts. R5
 - P4-05 Draft, publish, see changes, undo, hot reload confirm. R25, R26
+- P4-07 Capacity check before publish, using the box benchmark. R64
 - P4-06 Gate: publish and undo without restart, 50 staged events at least 95%. R5, R26
 - P5-01 Worker and jobs table. R32
 - P5-02 Telegram, email, WhatsApp Cloud API channels. R32
@@ -222,7 +223,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - PL-01 Pilot line: 5 office days, under 3 false alerts per camera per day.
 - P6-01 Reports with print, Excel, PDF, schedule.
 - P6-02 Roles grid and second login step. R38, R39
-- P6-03 Full settings screen generated from the registry. R19, R22
+- P6-03 Full settings screen generated from the registry, with bulk edit. R19, R22, R65
 - P6-04 Four logs screens and export.
 - P6-05 System health screen.
 - P6-06 Templates as data files. R27

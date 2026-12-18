@@ -1,0 +1,192 @@
+# Sampati: what an admin can change (settings design)
+
+Version 0.1, 18 December 2026. Implements blueprint 4.1 and 4.2. Every value here is declared once in the settings registry (task P2-03) and appears on the Settings screen without new screen code. Adding a camera or a use case must never need a code change or a restart.
+
+## How settings work
+
+**Levels.** A value can be set at one or more levels. The strongest one set wins: rule > zone > camera > site > product default. The screen always shows the effective value and where it comes from, for example "2 per second, from Site", with "Reset to site value".
+
+**Two kinds of change.**
+- **Draft first** (marked D): detection, zones, rules, shifts and anything that changes what counts as an alert. Edited as a draft, tested, published as a new version, can be undone (blueprint 4.4).
+- **Immediate** (marked I): look, alert delivery, access and housekeeping. Applied at once, still logged with old and new value.
+
+**Who.** O = Owner, A = Admin. Supervisors and Viewers change nothing here. **Risky** values ask for a reason and show a warning.
+
+**Bulk edit.** Any camera or zone value can be set "for all cameras" or "for selected cameras" in one step. That writes the site level or each camera, the admin chooses.
+
+**Capacity check.** Before publishing a change to cameras, checks per second or model, the screen shows the box's measured capacity against what the setup needs: "This box checks about 25 pictures a second. Your setup needs 31. Lower checks per second on some cameras or use the faster model." Publishing over capacity is blocked unless an Owner overrides with a reason. Capacity comes from the box's own benchmark, run at install and after updates.
+
+Level letters: S site, C camera, Z zone, R rule.
+
+## 1. Cameras and video
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `camera.enabled` | Camera is watched. Paused cameras show "Paused", never Empty | C | on | | A | I |
+| `camera.source` | Read the camera directly, or through a recorder channel | C | direct | direct, recorder | A | D |
+| `camera.detection_stream` | Which stream is checked | S, C | sub | sub, main | A | D |
+| `camera.checks_per_second` | How often pictures are checked | S, C | 2 | 0.5 to 10 | A | D |
+| `camera.connect_timeout_seconds` | Give up connecting after | S, C | 10 | 2 to 60 | A | I |
+| `camera.read_timeout_seconds` | Treat as lost when no picture for | S, C | 10 | 2 to 60 | A | I |
+| `camera.reconnect_first_wait_seconds` | First wait before reconnecting | S | 2 | 1 to 30 | A | I |
+| `camera.reconnect_max_wait_seconds` | Longest wait between tries | S | 60 | 10 to 600 | A | I |
+| `live.stream` | Stream used for Live view | S, C | sub | sub, main | A | I |
+| `live.pause_off_screen` | Stop feeds not on screen | S | on | | A | I |
+
+The camera itself (name, place, address, login, stream paths, recorder channel, privacy confirmation) is edited in the camera wizard, not here. Logins are stored encrypted and never shown again.
+
+**Effective check rate.** A camera checks at the highest of its own value and what its zones ask for (`zone.min_checks_per_second`). So a danger zone can ask for 5 per second while a headcount zone on the same camera is fine with 2.
+
+## 2. Detection
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `detect.model` | Person model | S, C | nano | nano, small, medium, large | A | D, risky |
+| `detect.runtime` | Hardware used | S | auto | auto, nvidia, intel, cpu | A | D |
+| `detect.min_confidence` | How sure the model must be | S, C, Z | 0.40 | 0.10 to 0.95 | A | D |
+| `detect.min_person_height` | Ignore people smaller than this share of picture height | S, C | 0.04 | 0.01 to 0.50 | A | D |
+| `detect.ignore_areas` | Shapes where people are never counted (posters, mirrors, screens) | C | none | | A | D |
+| `detect.batch_cameras` | Check several cameras in one go | S | auto | auto, off | A | I |
+
+## 3. Following people (tracking)
+
+Shown under "Advanced". Used for stay time and line crossings.
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `track.keep_lost_seconds` | Keep a person's identity when hidden for up to | S, C | 2 | 0.5 to 10 | A | D |
+| `track.start_confidence` | How sure to start following someone | S, C | library default | 0.1 to 0.9 | A | D |
+| `track.match_overlap` | How much boxes must overlap between pictures | S, C | library default | 0.05 to 0.9 | A | D |
+
+## 4. Zones and counting
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `zone.type` | Headcount, danger zone, post, or line | Z | headcount | | A | D |
+| `zone.min_people` | People needed | Z | 1 | 0 to 200 | A | D |
+| `zone.max_people` | People allowed (0 for a danger zone) | Z | none | 0 to 200 | A | D |
+| `zone.working_hours` | When the zone is watched | Z | every shift | shifts or custom times | A | D |
+| `zone.min_checks_per_second` | Faster checking this zone needs | Z | 0 (use camera) | 0 to 10 | A | D |
+| `zone.colour`, `zone.name` | Display | Z | | | A | I |
+| `count.smoothing_seconds` | Count is the middle value over this time, so one missed picture changes nothing | S, C, Z | 3 | 1 to 30 | A | D |
+| `count.partly_seen` | When one of two cameras can't see: use the other one, or show Can't see | Z | use other | use other, unknown | A | D |
+
+Zone shapes are drawn on a picture. Shapes are stored as fractions of the picture, so they survive a change of stream or resolution.
+
+## 5. Camera health ("Can't see")
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `health.no_frame_seconds` | No picture for | S, C | 10 | 3 to 120 | A | D |
+| `health.frozen_seconds` | Same picture for | S, C | 30 | 5 to 600 | A | D |
+| `health.dark_level`, `health.dark_seconds` | Too dark, for how long | S, C | 18, 15 | 0 to 255, 5 to 600 | A | D |
+| `health.blur_ratio`, `health.blur_seconds` | Picture lost its sharpness, for how long | S, C | 0.35, 30 | 0.05 to 0.9, 5 to 600 | A | D |
+| `health.moved_level`, `health.moved_seconds` | Camera view changed, for how long | S, C | 0.5, 60 | 0.1 to 0.95, 10 to 1800 | A | D |
+| `health.recover_seconds` | Clear for this long before trusted again | S, C | 5 | 1 to 120 | A | D |
+| `health.alert_after_seconds` | Send a camera alert after Can't see for | S, C | 60 | 10 to 3600 | A | I |
+
+Action, not a setting: "Accept new view" after a camera was moved on purpose. Logged.
+
+## 6. Rules
+
+Each rule is a sentence (blueprint 4.3) with its own fields: measure, zones, compare, value, time, schedule, severity, cooldown, who to tell, how, escalation. Registry holds only the defaults for new rules:
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `rule.default_for_seconds` | Default "for how long" | S | 180 | 0 to 86400 | A | D |
+| `rule.default_cooldown_seconds` | Wait before the same rule can fire again | S, R | 600 | 0 to 86400 | A | D |
+| `rule.publish_requires_test` | Publish only after a test run | S | on | | O | D, risky |
+| `incident.auto_resolve_seconds` | Close an incident when the zone is fine again for | S, Z, R | 60 | 0 to 3600 | A | D |
+
+## 7. Shifts and time
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `site.timezone` | Time zone shown | S | Asia/Kolkata | IANA zones | O | I, risky |
+| `site.week_off_days` | Weekly off | S | Sunday | days | A | D |
+
+Shifts, breaks and holidays are edited on People and shifts. A shift crossing midnight belongs to the day it started (fixed).
+
+## 8. Alerts
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `alert.channels_enabled` | Screen, sound, Telegram, WhatsApp, email; later SMS, call | S | screen, sound | | A | I |
+| `alert.sound` | Sound on screen alerts | S | on | | A | I |
+| `alert.quiet_hours` | No messages in these hours (high severity still goes) | S, per person | none | | A | I |
+| `alert.max_per_person_hour` | Above this, group the rest into one message | S | 10 | 1 to 100 | A | I |
+| `alert.retry_count`, `alert.retry_wait_seconds` | Tries before a message counts as failed | S | 5, 30 | 0 to 20, 5 to 600 | A | I |
+| `alert.offline_summary_after_minutes` | After an outage, older alerts go as one summary | S | 30 | 5 to 240 | A | I |
+| `alert.message_templates` | Message text per language | S | built in | | A | I |
+| `alert.camera_alerts_to` | Who hears about cameras that can't see | S | Admin group | alert groups | A | I |
+
+Alert groups (who gets told: names, phone numbers, opt-in) are edited on People and shifts.
+
+## 9. Incidents
+
+| Key | Plain meaning | Levels | Default | Who | Kind |
+|---|---|---|---|---|---|
+| `incident.severity_names` | Names for low, medium, high | S | Low, Medium, High | A | I |
+| `incident.close_reasons` | Reasons offered when closing | S | built-in list | A | I |
+| `incident.note_required_for` | Marks that need a note | S | False alert | A | I |
+
+## 10. Catch-up after outages (blueprint 3.5)
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `buffer.enabled` | Keep a local copy of video | S, C | on | | A | I |
+| `buffer.keep_hours` | Hours of local video kept | S | 24 | 1 to 168 | A | I |
+| `buffer.min_free_disk_gb` | Delete oldest video before free space drops below | S | 20 | 5 to 500 | A | I |
+| `recovery.min_gap_seconds` | Gaps shorter than this are ignored | S | 30 | 5 to 600 | A | I |
+| `recovery.max_catchup_hours` | Look back at most | S | 6 | 0 to 72 | A | I |
+| `recovery.catchup_checks_per_second` | Check rate when catching up | S | 1 | 0.2 to 5 | A | I |
+| `recovery.source_order` | Where to look first | S | buffer, recorder | | A | I |
+| `recovery.watermark_seconds` | How often progress is saved | S | 5 | 1 to 60 | A | I |
+| `clock.max_offset_seconds` | Warn when a camera or recorder clock is off by more | S | 60 | 5 to 3600 | A | I |
+
+The recorder (address, login, channel per camera) is edited in the camera wizard.
+
+## 11. Privacy
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `privacy.head_blur` | Blur heads in snapshots, clips and alerts | S, C | on | | O | I, risky |
+| `privacy.unblur_roles` | Who may see unblurred images (always logged) | S | Owner | roles | O | I, risky |
+| `privacy.snapshot_keep_days` | Keep snapshots | S | 30 | 1 to 365 | O | I |
+| `privacy.clip_keep_days` | Keep incident clips | S | 30 | 1 to 365 | O | I |
+| `privacy.clip_before_seconds`, `privacy.clip_after_seconds` | Clip length around an incident | S | 10, 20 | 0 to 120 | A | I |
+| `privacy.detection_view_roles` | Who may open Detection view | S | Owner, Admin | roles | O | I |
+
+## 12. Access
+
+| Key | Plain meaning | Levels | Default | Limits | Who | Kind |
+|---|---|---|---|---|---|---|
+| `access.session_minutes` | Signed out after inactivity | S | 30 | 5 to 480 | O | I |
+| `access.refresh_days` | Stay signed in on a device for | S | 7 | 1 to 30 | O | I |
+| `access.lockout_attempts`, `access.lockout_minutes` | Lock after wrong passwords | S | 5, 15 | 3 to 10, 5 to 1440 | O | I |
+| `access.support_enabled`, `access.support_hours` | Sampati support access, and how long | S | off, 4 | 1 to 72 | O | I, risky |
+
+Roles and what each may see and do are edited on the roles grid.
+
+## 13. Look, reports, system
+
+| Key | Plain meaning | Levels | Default | Who | Kind |
+|---|---|---|---|---|---|
+| `look.logo`, `look.accent_colour` | Client branding (colour checked for contrast) | S | Sampati | A | I |
+| `look.language` | English, later Gujarati and Hindi | S, per person | English | A | I |
+| `look.date_format`, `look.time_format` | Date and time display | S, per person | DD MMM YYYY, 24 h | A | I |
+| `look.theme` | Light or dark (control room) | S, per person | light | A | I |
+| `report.sections`, `report.schedule`, `report.recipients` | Scheduled report | S | daily, off | A | I |
+| `system.log_keep_days` | Keep system logs | S | 90 | O | I |
+| `system.backup_time`, `system.backup_keep`, `system.backup_target` | Nightly backup | S | 02:00, 14, local disk | O | I |
+| `vision.config_poll_seconds` | How fast a published change reaches the cameras | S | 5 | A | I |
+| `vision.zone_sample_seconds` | How often counts are stored | S | 10 | A | D |
+
+## 14. Fixed in code, never adjustable
+
+The five rules in blueprint 1.2, the audit log, password rules, the legal limits in blueprint 9, a person counted by the bottom centre of their box, a point on a zone line counting as inside, two cameras never adding, Unknown never shown as 0, and the minimums behind every limit above (for example a session can never last longer than 8 hours).
+
+## 15. Open choices for Akshat
+1. Default checks per second: 2 for headcount zones, 5 for danger zones (my recommendation, to fit more cameras per box).
+2. Should Supervisors be allowed to change quiet hours for themselves?
+3. Default snapshot and clip retention of 30 days, until a lawyer advises (blueprint 9).
