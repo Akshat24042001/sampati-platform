@@ -4,7 +4,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 
 ## Phase 1: Proof (B 11). No interface, no database.
 
-### P1-01 [ ] Repo skeleton and checks
+### P1-01 [x] Repo skeleton and checks
 - Goal: Python 3.12 project, `tools/check.py` running ruff, mypy, import-linter, pytest and the licence check, printing failures only.
 - Files: `pyproject.toml`, `tools/check.py`, `tools/licence_check.py`, `.importlinter`, `.gitignore` (`.env`, `tests/clips/`, models), `.env.example`, `contracts/__init__.py`, `vision/__init__.py`, `tests/test_licence_check.py`
 - B: 2.2, 7.1, 7.2. R: R43, R11
