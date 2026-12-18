@@ -10,6 +10,7 @@ dependencies = [
     "pydantic==2.14.4",
     "numpy==2.5.5",
     "av==19.1.0",
+    "trackers==2.7.1",
 ]
 
 [project.optional-dependencies]
@@ -22,7 +23,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["contracts", "vision", "vision.sources"]
+packages = ["contracts", "vision", "vision.sources", "vision.track", "vision.health"]
 
 [tool.setuptools.package-data]
 contracts = ["py.typed"]

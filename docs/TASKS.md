@@ -39,7 +39,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: fixture image with people gives at least one person; filters tested with the fake; runs with CPU provider and CUDA provider on this PC.
 - Who: Sonnet
 
-### P1-06 [ ] Tracker
+### P1-06 [x] Tracker
 - Goal: `Tracker` interface wrapping ByteTrack from `trackers`, `FakeTracker`.
 - Files: `vision/track/base.py`, `vision/track/bytetrack.py`, `vision/track/fake.py`, `vision/track/tests/test_track.py`
 - B: 2. R: R11
@@ -53,7 +53,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: tests for on-the-line, two overlapping people, one missed frame not changing the count, two cameras not adding, all-cameras-unknown gives Unknown (not 0). One simulated hour runs under 1 s.
 - Who: Sonnet
 
-### P1-08 [ ] Picture health
+### P1-08 [x] Picture health
 - Goal: health checker: no frames, frozen, dark, blurred, moved, each with a reason; thresholds passed in (registry keys later).
 - Files: `vision/health/checker.py`, `vision/health/tests/test_health.py`
 - B: 1.2, 3.2. R: R1, R2
