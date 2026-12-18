@@ -24,6 +24,7 @@ Each entry: choice, reason, rejected, version, licence. Versions checked on 18 D
 | alembic | 1.20.1 | MIT | |
 | asyncpg | 0.32.0 | Apache-2.0 | |
 | argon2-cffi | 25.1.0 | MIT | |
+| PyJWT | 2.15.1 | MIT | Access token (D24). Checked with pip index 18 December 2026; licence per upstream, not read from the wheel |
 | httpx | 0.29.0 | BSD-3-Clause | Test client and alert calls |
 | ruff | 0.17.8 | MIT | |
 | mypy | 2.5.0 | MIT | |
@@ -209,3 +210,6 @@ The licence check reads full licence texts, so it flags packages that only menti
 
 ## Pending decisions (need Akshat, see SPEC section 4)
 Raw SQL in migrations, HTTPS method, live channel WebSocket or SSE (decide in P2-10), outage summary for high severity.
+
+## P2-07 rule schedules
+Rule `schedule` accepts only `always` and `every_shift` for now, and the engine treats both as always. Real shift schedules arrive in P4-03; any other value is rejected at rule load.

@@ -9,6 +9,8 @@ from backend.app.core.config import get_settings
 from backend.app.core.errors import register_error_handlers
 from backend.app.core.logging import CorrelationMiddleware, configure_logging
 from backend.app.core.responses import ok
+from backend.app.modules.access.router import router as auth_router
+from backend.app.modules.logs.router import router as logs_router
 
 API_PREFIX = "/api/v1"
 
@@ -26,6 +28,8 @@ def create_app() -> FastAPI:
     register_error_handlers(app)
     app.add_middleware(CorrelationMiddleware)
     app.include_router(router)
+    app.include_router(auth_router, prefix=API_PREFIX)
+    app.include_router(logs_router, prefix=API_PREFIX)
     return app
 
 

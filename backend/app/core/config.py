@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     owner_password: SecretStr = SecretStr("")
     app_user: str = "sampati_app"
     app_password: SecretStr = SecretStr("")
+    jwt_secret: SecretStr = SecretStr("")
     log_level: str = "INFO"
 
     def database_url(self, *, owner: bool = False, database: str | None = None) -> URL:

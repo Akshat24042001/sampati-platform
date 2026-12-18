@@ -1,0 +1,43 @@
+"""Permission names (blueprint 9.1). The role to permission seed is in migration 0003."""
+
+from __future__ import annotations
+
+TODAY_VIEW = "today.view"
+LIVE_VIEW = "live.view"
+REPORTS_VIEW = "reports.view"
+INCIDENTS_ACKNOWLEDGE = "incidents.acknowledge"
+INCIDENTS_MARK = "incidents.mark"
+CAMERAS_MANAGE = "cameras.manage"
+ZONES_MANAGE = "zones.manage"
+RULES_MANAGE = "rules.manage"
+SHIFTS_MANAGE = "shifts.manage"
+SETTINGS_MANAGE = "settings.manage"
+USERS_MANAGE = "users.manage"
+ROLES_MANAGE = "roles.manage"
+AUDIT_VIEW = "audit.view"
+SUPPORT_ACCESS = "support.access"
+
+ALL_PERMISSIONS = frozenset(
+    {
+        TODAY_VIEW,
+        LIVE_VIEW,
+        REPORTS_VIEW,
+        INCIDENTS_ACKNOWLEDGE,
+        INCIDENTS_MARK,
+        CAMERAS_MANAGE,
+        ZONES_MANAGE,
+        RULES_MANAGE,
+        SHIFTS_MANAGE,
+        SETTINGS_MANAGE,
+        USERS_MANAGE,
+        ROLES_MANAGE,
+        AUDIT_VIEW,
+        SUPPORT_ACCESS,
+    }
+)
+
+OWNER = "Owner"
+ADMIN = "Admin"
+SUPERVISOR = "Supervisor"
+VIEWER = "Viewer"
+SUPPORT = "Support"

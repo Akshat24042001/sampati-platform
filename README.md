@@ -20,7 +20,11 @@ docker compose -f infra/compose.dev.yml --env-file local/dev.env up -d
 
 The database listens on 127.0.0.1:5433 only. Migrations run as `sampati_owner`; the app uses
 `sampati_app` (data rights only). Database tests make a throwaway database on this server and
-fail, with the start command, if it is down. To reset the dev database, run
+fail, with the start command, if it is down.
+
+First login: `.venv/Scripts/python -m backend.app.modules.access.cli create-owner --username NAME` asks for
+the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (new files get one from
+`tools/dev_env.py`); without it the app uses a random secret and logins end on restart. To reset the dev database, run
 `docker compose -f infra/compose.dev.yml --env-file local/dev.env down -v`.
 
 ## Checks

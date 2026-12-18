@@ -26,17 +26,28 @@ def build_env_text() -> str:
         f"SAMPATI_OWNER_PASSWORD={secrets.token_urlsafe(PASSWORD_BYTES)}",
         "SAMPATI_APP_USER=sampati_app",
         f"SAMPATI_APP_PASSWORD={secrets.token_urlsafe(PASSWORD_BYTES)}",
+        f"SAMPATI_JWT_SECRET={secrets.token_urlsafe(PASSWORD_BYTES * 2)}",
     ]
     return "\n".join(lines) + "\n"
 
 
 def ensure_dev_env(path: Path = DEV_ENV) -> bool:
-    """Write the file if missing. Returns True when it was created."""
-    if path.exists():
-        return False
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(build_env_text(), encoding="utf-8")
-    return True
+    """Write the file if missing, else add only keys it lacks (existing values are kept).
+
+    Returns True when the file was created.
+    """
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(build_env_text(), encoding="utf-8")
+        return True
+    text = path.read_text(encoding="utf-8")
+    have = {line.split("=", 1)[0] for line in text.splitlines() if "=" in line}
+    missing = [line for line in build_env_text().splitlines() if line.split("=", 1)[0] not in have]
+    if missing:
+        sep = "" if text.endswith("\n") or not text else "\n"
+        path.write_text(text + sep + "\n".join(missing) + "\n", encoding="utf-8")
+        logger.info("added %d missing keys", len(missing))
+    return False
 
 
 def main() -> int:

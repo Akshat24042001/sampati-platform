@@ -125,14 +125,14 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: tests for each level override, out-of-range rejected, "from Site" source shown, audit row written or rolled back with the change. Phase 1 and 2 keys from docs/SETTINGS.md declared.
 - Who: Sonnet (Opus reviews the design first)
 
-### P2-04 [ ] Audit log
+### P2-04 [x] Audit log
 - Goal: `audit_log` model, service used by all modules, insert-only grant.
 - Files: `backend/app/modules/logs/*`, migration
 - B: 8. R: R6, R7
 - Pass: as the app user, UPDATE and DELETE on `audit_log` fail in a test.
 - Who: Sonnet
 
-### P2-05 [ ] Login and permissions
+### P2-05 [x] Login and permissions
 - Goal: users, roles, role_permissions, sessions; Argon2; lockout; refresh cookie; permission dependency; CLI to create the first Owner.
 - Files: `backend/app/modules/access/*`, `backend/app/core/security.py`
 - B: 9, 9.1. R: R37, R38
@@ -146,7 +146,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: seed is idempotent; version 1 is read-only after publish (test).
 - Who: Sonnet
 
-### P2-07 [ ] Rule engine and first measure
+### P2-07 [x] Rule engine and first measure
 - Goal: rule schema in `contracts`, measure plugin interface, `people_in_zone`, `camera_health` event, evaluate with fake clock, cooldown, Unknown blocks firing.
 - Files: `contracts/rules.py`, `vision/measures/*`, `vision/rules/engine.py`, tests
 - B: 4.3, 1.2. R: R23, R24, R28, R1, R3
