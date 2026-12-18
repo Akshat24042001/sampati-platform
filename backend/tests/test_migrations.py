@@ -1,0 +1,36 @@
+"""Alembic up and down on a fresh throwaway database."""
+
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import inspect
+from sqlalchemy.engine import URL
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from backend.app.core.config import ROOT_DIR, get_settings
+
+
+async def _tables(url: URL) -> set[str]:
+    engine = create_async_engine(url)
+    async with engine.connect() as conn:
+        names = set(await conn.run_sync(lambda c: inspect(c).get_table_names()))
+    await engine.dispose()
+    return names
+
+
+def test_upgrade_then_downgrade(test_db_url: URL, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SAMPATI_DB_NAME", test_db_url.database or "")
+    get_settings.cache_clear()
+    try:
+        cfg = Config(str(ROOT_DIR / "backend" / "alembic.ini"))
+        cfg.set_main_option("script_location", str(ROOT_DIR / "backend" / "alembic"))
+        command.upgrade(cfg, "head")
+        assert "sites" in asyncio.run(_tables(test_db_url))
+        command.downgrade(cfg, "base")
+        assert "sites" not in asyncio.run(_tables(test_db_url))
+    finally:
+        get_settings.cache_clear()

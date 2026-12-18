@@ -1,8 +1,9 @@
-# When the backend package is created, add it to root_packages (and drop external mode if wanted).
+# Packages checked by import-linter.
 [importlinter]
 root_packages =
     contracts
     vision
+    backend
 include_external_packages = True
 
 [importlinter:contract:vision-not-backend]
@@ -22,3 +23,13 @@ source_modules =
 forbidden_modules =
     vision
     backend
+    backend
+
+[importlinter:contract:backend-not-vision]
+name = backend must not import vision
+type = forbidden
+source_modules =
+    backend
+forbidden_modules =
+    vision
+allow_indirect_imports = False

@@ -104,14 +104,14 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 
 ## Phase 2: Thin slice (B 11). Starts only after the Phase 1 gate.
 
-### P2-01 [ ] Database and migrations
+### P2-01 [x] Database and migrations
 - Goal: Compose file with PostgreSQL, async SQLAlchemy, Alembic, separate migration user and app user, `site_id` pattern.
 - Files: `infra/compose.dev.yml`, `backend/app/core/database.py`, `backend/alembic/*`, `backend/pyproject.toml`
 - B: 6.1, 7.1. R: R40
 - Pass: `alembic upgrade head` then `downgrade base` on a fresh database both work.
 - Who: Sonnet
 
-### P2-02 [ ] Core: config, errors, replies, logs
+### P2-02 [x] Core: config, errors, replies, logs
 - Goal: settings from env, reply envelope, error handler, JSON logs with correlation id, paging helper.
 - Files: `backend/app/core/config.py`, `errors.py`, `responses.py`, `logging.py`, `backend/app/main.py`, tests
 - B: 6.2, 8. R: R34, R42

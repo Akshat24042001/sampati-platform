@@ -1,0 +1,18 @@
+# Dev database. Start: docker compose -f infra/compose.dev.yml --env-file local/dev.env up -d
+services:
+  db:
+    image: postgres:18.7
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: ${SAMPATI_OWNER_USER}
+      POSTGRES_PASSWORD: ${SAMPATI_OWNER_PASSWORD}
+      POSTGRES_DB: ${SAMPATI_DB_NAME}
+      SAMPATI_APP_USER: ${SAMPATI_APP_USER}
+      SAMPATI_APP_PASSWORD: ${SAMPATI_APP_PASSWORD}
+    volumes:
+      - sampati_dev_pgdata:/var/lib/postgresql
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+volumes:
+  sampati_dev_pgdata:

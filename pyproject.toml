@@ -24,9 +24,27 @@ dev = [
     "import-linter==2.18",
     "pip-licenses==6.0.2",
 ]
+backend = [
+    "fastapi==0.168.3",
+    "uvicorn==0.58.0",
+    "sqlalchemy[asyncio]==2.1.10",
+    "alembic==1.20.1",
+    "asyncpg==0.32.0",
+    "pydantic-settings==2.16.4",
+]
 
 [tool.setuptools]
-packages = ["contracts", "vision", "vision.sources", "vision.track", "vision.health", "vision.detect"]
+packages = [
+    "contracts",
+    "vision",
+    "vision.sources",
+    "vision.track",
+    "vision.health",
+    "vision.detect",
+    "backend",
+    "backend.app",
+    "backend.app.core",
+]
 
 [tool.setuptools.package-data]
 contracts = ["py.typed"]
@@ -46,5 +64,5 @@ explicit_package_bases = true
 mypy_path = "."
 
 [tool.pytest.ini_options]
-testpaths = ["contracts", "vision", "tools", "tests"]
+testpaths = ["contracts", "vision", "backend", "tools", "tests"]
 pythonpath = ["."]

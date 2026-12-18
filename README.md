@@ -8,6 +8,21 @@ py -3.12 -m venv .venv
 cp .env.example .env
 ```
 
+## Backend dev start
+
+```
+.venv/Scripts/python -m pip install -e ".[dev,backend]"
+.venv/Scripts/python tools/dev_env.py        # makes local/dev.env with random passwords, once
+docker compose -f infra/compose.dev.yml --env-file local/dev.env up -d
+.venv/Scripts/python -m alembic -c backend/alembic.ini upgrade head
+.venv/Scripts/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+The database listens on 127.0.0.1:5433 only. Migrations run as `sampati_owner`; the app uses
+`sampati_app` (data rights only). Database tests make a throwaway database on this server and
+fail, with the start command, if it is down. To reset the dev database, run
+`docker compose -f infra/compose.dev.yml --env-file local/dev.env down -v`.
+
 ## Checks
 
 ```

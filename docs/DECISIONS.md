@@ -31,7 +31,8 @@ Each entry: choice, reason, rejected, version, licence. Versions checked on 18 D
 | import-linter | 2.18 | BSD-2-Clause | |
 | pip-licenses | 6.0.2 | MIT | For the licence check (D7). Excludes Python 3.10 and 3.11 patch versions, fine on 3.12 |
 | yolox | 0.3.0 | Apache-2.0 | Fallback only. Last release April 2022, unmaintained |
-| pydantic-settings | not verified | not verified | Check when P2-02 starts |
+| pydantic-settings | 2.16.4 | MIT | Checked with pip index 18 December 2026; licence per upstream, passes the licence check |
+| greenlet | 3.5.6 | MIT and PSF | Via `sqlalchemy[asyncio]`, needed for the async engine |
 
 ### Frontend (npm)
 | Package | Version | Licence |
@@ -171,6 +172,16 @@ The licence check reads full licence texts, so it flags packages that only menti
 - Camera settings stay as they are (Akshat, 2026-12-18). A 640x360 H.264 sub stream would cut decoding and preprocessing but is not needed for this office.
 - Admins tune speed with `camera.checks_per_second`, `camera.detection_stream` and `detect.model`, each with a help icon. The capacity check (P4-07) blocks a setup the box cannot keep up with.
 - R17's agreed change: the NVIDIA standard box above, plus moving preprocessing onto the graphics card (P3-09) to raise the camera count. Batching only after that.
+
+## D24. Phase 2 layout (decided by Claude on Akshat's behalf, 2026-12-18)
+- One root `pyproject.toml`. New package `backend` (`backend/app/core`, `backend/app/modules/<name>/`). Backend packages go in a `backend` extra: `pip install -e ".[dev,backend]"`. No separate `backend/pyproject.toml`: one venv, one check run. The vision runtime stays free of FastAPI.
+- Alembic lives in `backend/alembic` with `backend/alembic.ini`.
+- Dev database: `infra/compose.dev.yml`, image `postgres:18.7`, port bound to `127.0.0.1:5433` only. Two roles: `sampati_owner` runs migrations and owns tables, `sampati_app` gets data rights only (and INSERT only on `audit_log`). Dev passwords are made by `tools/dev_env.py` into `local/dev.env` (git-ignored). `.env` is never read or written by tools.
+- Tests that need the database use a throwaway database per test session on the dev server. If the server is down, those tests fail with the command to start it. They are never skipped silently.
+- `tools/check.py` adds `backend` to mypy. `.importlinter` adds `backend` and a rule that `backend` never imports `vision` (both share `contracts`).
+- Login: short access token (JWT, about 15 minutes) kept in memory by the screen; refresh token is a random value, stored hashed in `sessions`, sent as an httpOnly cookie.
+- Live channel (P2-10): Server-Sent Events. One-way is all the screen needs, it passes through Caddy without extra setup and reconnects by itself. WebSocket rejected for now.
+- Frontend uses pnpm. In development the Next dev server forwards `/api` to uvicorn on `127.0.0.1:8000`.
 
 ## Blueprint review (Phase 0 challenges, with fixes)
 | B | Problem | Fix |
