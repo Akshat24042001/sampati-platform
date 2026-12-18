@@ -18,7 +18,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: tests reject a polygon with under 3 points and a count below 0.
 - Who: Sonnet
 
-### P1-03 [ ] Video source
+### P1-03 [x] Video source
 - Goal: `VideoSource` interface, PyAV source for files and RTSP, sampling to N per second by timestamp, `FakeSource`.
 - Files: `vision/sources/base.py`, `vision/sources/pyav_source.py`, `vision/sources/fake.py`, `vision/sources/tests/test_sources.py`
 - B: 2, 3.2. R: R9, R11
@@ -92,7 +92,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Goal: import camera addresses and logins from cam-era's encrypted store (data only, no cam-era code) into Sampati's own encrypted store without printing them; record a 10-minute clip from "Office floor" sub stream; with Akshat's view-only recorder login from `.env`, confirm 192.168.1.200 is the recorder, list recorded ranges (ISAPI search), play back 5 minutes over RTSP, and measure: playback speed vs real time, stream size and codec, key frame spacing, clock offset of recorder and cameras. Read only, no settings changed, at most one login attempt per device.
 - Files: `tools/import_cameras.py`, `tools/record_clip.py`, `tools/recorder_probe.py`, `docs/benchmarks/recorder-<date>.md`, tests with fake responses
 - B: 3.5, 2.4. R: R53, R56, R60
-- Pass: clip saved under `tests/clips/`; report shows the four measures; a test proves no log line contains a password.
+- Pass: clip saved under `tests/clips/`; a camera stall after connect (pull its cable or block it) makes `read()` return None within the read timeout; report shows the four measures; a test proves no log line contains a password.
 - Who: Sonnet (blocked on SPEC Q8 for the recorder part)
 
 ### P1-13 [ ] Phase 1 gate
