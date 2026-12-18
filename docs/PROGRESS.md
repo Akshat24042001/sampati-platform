@@ -1,21 +1,19 @@
 # Progress
 
 ## Current phase
-Phase 1: Proof. All build tasks done. Gate (P1-13) NOT passed yet: see blockers.
+Phase 1: Proof, gate passed (P1-13, tag `phase-1`). P1-14 stays [~] (recorder part needs the recorder login).
 
 ## Last done (18 December 2026)
-- P1-01 to P1-12 and P1-14 built, checked and committed. `tools/check.py`: CHECK OK.
-- Office clip (Office floor, 10 min) recorded and run: the office was empty, so counts were 0 in 59 of 60 blocks (correct, but it cannot test accuracy).
-- Benchmark (`docs/benchmarks/2026-12-18-detector.md`): Nano on CUDA 38.9 ms per check (preprocess 21.5, inference 17.3), about 5 cameras at 5 checks/s. Target 15 ms missed. Decode is cheap (about 0.1 CPU-s per camera second).
-- Settings design written: `docs/SETTINGS.md` (every adjustable value, levels, defaults, limits, who).
-- Findings recorded: D6 (PyAV wheel GPL parts), D19, D20 (cameras HEVC 1080p sub stream, clocks wrong), D21.
+- P1-01 to P1-12 built, checked and committed. P1-14 camera part done. `tools/check.py`: CHECK OK.
+- Benchmark (`docs/benchmarks/2026-12-18-detector.md`): Nano on CUDA 38.9 ms per check, OpenVINO on CPU 95.5, CPU 164.1. Target 15 ms missed everywhere.
+- Staged people clip (Office floor, 10 min). Accuracy at shipped defaults (2 checks/s, 3 s smoothing): 57 of 60 blocks (95.0%), PASS (`docs/benchmarks/2026-12-18-gate-accuracy.md`). Counts committed in `tests/clips/gate_people/*.csv`.
+- Reviewer (Opus): PASS WITH CONDITIONS. Conditions closed: D22 (room-only truth, AI count accepted by Akshat), D23 (NVIDIA box standard, default 2 checks/s with 5 for danger zones, R9 and blueprint 2.4 updated), re-score at defaults, `run_clip` keeps an existing hand count, A3 reworded to match the code.
+- Settings design (`docs/SETTINGS.md`) has an "i" help icon on every value. New task P3-09: preprocessing on the graphics card.
 
 ## Next task
-P1-13 gate: needs a clip with people, then Akshat's hand count, then score and reviewer.
+P2-01 Database and migrations.
 
 ## Blockers
-- Accuracy gate needs a 10-minute clip with people moving (staged walk or busy time), then a hand count from `frames/` pictures.
-- Speed gate: decide between options in the gate summary (sub stream change, batching, GPU preprocessing, hardware).
 - Recorder view-only login in `.env` for the recorder part of P1-14.
 - Use `.venv/Scripts/python` (3.12). Add `backend` to `.importlinter` root_packages when it exists.
 

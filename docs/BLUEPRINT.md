@@ -74,10 +74,11 @@ Measure, don't guess. The sum is simple:
 | Situation | Box |
 |---|---|
 | Building and testing | Akshat's Windows PC. Check for an NVIDIA GPU first |
-| Pilot, up to 4 cameras | Intel Core mini PC, 16 GB RAM, 512 GB SSD, using its built-in graphics through OpenVINO |
-| 8 cameras or more | PC with an NVIDIA GPU, or a Jetson after benchmarking |
+| Every deployment (D23) | PC with an NVIDIA GPU, RTX 3050 class or better, 16 GB RAM, 512 GB SSD. About 7 cameras at 2 checks a second today; more after P3-09 |
+| 1 to 3 cameras, no NVIDIA | Allowed only after the box's own install benchmark passes the capacity check. Intel mini PC on OpenVINO not yet measured on its built-in graphics |
+| More cameras than one box fits | A bigger NVIDIA GPU, or a Jetson after benchmarking |
 
-Published Intel timings are for other models. No trustworthy RF-DETR timing on Intel graphics was found, so Phase 1 measures it **before** any hardware is bought. The box stays in the control room or office, never in an area with flammable vapour.
+Published Intel timings are for other models. No trustworthy RF-DETR timing on Intel graphics was found, so Phase 1 measures it **before** any hardware is bought. Phase 1 results are in D23. The box stays in the control room or office, never in an area with flammable vapour.
 
 ## 3. Architecture
 

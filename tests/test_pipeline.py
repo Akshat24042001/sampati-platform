@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from contracts.vision import Box, Detection
 from tools.label_template import make_rows
-from tools.run_clip import CLIP_START, full_view_zone, pick_middle_frames, predicted_rows
+from tools.run_clip import CLIP_START, full_view_zone, pick_middle_frames, predicted_rows, write_hand_template
 from vision.detect.fake import FakeDetector
 from vision.health.checker import HealthChecker
 from vision.pipeline import FrameResult, Pipeline
@@ -61,3 +62,11 @@ def test_unhealthy_frames_leave_zone_count_unknown() -> None:
     assert results[-1].health.healthy is False
     assert results[-1].counts[0].count is None
     assert results[-1].tracks == []
+
+
+def test_hand_template_written_once_and_never_overwritten(tmp_path: Path) -> None:
+    sheet = tmp_path / "hand_count.csv"
+    assert write_hand_template(sheet, make_rows(20, ["full_view"], 10)) is True
+    sheet.write_text("filled by hand\n", encoding="utf-8")
+    assert write_hand_template(sheet, make_rows(20, ["full_view"], 10)) is False
+    assert sheet.read_text(encoding="utf-8") == "filled by hand\n"

@@ -34,8 +34,9 @@ log = logging.getLogger("run_clip")
 ROOT = Path(__file__).resolve().parent.parent
 CLIP_START = datetime(2026, 1, 1, tzinfo=UTC)
 PREDICTED_HEADER = ["block_start_s", "block_end_s", "zone_id", "count"]
-CHECKS_PER_SECOND = 5.0
-SMOOTHING_SECONDS = 2.0
+# Same as the shipped defaults in docs/SETTINGS.md (camera.checks_per_second, count.smoothing_seconds).
+DEFAULT_CHECKS_PER_SECOND = 2.0
+DEFAULT_SMOOTHING_SECONDS = 3.0
 ANNOTATE_EVERY = 10
 FULL_VIEW = "full_view"
 
@@ -99,6 +100,15 @@ def _write_csv(path: Path, header: list[str], rows: Sequence[Sequence[str]]) -> 
         writer.writerows(rows)
 
 
+def write_hand_template(path: Path, rows: Sequence[Sequence[str]]) -> bool:
+    """Write the blank hand count sheet only when none exists, so a re-run never wipes a filled count."""
+    if path.exists():
+        log.info("kept existing %s", path.name)
+        return False
+    _write_csv(path, HEADER, rows)
+    return True
+
+
 def _save(path: Path, image: np.ndarray[Any, Any]) -> None:
     cv2.imwrite(str(path), cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
 
@@ -126,11 +136,18 @@ def write_pictures(out: Path, picked: dict[int, tuple[FrameResult, float]], bloc
 
 
 def run(
-    clip: Path, camera_id: str, detector: Detector, zones: list[ZoneDef], block: int, out: Path
+    clip: Path,
+    camera_id: str,
+    detector: Detector,
+    zones: list[ZoneDef],
+    block: int,
+    out: Path,
+    checks_per_second: float = DEFAULT_CHECKS_PER_SECOND,
+    smoothing_seconds: float = DEFAULT_SMOOTHING_SECONDS,
 ) -> tuple[int, int]:
     """Returns (frames, unknown blocks)."""
-    source = PyAVSource(str(clip), camera_id, CHECKS_PER_SECOND, start_time=CLIP_START)
-    counters = [ZoneCounter(zone, SMOOTHING_SECONDS) for zone in zones]
+    source = PyAVSource(str(clip), camera_id, checks_per_second, start_time=CLIP_START)
+    counters = [ZoneCounter(zone, smoothing_seconds) for zone in zones]
     pipeline = Pipeline(source, HealthChecker(camera_id), detector, ByteTrackTracker(), counters)
     results = list(pipeline.run())
     if not results:
@@ -142,7 +159,7 @@ def run(
     out.mkdir(parents=True, exist_ok=True)
     predicted = predicted_rows(picked, rows, block)
     _write_csv(out / "predicted.csv", PREDICTED_HEADER, predicted)
-    _write_csv(out / "hand_count.csv", HEADER, rows)
+    write_hand_template(out / "hand_count.csv", rows)
     write_pictures(out, picked, block)
     return len(results), sum(1 for r in predicted if r[3] == "")
 
@@ -165,10 +182,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--provider", choices=["cuda", "cpu"], default="cuda")
     p.add_argument("--zones", type=Path)
     p.add_argument("--block-seconds", type=int, default=10)
+    p.add_argument("--checks-per-second", type=float, default=DEFAULT_CHECKS_PER_SECOND)
+    p.add_argument("--smoothing-seconds", type=float, default=DEFAULT_SMOOTHING_SECONDS)
     p.add_argument("--out", required=True, type=Path)
     args = p.parse_args(argv)
     if args.block_seconds <= 0:
         p.error("--block-seconds must be positive")
+    if args.checks_per_second <= 0 or args.smoothing_seconds <= 0:
+        p.error("--checks-per-second and --smoothing-seconds must be positive")
     started = time.perf_counter()
     detector = build_detector(args.model, args.provider)
     frames, unknown = run(
@@ -178,6 +199,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         load_zones(args.zones, args.camera_id),
         args.block_seconds,
         args.out,
+        args.checks_per_second,
+        args.smoothing_seconds,
     )
     log.info(
         "%d frames in %.1f s, provider %s, %d Unknown rows",

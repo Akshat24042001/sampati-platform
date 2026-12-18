@@ -19,7 +19,7 @@ Version 0.1, written in Phase 0 on 18 December 2026. Source of truth for design 
 ### Vision engine
 | ID | Requirement | B | Task |
 |---|---|---|---|
-| R9 | One video source interface reads recorded files and RTSP the same way and samples at a set rate (default 5 per second). | 2, 3.2 | P1-03 |
+| R9 | One video source interface reads recorded files and RTSP the same way and samples at a set rate (default 2 per second; danger zones ask for 5, D23). | 2, 3.2 | P1-03 |
 | R10 | Person detection runs RF-DETR Nano or Small through ONNX Runtime with no PyTorch in the running app. | 2 | P1-04, P1-05 |
 | R11 | Detector, tracker, video source, measure and alert channel each sit behind one interface with a fake for tests. | 7.2 | P1-03 to P1-07 |
 | R12 | Foot point is the bottom centre of the person box. A foot point exactly on a zone edge counts as inside. | 3.2 | P1-07 |
@@ -100,7 +100,7 @@ Version 0.1, written in Phase 0 on 18 December 2026. Source of truth for design 
 ## 2. Assumptions (correct me if wrong)
 - A1. Python 3.12 everywhere (see DECISIONS D3).
 - A2. Phase 1 and 2 run natively on this Windows PC. Docker is needed from Phase 2 for PostgreSQL only.
-- A3. A 10-second block is "right" when the median smoothed count over the block equals the hand count for that block. Hand count = people whose feet are in the zone at the block's middle second.
+- A3. A 10-second block is "right" when the smoothed count (median over `count.smoothing_seconds`) at the block's middle second equals the hand count for that block. Hand count = people whose feet are in the zone at the block's middle second. Both are taken at the same moment, so they compare like with like.
 - A4. A zone is Unknown only when every camera covering it is unhealthy. If one is healthy, use it and mark the zone "partly seen".
 - A5. Alert recipients are "alert groups" (people with phone numbers), separate from access roles. "Shift supervisor" and "plant manager" in B 4.3 are alert groups, not login roles.
 - A6. Zone min and max people drive the zone state colour. A `people_in_zone` rule defaults to the zone's own limits.

@@ -157,6 +157,21 @@ The licence check reads full licence texts, so it flags packages that only menti
 - TF32 off on CUDA (scores drifted up to 0.2 with it on). Resize in float32 (uint8 resize shifted scores about 0.05).
 - Rough time per 1080p frame including preprocessing: Nano 188 ms CPU, 52 ms CUDA; Small 374 ms CPU, 67 ms CUDA. Far over the 15 ms target. P1-11 splits decode, preprocessing and inference to find where the time goes.
 
+## D22. Phase 1 accuracy counts people in the room only (P1-13, `docs/benchmarks/2026-12-18-gate-accuracy.md`)
+- Ground truth counts people inside the watched room. People seen through glass in the next room are not counted, the same as they would sit outside every zone or inside an ignore area (R15) in real use. Agreed by Akshat on 2026-12-18.
+- Result on the staged Office floor clip at the shipped defaults (2 checks a second, 3 s smoothing): 57 of 60 blocks right (95.0%), target 90%, PASS. At 5 checks a second and 2 s smoothing: 56 of 60 (93.3%). Counting people behind the glass too: 76.7%.
+- The truth was counted by Claude from the frames (two Sonnet counts, every differing block and every picture that changed between runs rechecked by eye by Opus), not by hand as R16 says. Akshat handed this check to Claude on 2026-12-18 and accepts it as the Phase 1 evidence. The counts are committed in `tests/clips/gate_people/`. The pilot (PL-01) re-tests accuracy on real days.
+- Misses to watch in later phases: small people far away (doorways) and people cut off at the frame edge.
+
+## D23. Hardware: an NVIDIA graphics card is the standard box (P1-13, `docs/benchmarks/2026-12-18-detector.md`)
+- Measured on this PC, RF-DETR Nano, median / p95 ms per check: NVIDIA RTX 3050 (CUDA) 38.9 / 47.6; Intel CPU through OpenVINO 95.5 / 126.6; plain CPU 164.1 / 188.9. The 15 ms target (blueprint 2.4) is missed everywhere; preprocessing alone is 21.5 ms.
+- Cameras a box can watch, keeping the 40% spare from blueprint 2.4, at the default 2 checks a second: NVIDIA about 7; Intel OpenVINO about 3; plain CPU 1. At 5 checks a second: NVIDIA about 3.
+- Decision (made by Claude on Akshat's behalf, 2026-12-18): every deployment box has an NVIDIA graphics card, RTX 3050 class or better. A box without one is allowed only for 1 to 3 cameras, and only after its own install benchmark passes the capacity check. The Intel mini PC in blueprint 2.4 is dropped until measured on its built-in graphics (not tested here).
+- Default checks per second: 2. Danger zones ask for 5 through `zone.min_checks_per_second`. This answers SETTINGS.md open choice 1 and changes R9.
+- Camera settings stay as they are (Akshat, 2026-12-18). A 640x360 H.264 sub stream would cut decoding and preprocessing but is not needed for this office.
+- Admins tune speed with `camera.checks_per_second`, `camera.detection_stream` and `detect.model`, each with a help icon. The capacity check (P4-07) blocks a setup the box cannot keep up with.
+- R17's agreed change: the NVIDIA standard box above, plus moving preprocessing onto the graphics card (P3-09) to raise the camera count. Batching only after that.
+
 ## Blueprint review (Phase 0 challenges, with fixes)
 | B | Problem | Fix |
 |---|---|---|

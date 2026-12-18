@@ -95,7 +95,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: clip saved under `tests/clips/`; a camera stall after connect (pull its cable or block it) makes `read()` return None within the read timeout; report shows the four measures; a test proves no log line contains a password.
 - Who: Sonnet (blocked on SPEC Q8 for the recorder part)
 
-### P1-13 [ ] Phase 1 gate
+### P1-13 [x] Phase 1 gate
 - Goal: run the office clip from P1-14, score it, compare speed, run `reviewer`, tag `phase-1`.
 - Files: `docs/benchmarks/`, `docs/PROGRESS.md`
 - B: 11. R: R16, R17
@@ -203,6 +203,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - P3-05 Detection view for Admins. R48
 - P3-06 Zone drawing on a frozen picture with recent sample feet. R25
 - P3-08 Local buffer process: one-minute sub stream files, no re-encode, keep hours, disk guard. R54
+- P3-09 Picture preparation (resize, normalise) on the graphics card, so 1080p H.265 sub streams fit more cameras per box; re-run the benchmark. R17, D23
 - P3-07 Gate: unplug test. R49
 - P4-01 Sentence rule builder. R23
 - P4-02 Remaining measures: longest stay, time since last person, line crossings. R24
@@ -223,7 +224,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - PL-01 Pilot line: 5 office days, under 3 false alerts per camera per day.
 - P6-01 Reports with print, Excel, PDF, schedule.
 - P6-02 Roles grid and second login step. R38, R39
-- P6-03 Full settings screen generated from the registry, with bulk edit. R19, R22, R65
+- P6-03 Full settings screen generated from the registry, with bulk edit and an "i" help icon on every value. R19, R22, R65
 - P6-04 Four logs screens and export.
 - P6-05 System health screen.
 - P6-06 Templates as data files. R27

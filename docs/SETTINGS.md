@@ -16,6 +16,8 @@ Version 0.1, 18 December 2026. Implements blueprint 4.1 and 4.2. Every value her
 
 **Capacity check.** Before publishing a change to cameras, checks per second or model, the screen shows the box's measured capacity against what the setup needs: "This box checks about 25 pictures a second. Your setup needs 31. Lower checks per second on some cameras or use the faster model." Publishing over capacity is blocked unless an Owner overrides with a reason. Capacity comes from the box's own benchmark, run at install and after updates.
 
+**Help icon.** Every value has an "i" icon beside its name. Tapping it opens a short plain-words note from the registry's `help` field: what the value does, what gets better and what gets worse when you raise or lower it, the default, and when to change it. Example for `camera.checks_per_second`: "How many pictures from this camera are checked each second. Higher catches short events sooner but uses more of the box. 2 is enough for headcount. Use 5 for danger zones. If the box is full, the capacity check tells you."
+
 Level letters: S site, C camera, Z zone, R rule.
 
 ## 1. Cameras and video
@@ -187,6 +189,6 @@ Roles and what each may see and do are edited on the roles grid.
 The five rules in blueprint 1.2, the audit log, password rules, the legal limits in blueprint 9, a person counted by the bottom centre of their box, a point on a zone line counting as inside, two cameras never adding, Unknown never shown as 0, and the minimums behind every limit above (for example a session can never last longer than 8 hours).
 
 ## 15. Open choices for Akshat
-1. Default checks per second: 2 for headcount zones, 5 for danger zones (my recommendation, to fit more cameras per box).
+1. Default checks per second: decided, 2 for headcount zones, 5 for danger zones (D23).
 2. Should Supervisors be allowed to change quiet hours for themselves?
 3. Default snapshot and clip retention of 30 days, until a lawyer advises (blueprint 9).
