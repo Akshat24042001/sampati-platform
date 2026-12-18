@@ -60,7 +60,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: synthetic frames trigger each reason; recovery returns Healthy; Unknown zone never reports 0.
 - Who: Sonnet
 
-### P1-09 [ ] Clip runner
+### P1-09 [x] Clip runner
 - Goal: CLI: clip + zones JSON in, per-10-second-block counts CSV out, plus sample annotated frames.
 - Files: `tools/run_clip.py`, `vision/pipeline.py`, `tests/test_pipeline.py`
 - B: 3.2. R: R9 to R15
@@ -74,7 +74,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: fixture CSVs give the exact expected percentage.
 - Who: Haiku
 
-### P1-11 [ ] Benchmark
+### P1-11 [x] Benchmark
 - Goal: per model and provider: decode, preprocess, inference, total, p50 and p95, and simulated N cameras; writes `docs/benchmarks/<date>.md`.
 - Files: `tools/benchmark.py`, `tools/tests/test_benchmark.py`
 - B: 2.4. R: R17
