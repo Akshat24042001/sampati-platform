@@ -1,0 +1,146 @@
+# Decisions
+
+Each entry: choice, reason, rejected, version, licence. Versions checked on 18 December 2026 against PyPI, npm, GitHub releases and Docker Hub (the official registries). Pin these in lock files at scaffold time; if a newer patch exists then, record the change here.
+
+## D1. Versions and licences (B 2)
+
+### Python
+| Package | Version | Licence | Note |
+|---|---|---|---|
+| rfdetr | 1.13.2 | Apache-2.0 | Nano to Large only. `rfdetr[plus]` (Atto, Femto, Pico, XL, 2XL) is PML 1.0, banned. Pulls torch, so export tool only (D4) |
+| trackers | 2.7.1 | Apache-2.0 | Blueprint saw 2.7.0. Pulls opencv-python and supervision |
+| supervision | 0.34.0 | MIT | Via trackers |
+| opencv-python | 5.1.0.95 | Apache-2.0 | Via trackers. Wheels bundle FFmpeg and Qt: licence of bundled build not verified (D6) |
+| onnxruntime | 1.32.0 | MIT | CPU build |
+| onnxruntime-gpu | 1.32.0 | MIT | NVIDIA build. CUDA and cuDNN version needs not verified |
+| onnxruntime-openvino | 1.24.1 | MIT | Intel build. Lags main ORT by many releases (last release February 2026) |
+| openvino | 2026.5.1 | Apache-2.0 | Fallback if onnxruntime-openvino stays behind |
+| av (PyAV) | 19.1.0 | BSD-3-Clause | Requires Python 3.12+. Bundled FFmpeg build licence not verified (D6) |
+| numpy | 2.5.5 | BSD-3-Clause and others | Requires Python 3.12+ |
+| fastapi | 0.168.3 | MIT | |
+| uvicorn | 0.58.0 | BSD-3-Clause | |
+| pydantic | 2.14.4 | MIT | |
+| sqlalchemy | 2.1.10 | MIT | |
+| alembic | 1.20.1 | MIT | |
+| asyncpg | 0.32.0 | Apache-2.0 | |
+| argon2-cffi | 25.1.0 | MIT | |
+| httpx | 0.29.0 | BSD-3-Clause | Test client and alert calls |
+| ruff | 0.17.8 | MIT | |
+| mypy | 2.5.0 | MIT | |
+| pytest | 9.2.0 | MIT | |
+| import-linter | 2.18 | BSD-2-Clause | |
+| pip-licenses | 6.0.2 | MIT | For the licence check (D7). Excludes Python 3.10 and 3.11 patch versions, fine on 3.12 |
+| yolox | 0.3.0 | Apache-2.0 | Fallback only. Last release April 2022, unmaintained |
+| pydantic-settings | not verified | not verified | Check when P2-02 starts |
+
+### Frontend (npm)
+| Package | Version | Licence |
+|---|---|---|
+| next | 16.5.3 | MIT |
+| react | 19.3.1 | MIT |
+| typescript | 7.1.2 | Apache-2.0. Next 16 support for TypeScript 7 not verified; pin the range Next documents |
+| tailwindcss | 4.3.5 | MIT |
+| shadcn (CLI) | 4.24.1 | MIT |
+| @tanstack/react-query | 5.108.8 | MIT |
+| zustand | 5.1.0 | MIT |
+| konva / react-konva | 10.14.0 / 19.3.2 | MIT |
+| recharts | 3.11.3 | MIT |
+| openapi-typescript | 7.13.0 | MIT |
+| eslint | 10.17.0 | MIT |
+| vitest | 5.1.2 | MIT |
+| @playwright/test | 1.66.1 | Apache-2.0 |
+
+### Services
+| Item | Version | Licence |
+|---|---|---|
+| go2rtc | 1.11.0 (blueprint saw 1.10.0) | MIT |
+| Caddy | 2.11.9 | Apache-2.0 |
+| PostgreSQL image | 18.7 (17.12 also current) | PostgreSQL licence |
+| Ubuntu LTS, Docker Compose | not verified | |
+
+## D2. Dev machine (checked, read only)
+Windows 10 Pro, Intel i7-8700, 16 GB RAM, NVIDIA RTX 3050 6 GB (driver 617.42, CUDA 13.4 user-mode). Python 3.12 and 3.10 installed (default `python` is 3.10). Node 24.20, npm 11.19, pnpm 9.15. Docker 29.8 installed but Docker Desktop not running. WSL2 Ubuntu present, stopped. Intel UHD 630 graphics not visible, likely off in BIOS, so OpenVINO can only be tried on CPU here. No `visitor_counter.py` found.
+
+## D3. Python 3.12, not 3.11
+Reason: PyAV 19.1 and numpy 2.5 require 3.12 or newer. B 7.4 allows the lowest version all packages support. Rejected: 3.11 with older PyAV (loses fixes), 3.13 (no need). Run with `py -3.12`.
+
+## D4. PyTorch only in the model export tool
+RF-DETR installs PyTorch. The running `vision` uses ONNX Runtime only. A separate tool environment exports Nano and Small to ONNX once and records the file hash. Reason: smaller image, one runtime path. Risk: pre and post processing must match PyTorch; P1-04 proves it. Rejected: running PyTorch in production.
+
+## D5. Three runtime builds, one code path
+onnxruntime, onnxruntime-gpu and onnxruntime-openvino cannot share one environment. Ship three images (cpu, nvidia, intel) from one codebase; provider order is a setting. Rejected: a single "universal" image.
+
+## D6. FFmpeg licence: open
+Both PyAV and opencv-python wheels bundle FFmpeg. Whether those builds are LGPL-only is not verified. P1-12 checks the bundled configure flags. If GPL parts are present, build PyAV against an LGPL FFmpeg in the Docker image.
+
+## D7. Licence check in `tools/check.py`
+Fails on AGPL, GPL (not LGPL), Ultralytics, `rfdetr[plus]` or PML licences unless the package is listed here with a reason.
+
+## D8. Opaque session tokens, not JWT
+Random access token in memory, refresh token in httpOnly cookie, both looked up in `sessions`. Reason: instant logout and lockout, no extra package. Rejected: JWT (revocation needs a deny list anyway).
+
+## D9. Shared tables live in `contracts`
+`vision` and `backend` both write the same tables but `vision` may not import `backend`. ORM models for shared tables (zones, config_versions, zone_samples, state periods, health periods, incidents) go in `contracts/db`. Backend-only tables stay in their module.
+
+## D10. Own point-in-polygon, no shapely
+Ray casting is about 20 lines and fully testable. Rejected: shapely, an extra native package for one function.
+
+## D11. Config reload by polling
+`vision` polls `config_versions` every `vision.config_poll_seconds`. Reason: no raw SQL LISTEN, simple, survives database restarts. Rejected: LISTEN/NOTIFY.
+
+## D12. Commits
+No AI attribution lines in commit messages (Akshat's global rule). Commit on `main`, no new branches unless asked.
+
+## D13. Offline and catch-up design (B 3.5)
+Live reads cameras directly; recorder used for catch-up; separate local buffer process; per-camera watermark; catch-up reuses the replay engine at 1 check a second on key frames only; late findings sent as one summary. Reason: the only video that survives a Sampati outage is what another powered device recorded, so we keep our own buffer and use the recorder as second source. Rejected: reading live only through the recorder (single point of failure, and recorders limit connections); re-encoding the buffer (CPU cost); sending late alerts one by one (a flood of stale WhatsApps).
+
+Research behind it (community sources, so treat as "to verify on our recorder" in P1-14):
+- Hikvision playback over RTSP uses `/Streaming/tracks/<channel>01?starttime=...&endtime=...` in UTC; time format varies by firmware ([ipcamtalk](https://ipcamtalk.com/threads/playback-recorded-video-using-rtsp.41227/post-382229)).
+- Recorded ranges are found with `POST /ISAPI/ContentMgmt/search`, which returns `playbackURI` per segment; download via ISAPI has reported 400 errors on some firmware ([syscom](https://soporte.syscom.mx/es/articles/13443861-para-desarrolladores-probar-acuseek-desde-isapi), [ipcamtalk](https://www.ipcamtalk.net/goto/post?id=136822)).
+- Playback over RTSP may only run at real time; faster delivery is not confirmed ([Milestone forum](https://forum.milestonesys.com/t/increase-playback-download-speed-ffmpeg/9167)). This caps catch-up speed, so P1-14 measures it.
+- Playback gives only the stream the recorder records (often main stream, larger) ([TP-Link FAQ](https://www.tp-link.com/en/support/faq/4677/)).
+- PyAV can decode key frames only with `codec_context.skip_frame = "NONKEY"`; for H.264 only IDR frames are kept ([PyAV cookbook](https://pyav.basswood-io.com/docs/14.2/cookbook/basics.html), [FFmpeg ticket](https://trac.ffmpeg.org/ticket/9395)). Key frame spacing on our cameras not verified.
+- Recorders usually resume after a power cut but not always; HDD errors after outages are reported. Hikvision recommends a UPS ([use-ip forum](https://www.use-ip.co.uk/forum/threads/hikvision-ds-7608ni-m2-8p-%E2%80%93-recording-failure-following-extended-power-outage.13120/), [Hikvision UPS guide](https://www.hikvision.com/content/dam/hikvision/mena/support/sira/howto/NVR-with-UPS-SNMP-.pdf)). So Sampati must also detect "recorder has no video for this range" and say so.
+
+## D14. cam-era is a source of camera addresses and logins only
+Akshat's rule: nothing in Sampati follows cam-era's design, code, models, settings or measurements. The only things taken from it are camera names, addresses, ports, stream paths and logins. Logins are read once by an import tool that calls the Windows data protection API directly (no cam-era code imported), and are then stored Sampati's own way (B 6.1: encrypted, key outside the database). Everything else in Sampati is designed from the blueprint and from our own measurements. Speed on this PC is unknown until P1-11 measures it.
+
+## D15. Fonts and assets self-hosted
+`docs/ui-reference.html` loads fonts from jsdelivr. The product must ship Instrument Sans and JetBrains Mono inside the build (both under the SIL Open Font Licence, not re-verified today).
+
+## D16. HTTPS recommendation for Q3
+With no internet, a public domain's DNS may not resolve on site. Recommend Caddy's internal CA with its root installed once per device during setup, and the box reached by its fixed LAN address. Akshat to confirm.
+
+## D17. Akshat's answers and my calls (18 December 2026)
+- Approval: Akshat said "you decide, and you can start implementing". Treated as APPROVED for Phase 1.
+- Raw SQL allowed only inside Alembic migrations, for partitions and grants. Everywhere else the ORM.
+- No UPS on site today. So any office power cut kills cameras and recorder too, and that time can only show "Power cut". A UPS for box, recorder, PoE switch and router is part of every install and of the setup checklist. The power-cut gate (P5-05) is staged with a UPS borrowed for the test, or by cutting only the box.
+- Late high-severity alerts are sent one by one, marked late. Other late findings go in one summary.
+- SMS and phone calls: later channels (P5-09), designed for now by keeping the channel interface small.
+
+## Blueprint review (Phase 0 challenges, with fixes)
+| B | Problem | Fix |
+|---|---|---|
+| 7.4 | Python 3.11 is impossible with current PyAV and numpy | D3: use 3.12 |
+| 2 | "One code path" hides three installs that conflict | D5: three images |
+| 2 | RF-DETR pulls PyTorch into the app | D4: export to ONNX, no torch at runtime |
+| 2 | `trackers` pulls full opencv-python (GUI, its own FFmpeg) | Include it in the FFmpeg check (P1-12); try `opencv-python-headless` in the image |
+| 2.4, 11 | Phase 1 speed is measured on an RTX 3050 but the pilot box is Intel graphics, so the gate proves nothing for the pilot | Also benchmark CPU and OpenVINO here; borrow an Intel mini PC before buying (SPEC Q4) |
+| 2.4 | The sum counts detection only; decoding 8 streams also costs CPU | Benchmark measures decode too (P1-11) |
+| 3.3 | Two cameras: what if one is offline? Not defined | SPEC A4: partly seen |
+| 3.3, 4.3 | Zone min/max and rule values can contradict | SPEC A6: zone limits drive state, rules default to them |
+| 4.3, 9.1 | Alerts go to "shift supervisor" and "plant manager", which are not login roles | SPEC A5: alert groups |
+| 4.4 | No mechanism for "vision loads without restart" | D11: polling |
+| 3.4 | Detection view has no path from vision to browser | SPEC A7 |
+| 6.1, CLAUDE.md | Monthly partitions and insert-only grant need SQL; raw SQL is banned | Allow SQL inside migrations only (SPEC Q2) |
+| 6.1 | `zone_samples` grows about 280,000 rows a day at 8 cameras and 4 zones each | Partitions plus a retention setting |
+| 9 | Caddy HTTPS on a LAN shows certificate errors on every phone unless its root is installed | SPEC Q3 |
+| 5.4, 10 | High severity "never grouped" vs outage "one summary" | SPEC Q5 |
+| 4.3 | `longest_stay_in_zone` depends on tracker IDs, which switch under occlusion, so stays read short | Treat as approximate; test with real clips in P4 |
+| 3.2 | Feet hidden behind machines move the foot point up the body into the wrong zone | Edge case test in P1-07; sample feet view in P3-06 |
+| 4.3 | `line_crossings` needs a line, not a polygon | Zone type "line" in P4-02 |
+| 10, 12.1, 9 | WhatsApp price, Claude prices and DPDP dates come from third-party pages | Not verified here; check official sources before quoting to a client |
+| 11 | Phase 2 is large (database, login, audit, registry, rules, incidents, two screens) | Split into 13 tasks |
+
+## Pending decisions (need Akshat, see SPEC section 4)
+Raw SQL in migrations, HTTPS method, live channel WebSocket or SSE (decide in P2-10), outage summary for high severity.

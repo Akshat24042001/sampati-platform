@@ -1,0 +1,234 @@
+# Tasks
+
+Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends with `python tools/check.py` passing, a commit and a PROGRESS update. Requirement IDs are in `docs/SPEC.md`.
+
+## Phase 1: Proof (B 11). No interface, no database.
+
+### P1-01 [ ] Repo skeleton and checks
+- Goal: Python 3.12 project, `tools/check.py` running ruff, mypy, import-linter, pytest and the licence check, printing failures only.
+- Files: `pyproject.toml`, `tools/check.py`, `tools/licence_check.py`, `.importlinter`, `.gitignore` (`.env`, `tests/clips/`, models), `.env.example`, `contracts/__init__.py`, `vision/__init__.py`, `tests/test_licence_check.py`
+- B: 2.2, 7.1, 7.2. R: R43, R11
+- Pass: `py -3.12 tools/check.py` exits 0; a test feeding a fake GPL package makes the licence check fail; import-linter rule "vision must not import backend" exists.
+- Who: Sonnet
+
+### P1-02 [ ] Shared types
+- Goal: Pydantic types for Frame meta, Detection, Track, ZoneDef (polygon, min, max), ZoneCount, CameraHealth (Healthy, Unknown + reason).
+- Files: `contracts/vision.py`, `contracts/tests/test_vision.py`
+- B: 3.2, 3.3. R: R1, R2
+- Pass: tests reject a polygon with under 3 points and a count below 0.
+- Who: Sonnet
+
+### P1-03 [ ] Video source
+- Goal: `VideoSource` interface, PyAV source for files and RTSP, sampling to N per second by timestamp, `FakeSource`.
+- Files: `vision/sources/base.py`, `vision/sources/pyav_source.py`, `vision/sources/fake.py`, `vision/sources/tests/test_sources.py`
+- B: 2, 3.2. R: R9, R11
+- Pass: test writes a 10 s 25 fps clip with PyAV and reads 50 frames at 5 per second (+/- 1). No RTSP address appears in any log line (test with a fake URL containing a password).
+- Who: Sonnet
+
+### P1-04 [ ] Model export tool
+- Goal: separate tool environment (torch + rfdetr) exports Nano and Small to ONNX, writes hash and input size to `models/manifest.json`.
+- Files: `tools/export_model.py`, `tools/requirements-export.txt`, `tools/tests/test_export_parity.py`
+- B: 2, 2.2. R: R10
+- Pass: on 20 frames, ONNX boxes match PyTorch boxes within 1 pixel and scores within 0.01. Runtime `pyproject.toml` has no torch.
+- Who: Sonnet (Opus if parity fails twice)
+
+### P1-05 [ ] Detector
+- Goal: `Detector` interface, ONNX detector (provider order from config), person class only, confidence and smallest size filters, ignore areas, `FakeDetector`.
+- Files: `vision/detect/base.py`, `vision/detect/onnx_detector.py`, `vision/detect/fake.py`, `vision/detect/tests/test_detect.py`
+- B: 2, 4.2. R: R10, R11, R15
+- Pass: fixture image with people gives at least one person; filters tested with the fake; runs with CPU provider and CUDA provider on this PC.
+- Who: Sonnet
+
+### P1-06 [ ] Tracker
+- Goal: `Tracker` interface wrapping ByteTrack from `trackers`, `FakeTracker`.
+- Files: `vision/track/base.py`, `vision/track/bytetrack.py`, `vision/track/fake.py`, `vision/track/tests/test_track.py`
+- B: 2. R: R11
+- Pass: synthetic box moving across 50 frames keeps one ID.
+- Who: Sonnet
+
+### P1-07 [ ] Zones, smoothing, clock
+- Goal: foot point, point-in-polygon (edge counts inside), per-zone count, median smoothing window, two-camera higher healthy count, injected clock.
+- Files: `vision/zones/geometry.py`, `vision/zones/counter.py`, `vision/clock.py`, `vision/zones/tests/test_zones.py`
+- B: 3.2, 3.3, 11.1. R: R12, R13, R14, R18, R1
+- Pass: tests for on-the-line, two overlapping people, one missed frame not changing the count, two cameras not adding, all-cameras-unknown gives Unknown (not 0). One simulated hour runs under 1 s.
+- Who: Sonnet
+
+### P1-08 [ ] Picture health
+- Goal: health checker: no frames, frozen, dark, blurred, moved, each with a reason; thresholds passed in (registry keys later).
+- Files: `vision/health/checker.py`, `vision/health/tests/test_health.py`
+- B: 1.2, 3.2. R: R1, R2
+- Pass: synthetic frames trigger each reason; recovery returns Healthy; Unknown zone never reports 0.
+- Who: Sonnet
+
+### P1-09 [ ] Clip runner
+- Goal: CLI: clip + zones JSON in, per-10-second-block counts CSV out, plus sample annotated frames.
+- Files: `tools/run_clip.py`, `vision/pipeline.py`, `tests/test_pipeline.py`
+- B: 3.2. R: R9 to R15
+- Pass: integration test with FakeDetector gives the expected CSV; real run on a sample clip finishes and writes the CSV.
+- Who: Sonnet
+
+### P1-10 [ ] Hand count template and scorer
+- Goal: generate a blank hand-count CSV per block; score predicted vs hand counts by rule A3.
+- Files: `tools/label_template.py`, `tools/score.py`, `tools/tests/test_score.py`
+- B: 11. R: R16
+- Pass: fixture CSVs give the exact expected percentage.
+- Who: Haiku
+
+### P1-11 [ ] Benchmark
+- Goal: per model and provider: decode, preprocess, inference, total, p50 and p95, and simulated N cameras; writes `docs/benchmarks/<date>.md`.
+- Files: `tools/benchmark.py`, `tools/tests/test_benchmark.py`
+- B: 2.4. R: R17
+- Pass: report exists for Nano and Small on CUDA (RTX 3050), CPU and OpenVINO-on-CPU, with the 15 ms target line.
+- Who: Sonnet to build, Haiku `runner` to run
+
+### P1-12 [ ] FFmpeg build check
+- Goal: record the configure flags of FFmpeg inside the PyAV and opencv-python wheels; flag `--enable-gpl` or nonfree.
+- Files: `tools/ffmpeg_licence.py`, `docs/DECISIONS.md` (D6)
+- B: 2.2. R: R43
+- Pass: D6 updated with the real flags and a verdict.
+- Who: Haiku
+
+### P1-14 [ ] Camera import and recorder playback test
+- Goal: import camera addresses and logins from cam-era's encrypted store (data only, no cam-era code) into Sampati's own encrypted store without printing them; record a 10-minute clip from "Office floor" sub stream; with Akshat's view-only recorder login from `.env`, confirm 192.168.1.200 is the recorder, list recorded ranges (ISAPI search), play back 5 minutes over RTSP, and measure: playback speed vs real time, stream size and codec, key frame spacing, clock offset of recorder and cameras. Read only, no settings changed, at most one login attempt per device.
+- Files: `tools/import_cameras.py`, `tools/record_clip.py`, `tools/recorder_probe.py`, `docs/benchmarks/recorder-<date>.md`, tests with fake responses
+- B: 3.5, 2.4. R: R53, R56, R60
+- Pass: clip saved under `tests/clips/`; report shows the four measures; a test proves no log line contains a password.
+- Who: Sonnet (blocked on SPEC Q8 for the recorder part)
+
+### P1-13 [ ] Phase 1 gate
+- Goal: run the office clip from P1-14, score it, compare speed, run `reviewer`, tag `phase-1`.
+- Files: `docs/benchmarks/`, `docs/PROGRESS.md`
+- B: 11. R: R16, R17
+- Pass: accuracy at least 90% of blocks and speed target met, or numbers and options shown to Akshat and a decision recorded.
+- Who: Opus
+
+## Phase 2: Thin slice (B 11). Starts only after the Phase 1 gate.
+
+### P2-01 [ ] Database and migrations
+- Goal: Compose file with PostgreSQL, async SQLAlchemy, Alembic, separate migration user and app user, `site_id` pattern.
+- Files: `infra/compose.dev.yml`, `backend/app/core/database.py`, `backend/alembic/*`, `backend/pyproject.toml`
+- B: 6.1, 7.1. R: R40
+- Pass: `alembic upgrade head` then `downgrade base` on a fresh database both work.
+- Who: Sonnet
+
+### P2-02 [ ] Core: config, errors, replies, logs
+- Goal: settings from env, reply envelope, error handler, JSON logs with correlation id, paging helper.
+- Files: `backend/app/core/config.py`, `errors.py`, `responses.py`, `logging.py`, `backend/app/main.py`, tests
+- B: 6.2, 8. R: R34, R42
+- Pass: tests show `{"data","error"}` for 200, 404, 422 and 500, and one id across a request's log lines.
+- Who: Sonnet
+
+### P2-03 [ ] Settings registry
+- Goal: declaration list, level resolution with source, `setting_values` table, generated list/get/set API, limits check, audit in the same transaction.
+- Files: `backend/app/core/registry.py`, `backend/app/modules/settings/*`
+- B: 4.1, 4.2. R: R19, R20, R21, R22, R6
+- Pass: tests for each level override, out-of-range rejected, "from Site" source shown, audit row written or rolled back with the change. Phase 1 and 2 keys from SPEC section 3 declared.
+- Who: Sonnet (Opus reviews the design first)
+
+### P2-04 [ ] Audit log
+- Goal: `audit_log` model, service used by all modules, insert-only grant.
+- Files: `backend/app/modules/logs/*`, migration
+- B: 8. R: R6, R7
+- Pass: as the app user, UPDATE and DELETE on `audit_log` fail in a test.
+- Who: Sonnet
+
+### P2-05 [ ] Login and permissions
+- Goal: users, roles, role_permissions, sessions; Argon2; lockout; refresh cookie; permission dependency; CLI to create the first Owner.
+- Files: `backend/app/modules/access/*`, `backend/app/core/security.py`
+- B: 9, 9.1. R: R37, R38
+- Pass: tests for wrong password, lockout, refresh, logout, and a Viewer getting 403 on an Admin endpoint. Failed logins audited.
+- Who: Sonnet
+
+### P2-06 [ ] Site, camera, zone and versions (minimal)
+- Goal: tables and a seed command that creates one site, one file-based camera, one zone and one rule as published version 1.
+- Files: `contracts/db/*`, `backend/app/modules/cameras/*`, `zones/*`, `rules/*` (models, repository, service only), `tools/seed_demo.py`
+- B: 4.4, 6.1. R: R25, R40
+- Pass: seed is idempotent; version 1 is read-only after publish (test).
+- Who: Sonnet
+
+### P2-07 [ ] Rule engine and first measure
+- Goal: rule schema in `contracts`, measure plugin interface, `people_in_zone`, `camera_health` event, evaluate with fake clock, cooldown, Unknown blocks firing.
+- Files: `contracts/rules.py`, `vision/measures/*`, `vision/rules/engine.py`, tests
+- B: 4.3, 1.2. R: R23, R24, R28, R1, R3
+- Pass: tests: fires once after `for_seconds`, not again inside cooldown, never while Unknown, camera event raised on health loss.
+- Who: Sonnet (Opus reviews interface first)
+
+### P2-08 [ ] Vision service writes to the database
+- Goal: loop source to rules; write zone samples, state periods, health periods, incidents with explanation, blurred snapshot; poll for new versions; save the per-camera watermark (R55).
+- Files: `vision/service.py`, `vision/store.py`, `vision/blur.py`, tests
+- B: 3.2, 4.4, 8. R: R4, R8, R26
+- Pass: with FakeSource and FakeDetector, an empty zone for the rule time creates exactly one incident with all explanation fields; snapshot head area is blurred (pixel test).
+- Who: Sonnet
+
+### P2-09 [ ] Incidents API
+- Goal: list, get, acknowledge, resolve, mark; auto-resolve; one-open constraint; idempotency key.
+- Files: `backend/app/modules/incidents/*`, migration
+- B: 6.3, 6.2. R: R29, R30, R31
+- Pass: duplicate open insert fails at the database; same idempotency key returns the same incident; each change audited.
+- Who: Sonnet
+
+### P2-10 [ ] Live channel
+- Goal: `/api/v1/live` sends zone states and new incidents. Pick WebSocket or SSE and record it.
+- Files: `backend/app/modules/live/*` (or under `health`), tests
+- B: 6.2. R: R35
+- Pass: test client receives a new incident within 2 s of insert.
+- Who: Sonnet
+
+### P2-11 [ ] Frontend scaffold
+- Goal: Next static export, tokens from ui-reference, self-hosted fonts (no CDN, R52), shadcn, English language file, generated API types, `api.ts`, TanStack Query, Zustand login state, login page, layout and nav.
+- Files: `frontend/*`
+- B: 5.1, 5.2, 6.2, 7.1. R: R36, R44, R45
+- Pass: `next build` exports; ESLint and Vitest pass; type generation runs from the live OpenAPI file; a lint rule or test fails on a hex colour in a component.
+- Who: Sonnet
+
+### P2-12 [ ] Today screen
+- Goal: open problems with Acknowledge, shift strip for the zone, trust card, aid-only line, loading, empty and error states.
+- Files: `frontend/src/features/today/*`, `frontend/src/app/today/*`, language file
+- B: 5.3, 9. R: R46, R47, R51
+- Pass: Vitest for each state; screenshot matches the reference layout.
+- Who: Sonnet
+
+### P2-13 [ ] Phase 2 gate
+- Goal: Playwright: seed, run clip where a person leaves the zone, log in, see the explained incident on Today, acknowledge. Run `reviewer`, tag `phase-2`.
+- Files: `frontend/e2e/thin_slice.spec.ts`, `docs/PROGRESS.md`
+- B: 11. R: R4, R30, R47
+- Pass: Playwright passes; screenshot saved; reviewer PASS.
+- Who: Opus (gate), Haiku `runner` (runs)
+
+## Later phases (one line each; detail written before the phase starts)
+- P3-01 Camera wizard with RTSP test and plain failure reasons, privacy confirmation. R41, R50
+- P3-02 Camera password encryption and log redaction. R41
+- P3-03 Health thresholds into the registry and Unknown within 15 s. R2, R49
+- P3-04 go2rtc live view with zone outlines, H.265 message, layouts. R48
+- P3-05 Detection view for Admins. R48
+- P3-06 Zone drawing on a frozen picture with recent sample feet. R25
+- P3-08 Local buffer process: one-minute sub stream files, no re-encode, keep hours, disk guard. R54
+- P3-07 Gate: unplug test. R49
+- P4-01 Sentence rule builder. R23
+- P4-02 Remaining measures: longest stay, time since last person, line crossings. R24
+- P4-03 Schedules, shifts, holidays, midnight crossing. R40
+- P4-04 Replay on clips and on 24 h of counts. R5
+- P4-05 Draft, publish, see changes, undo, hot reload confirm. R25, R26
+- P4-06 Gate: publish and undo without restart, 50 staged events at least 95%. R5, R26
+- P5-01 Worker and jobs table. R32
+- P5-02 Telegram, email, WhatsApp Cloud API channels. R32
+- P5-03 Escalation, hourly cap, grouping, offline summary. R32, R33
+- P5-04 Incident review screen with keyboard keys and clips. R30
+- P5-06 Catch-up jobs: gap detection, local buffer then recorder source, replay engine at low rate, found-after-restart incidents, timer carry-over, clock correction. R56, R57, R59, R60
+- P5-07 Late findings summary alert and "Found after restart" on Today. R58
+- P5-09 SMS (USB GSM modem) and phone call channels. R63
+- P5-08 Unattended restart: service autostart, reconnect with growing waits, booting cameras Unknown. R61
+- P5-05 Gate: internet off 10 minutes, nothing lost or doubled. Then cut the Sampati box's power for 30 minutes during a staged event with the recorder on: after restart the event appears as found after restart, with one summary alert and no live duplicate. Then cut all power: gap shows "Power cut", no Empty alert. R33, R56 to R61
+- PL-01 Pilot line: 5 office days, under 3 false alerts per camera per day.
+- P6-01 Reports with print, Excel, PDF, schedule.
+- P6-02 Roles grid and second login step. R38, R39
+- P6-03 Full settings screen generated from the registry. R19, R22
+- P6-04 Four logs screens and export.
+- P6-05 System health screen.
+- P6-06 Templates as data files. R27
+- P6-07 Gujarati and Hindi, checked by a native reader. R45
+- P6-08 Ctrl K search, setup checklist, false-alert suggestions.
+- P7-01 Installer, Caddy HTTPS, three runtime images, BIOS power-on check, UPS setup guide, no internet requests. D5, R52
+- P7-02 Backup and tested restore.
+- P7-03 Update and roll back, online and from an offline USB bundle. R62
+- P7-04 Security check, 72 h soak, power-cut recovery.
