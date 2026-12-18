@@ -16,3 +16,23 @@ cp .env.example .env
 
 Runs ruff, mypy, import-linter, pytest and the licence check. Prints failures only
 and exits non-zero if any check fails.
+
+## Re-exporting the detection model
+
+PyTorch never enters the app (D4). The ONNX files are made in a separate environment:
+
+```
+py -3.12 -m venv .venv-export
+.venv-export/Scripts/python -m pip install -r tools/requirements-export.txt
+.venv-export/Scripts/python -m tools.export_model        # models/rfdetr-{nano,small}.onnx + models/manifest.json
+.venv-export/Scripts/python -m tools.fetch_test_clip     # tests/clips/people-walking.mp4
+.venv-export/Scripts/python -m tools.make_reference      # tests/fixtures/rfdetr_reference_<size>.json
+.venv-export/Scripts/python -m pytest tools/tests/test_export_parity.py
+```
+
+The `.onnx` files and the clip are gitignored. `models/manifest.json` and the fixtures are
+committed. Never install `rfdetr[plus]` (banned licence). If Python cannot download the
+checkpoints (TLS errors), fetch them with curl into `.venv-export/weights/` as
+`rf-detr-nano.pth` and `rf-detr-small.pth` (URLs in rfdetr `assets/model_weights.py`);
+the export uses them when present.
+

@@ -25,7 +25,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: test writes a 10 s 25 fps clip with PyAV and reads 50 frames at 5 per second (+/- 1). No RTSP address appears in any log line (test with a fake URL containing a password).
 - Who: Sonnet
 
-### P1-04 [ ] Model export tool
+### P1-04 [x] Model export tool
 - Goal: separate tool environment (torch + rfdetr) exports Nano and Small to ONNX, writes hash and input size to `models/manifest.json`.
 - Files: `tools/export_model.py`, `tools/requirements-export.txt`, `tools/tests/test_export_parity.py`
 - B: 2, 2.2. R: R10

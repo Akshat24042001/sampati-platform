@@ -67,6 +67,9 @@ Reason: PyAV 19.1 and numpy 2.5 require 3.12 or newer. B 7.4 allows the lowest v
 ## D4. PyTorch only in the model export tool
 RF-DETR installs PyTorch. The running `vision` uses ONNX Runtime only. A separate tool environment exports Nano and Small to ONNX once and records the file hash. Reason: smaller image, one runtime path. Risk: pre and post processing must match PyTorch; P1-04 proves it. Rejected: running PyTorch in production.
 
+## D4a. RF-DETR facts found in its source (P1-04)
+Input 384x384 (Nano) and 512x512 (Small), RGB 0-1, plain bilinear stretch to a square (no letterbox), ImageNet mean and std, outputs `dets` (normalised cxcywh) and `labels` (logits, sigmoid per class), person = class 1, opset 17. ONNX matches PyTorch on detections above 0.3: Nano 0.0001 px, Small 0.19 px. A few low-score queries differ on Small, so detector tests compare detections, not raw queries. Weights fetched with curl (Python TLS to the weights server failed on this network), md5 matched rfdetr's published values.
+
 ## D5. Three runtime builds, one code path
 onnxruntime, onnxruntime-gpu and onnxruntime-openvino cannot share one environment. Ship three images (cpu, nvidia, intel) from one codebase; provider order is a setting. Rejected: a single "universal" image.
 

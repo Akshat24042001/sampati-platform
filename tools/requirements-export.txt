@@ -1,0 +1,10 @@
+# Export-only environment (.venv-export). Never installed in the app. See D4.
+# pypi.org also serves the Windows CPU wheels if the PyTorch server fails.
+--extra-index-url https://download.pytorch.org/whl/cpu
+rfdetr==1.13.2
+onnx==1.23.2
+onnxruntime==1.32.0
+torch==2.16.0
+torchvision==0.29.2
+av==19.1.0
+pytest==9.2.0
