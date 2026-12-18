@@ -11,8 +11,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import db_session
-from backend.app.core.paging import PageParams, make_page, page_params
-from backend.app.core.responses import ok
+from backend.app.core.paging import Page, PageParams, make_page, page_params
+from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import INCIDENTS_ACT, INCIDENTS_VIEW
 from backend.app.modules.incidents import service
@@ -31,7 +31,7 @@ def _ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-@router.get("")
+@router.get("", response_model=Envelope[Page[IncidentOut]])
 async def list_incidents(
     _: View,
     session: Db,
@@ -47,12 +47,12 @@ async def list_incidents(
     return ok(make_page([IncidentOut.model_validate(r) for r in rows], total=total, params=params))
 
 
-@router.get("/{incident_id}")
+@router.get("/{incident_id}", response_model=Envelope[IncidentOut])
 async def get_incident(incident_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
     return ok(IncidentOut.model_validate(await service.get_incident(session, incident_id)))
 
 
-@router.post("/{incident_id}/acknowledge")
+@router.post("/{incident_id}/acknowledge", response_model=Envelope[IncidentOut])
 async def acknowledge(
     incident_id: uuid.UUID, principal: Act, session: Db, request: Request, key: IdempotencyKey = None
 ) -> JSONResponse:
@@ -62,7 +62,7 @@ async def acknowledge(
     return ok(IncidentOut.model_validate(row))
 
 
-@router.post("/{incident_id}/resolve")
+@router.post("/{incident_id}/resolve", response_model=Envelope[IncidentOut])
 async def resolve(
     incident_id: uuid.UUID, principal: Act, session: Db, request: Request, key: IdempotencyKey = None
 ) -> JSONResponse:
@@ -70,7 +70,7 @@ async def resolve(
     return ok(IncidentOut.model_validate(row))
 
 
-@router.post("/{incident_id}/mark")
+@router.post("/{incident_id}/mark", response_model=Envelope[IncidentOut])
 async def mark(
     incident_id: uuid.UUID,
     body: MarkIn,

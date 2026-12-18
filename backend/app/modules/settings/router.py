@@ -11,12 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core import registry
 from backend.app.core.deps import db_session
-from backend.app.core.responses import ok
+from backend.app.core.responses import Envelope, ok
 from backend.app.core.setting_def import Level, SettingDef, Value
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import OWNER, SETTINGS_EDIT, SETTINGS_VIEW
 from backend.app.modules.settings import labels, service
-from backend.app.modules.settings.schemas import SettingOut, SettingSet
+from backend.app.modules.settings.schemas import EmptyOut, SettingOut, SettingSet
 from backend.app.modules.settings.service import Actor, Scope
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -50,7 +50,7 @@ def _out(defn: SettingDef, value: Value | None, source: str) -> SettingOut:
     )
 
 
-@router.get("")
+@router.get("", response_model=Envelope[list[SettingOut]])
 async def list_settings(
     _: View,
     session: Db,
@@ -63,7 +63,7 @@ async def list_settings(
     return ok([_out(d, v, s) for d, v, s in rows])
 
 
-@router.get("/{key}")
+@router.get("/{key}", response_model=Envelope[SettingOut])
 async def get_setting(
     key: str,
     _: View,
@@ -78,7 +78,7 @@ async def get_setting(
     return ok(_out(defn, value, source))
 
 
-@router.put("/{key}")
+@router.put("/{key}", response_model=Envelope[EmptyOut])
 async def put_setting(key: str, body: SettingSet, principal: Edit, session: Db) -> JSONResponse:
     await service.set_value(
         session, _actor(principal), key, body.level, body.target_id, body.value, body.reason
@@ -86,7 +86,7 @@ async def put_setting(key: str, body: SettingSet, principal: Edit, session: Db) 
     return ok({})
 
 
-@router.delete("/{key}")
+@router.delete("/{key}", response_model=Envelope[EmptyOut])
 async def delete_setting(
     key: str,
     level: Level,

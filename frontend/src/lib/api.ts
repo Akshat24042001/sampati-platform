@@ -1,4 +1,5 @@
-import { useAuth, type AuthUser } from "@/stores/auth";
+import type { components } from "@/lib/api-types";
+import { useAuth } from "@/stores/auth";
 
 export const API_BASE = "/api/v1";
 
@@ -9,13 +10,8 @@ interface Envelope<T> {
   error: string | null;
 }
 
-/** Shape of the login and refresh reply (backend access module, TokenOut). */
-export interface TokenReply {
-  access_token: string;
-  token_type: string;
-  expires_in: number;
-  user: AuthUser;
-}
+/** Login and refresh reply, generated from the backend OpenAPI file. */
+export type TokenReply = components["schemas"]["TokenOut"];
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";

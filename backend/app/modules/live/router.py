@@ -56,7 +56,16 @@ async def _events(hub: LiveHub, queue: asyncio.Queue[LiveEvent]) -> AsyncIterato
         hub.unsubscribe(queue)
 
 
-@router.get("")
+@router.get(
+    "",
+    response_class=StreamingResponse,
+    responses={
+        200: {
+            "description": "Server-Sent Events stream of live events.",
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+        }
+    },
+)
 async def live(
     request: Request,
     session: Annotated[AsyncSession, Depends(db_session)],

@@ -1,11 +1,8 @@
 import { create } from "zustand";
 
-export interface AuthUser {
-  id: string;
-  username: string;
-  role: string;
-  permissions: string[];
-}
+import type { components } from "@/lib/api-types";
+
+export type AuthUser = components["schemas"]["UserOut"];
 
 interface AuthState {
   user: AuthUser | null;

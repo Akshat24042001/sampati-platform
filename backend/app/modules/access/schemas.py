@@ -17,6 +17,10 @@ class UserOut(BaseModel):
     permissions: list[str]
 
 
+class EmptyOut(BaseModel):
+    """Reply data for actions that return nothing."""
+
+
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

@@ -7,10 +7,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import db_session
-from backend.app.core.responses import ok
+from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access import service
 from backend.app.modules.access.deps import current_principal
-from backend.app.modules.access.schemas import LoginIn, TokenOut, UserOut
+from backend.app.modules.access.schemas import EmptyOut, LoginIn, TokenOut, UserOut
 from backend.app.modules.access.service import LoginResult, Principal
 
 AUTH_PREFIX = "/auth"
@@ -47,7 +47,7 @@ def _ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-@router.post("/login")
+@router.post("/login", response_model=Envelope[TokenOut])
 async def login(
     body: LoginIn, request: Request, session: Annotated[AsyncSession, Depends(db_session)]
 ) -> JSONResponse:
@@ -55,13 +55,13 @@ async def login(
     return _token_reply(result)
 
 
-@router.post("/refresh")
+@router.post("/refresh", response_model=Envelope[TokenOut])
 async def refresh(request: Request, session: Annotated[AsyncSession, Depends(db_session)]) -> JSONResponse:
     result = await service.refresh(session, request.cookies.get(COOKIE_NAME), _ip(request))
     return _token_reply(result)
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=Envelope[EmptyOut])
 async def logout(request: Request, session: Annotated[AsyncSession, Depends(db_session)]) -> JSONResponse:
     await service.logout(session, request.cookies.get(COOKIE_NAME), _ip(request))
     response = ok({})
@@ -69,6 +69,6 @@ async def logout(request: Request, session: Annotated[AsyncSession, Depends(db_s
     return response
 
 
-@router.get("/me")
+@router.get("/me", response_model=Envelope[UserOut])
 async def me(principal: Annotated[Principal, Depends(current_principal)]) -> Response:
     return ok(_user_out(principal))

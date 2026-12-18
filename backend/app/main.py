@@ -7,11 +7,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from backend.app.core.config import get_settings
 from backend.app.core.errors import register_error_handlers
 from backend.app.core.logging import CorrelationMiddleware, configure_logging
-from backend.app.core.responses import ok
+from backend.app.core.responses import ERROR_RESPONSES, Envelope, ok
 from backend.app.modules.access.router import router as auth_router
 from backend.app.modules.incidents.router import router as incidents_router
 from backend.app.modules.live.hub import make_hub
@@ -24,7 +25,11 @@ API_PREFIX = "/api/v1"
 router = APIRouter(prefix=API_PREFIX)
 
 
-@router.get("/health")
+class HealthOut(BaseModel):
+    status: str
+
+
+@router.get("/health", response_model=Envelope[HealthOut])
 async def health() -> JSONResponse:
     return ok({"status": "ok"})
 
@@ -46,12 +51,12 @@ def create_app(live_database: str | None = None) -> FastAPI:
     app = FastAPI(title="Sampati", docs_url=None, redoc_url=None, lifespan=lifespan)
     register_error_handlers(app)
     app.add_middleware(CorrelationMiddleware)
-    app.include_router(router)
-    app.include_router(auth_router, prefix=API_PREFIX)
-    app.include_router(logs_router, prefix=API_PREFIX)
-    app.include_router(settings_router, prefix=API_PREFIX)
-    app.include_router(incidents_router, prefix=API_PREFIX)
-    app.include_router(live_router, prefix=API_PREFIX)
+    app.include_router(router, responses=ERROR_RESPONSES)
+    app.include_router(auth_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(logs_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(settings_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(incidents_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(live_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     return app
 
 

@@ -25,6 +25,10 @@ class SettingOut(BaseModel):
     risky: bool
 
 
+class EmptyOut(BaseModel):
+    """Reply data for actions that return nothing."""
+
+
 class SettingSet(BaseModel):
     level: Level
     target_id: uuid.UUID | None = None

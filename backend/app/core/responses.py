@@ -17,6 +17,27 @@ class Envelope[T](BaseModel):
     error: str | None
 
 
+class ErrorEnvelope(BaseModel):
+    """Documented shape of every error reply."""
+
+    data: None = None
+    error: str
+
+
+ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    code: {"model": ErrorEnvelope, "description": text}
+    for code, text in (
+        (400, "The request was not accepted."),
+        (401, "Not logged in."),
+        (403, "Not allowed."),
+        (404, "Not found."),
+        (409, "Conflict with the current state."),
+        (422, "The request has invalid values."),
+        (503, "Not available right now."),
+    )
+}
+
+
 def ok(data: Any, status_code: int = status.HTTP_200_OK) -> JSONResponse:
     return JSONResponse({"data": jsonable_encoder(data), "error": None}, status_code=status_code)
 
