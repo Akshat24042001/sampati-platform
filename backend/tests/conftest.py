@@ -73,3 +73,12 @@ def migrated_db() -> Iterator[str]:
     asyncio.run(_migrate(get_settings().database_url(owner=True, database=name)))
     yield name
     asyncio.run(_admin(f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+@pytest.fixture
+def fresh_db() -> Iterator[str]:
+    """A migrated database for one test only, for tests that need version numbers from 1."""
+    name = _make_db()
+    asyncio.run(_migrate(get_settings().database_url(owner=True, database=name)))
+    yield name
+    asyncio.run(_admin(f'DROP DATABASE "{name}" WITH (FORCE)'))

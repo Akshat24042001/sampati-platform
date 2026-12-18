@@ -1,0 +1,100 @@
+"""Every adjustable value, declared once (docs/SETTINGS.md sections 1 to 5 and 12).
+
+Phase 1 and 2 keys only. Shapes, working hours and colours are zone data, not settings.
+Labels and help text live in `backend/app/modules/settings/lang/en.json`.
+"""
+
+from __future__ import annotations
+
+from backend.app.core.setting_def import Kind, Level, Permission, SettingDef, SettingType, Value
+
+_LEVEL_LETTERS: dict[str, Level] = {"S": "site", "C": "camera", "Z": "zone", "R": "rule"}
+
+
+def _d(
+    key: str,
+    type_: SettingType,
+    default: Value | None,
+    levels: str,
+    *,
+    lo: float | None = None,
+    hi: float | None = None,
+    choices: tuple[str, ...] = (),
+    perm: Permission = "admin",
+    kind: Kind = "immediate",
+    risky: bool = False,
+) -> SettingDef:
+    return SettingDef(
+        key=key,
+        type=type_,
+        default=default,
+        levels=tuple(_LEVEL_LETTERS[c] for c in levels),
+        minimum=lo,
+        maximum=hi,
+        choices=choices,
+        permission=perm,
+        kind=kind,
+        risky=risky,
+    )
+
+
+_STREAMS = ("sub", "main")
+_D: Kind = "draft"
+
+SETTING_DEFS: tuple[SettingDef, ...] = (
+    # 1. Cameras and video
+    _d("camera.enabled", "bool", True, "C"),
+    _d("camera.source", "enum", "direct", "C", choices=("direct", "recorder"), kind=_D),
+    _d("camera.detection_stream", "enum", "sub", "SC", choices=_STREAMS, kind=_D),
+    _d("camera.checks_per_second", "float", 2.0, "SC", lo=0.5, hi=10, kind=_D),
+    _d("camera.connect_timeout_seconds", "int", 10, "SC", lo=2, hi=60),
+    _d("camera.read_timeout_seconds", "int", 10, "SC", lo=2, hi=60),
+    _d("camera.reconnect_first_wait_seconds", "int", 2, "S", lo=1, hi=30),
+    _d("camera.reconnect_max_wait_seconds", "int", 60, "S", lo=10, hi=600),
+    _d("live.stream", "enum", "sub", "SC", choices=_STREAMS),
+    _d("live.pause_off_screen", "bool", True, "S"),
+    # 2. Detection
+    _d(
+        "detect.model",
+        "enum",
+        "nano",
+        "SC",
+        choices=("nano", "small", "medium", "large"),
+        kind=_D,
+        risky=True,
+    ),
+    _d("detect.runtime", "enum", "auto", "S", choices=("auto", "nvidia", "intel", "cpu"), kind=_D),
+    _d("detect.min_confidence", "float", 0.40, "SCZ", lo=0.10, hi=0.95, kind=_D),
+    _d("detect.min_person_height", "float", 0.04, "SC", lo=0.01, hi=0.50, kind=_D),
+    _d("detect.batch_cameras", "enum", "auto", "S", choices=("auto", "off")),
+    # 3. Following people (tracking). Defaults are the tracker's own (vision/track/bytetrack.py).
+    _d("track.keep_lost_seconds", "float", 2.0, "SC", lo=0.5, hi=10, kind=_D),
+    _d("track.start_confidence", "float", 0.7, "SC", lo=0.1, hi=0.9, kind=_D),
+    _d("track.match_overlap", "float", 0.1, "SC", lo=0.05, hi=0.9, kind=_D),
+    # 4. Zones and counting
+    _d("zone.type", "enum", "headcount", "Z", choices=("headcount", "danger", "post", "line"), kind=_D),
+    _d("zone.min_people", "int", 1, "Z", lo=0, hi=200, kind=_D),
+    _d("zone.max_people", "int", None, "Z", lo=0, hi=200, kind=_D),
+    _d("zone.min_checks_per_second", "float", 0.0, "Z", lo=0, hi=10, kind=_D),
+    _d("count.smoothing_seconds", "float", 3.0, "SCZ", lo=1, hi=30, kind=_D),
+    _d("count.partly_seen", "enum", "use_other", "Z", choices=("use_other", "unknown"), kind=_D),
+    # 5. Camera health ("Can't see")
+    _d("health.no_frame_seconds", "int", 10, "SC", lo=3, hi=120, kind=_D),
+    _d("health.frozen_seconds", "int", 30, "SC", lo=5, hi=600, kind=_D),
+    _d("health.dark_level", "int", 18, "SC", lo=0, hi=255, kind=_D),
+    _d("health.dark_seconds", "int", 15, "SC", lo=5, hi=600, kind=_D),
+    _d("health.blur_ratio", "float", 0.35, "SC", lo=0.05, hi=0.9, kind=_D),
+    _d("health.blur_seconds", "int", 30, "SC", lo=5, hi=600, kind=_D),
+    _d("health.moved_level", "float", 0.5, "SC", lo=0.1, hi=0.95, kind=_D),
+    _d("health.moved_seconds", "int", 60, "SC", lo=10, hi=1800, kind=_D),
+    _d("health.recover_seconds", "int", 5, "SC", lo=1, hi=120, kind=_D),
+    _d("health.alert_after_seconds", "int", 60, "SC", lo=10, hi=3600),
+    # 12. Access (Owner only)
+    _d("access.session_minutes", "int", 30, "S", lo=5, hi=480, perm="owner"),
+    _d("access.token_minutes", "int", 15, "S", lo=5, hi=60, perm="owner"),
+    _d("access.refresh_days", "int", 7, "S", lo=1, hi=30, perm="owner"),
+    _d("access.lockout_attempts", "int", 5, "S", lo=3, hi=10, perm="owner"),
+    _d("access.lockout_minutes", "int", 15, "S", lo=5, hi=1440, perm="owner"),
+    _d("access.support_enabled", "bool", False, "S", perm="owner", risky=True),
+    _d("access.support_hours", "int", 4, "S", lo=1, hi=72, perm="owner"),
+)

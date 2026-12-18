@@ -27,6 +27,12 @@ the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (ne
 `tools/dev_env.py`); without it the app uses a random secret and logins end on restart. To reset the dev database, run
 `docker compose -f infra/compose.dev.yml --env-file local/dev.env down -v`.
 
+Demo data (one site, one file camera, one zone, one rule as published version 1; safe to run again):
+`.venv/Scripts/python tools/seed_demo.py`
+
+Settings: every adjustable value is declared in `backend/app/core/registry_defs.py` with its label and help in
+`backend/app/modules/settings/lang/en.json`. API: `GET/PUT/DELETE /api/v1/settings` (see `docs/SETTINGS.md`).
+
 ## Checks
 
 ```

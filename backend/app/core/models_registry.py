@@ -3,5 +3,9 @@
 from __future__ import annotations
 
 import backend.app.modules.access.models
-import backend.app.modules.logs.models  # noqa: F401
+import backend.app.modules.cameras.models
+import backend.app.modules.logs.models
+import backend.app.modules.rules.models
+import backend.app.modules.settings.models
+import backend.app.modules.zones.models  # noqa: F401
 from backend.app.core import site_models  # noqa: F401

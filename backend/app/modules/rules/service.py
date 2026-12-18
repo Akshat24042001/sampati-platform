@@ -1,0 +1,136 @@
+"""Versions (draft or published) and the rules inside them (blueprint 4.4).
+
+Draft editing, testing and undo are built later (P4-05). Now: make a draft, add to it, publish it.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+
+from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.core.errors import AppError, ConflictError, NotFoundError
+from backend.app.core.security import utcnow
+from backend.app.modules.logs import service as audit
+from backend.app.modules.rules import repository
+from backend.app.modules.rules.models import DRAFT, PUBLISHED, ConfigVersion, Rule
+from contracts.rules import RuleDef
+
+VERSION_ENTITY = "config_version"
+RULE_ENTITY = "rule"
+
+
+async def rule_exists(session: AsyncSession, site_id: uuid.UUID, rule_key: uuid.UUID) -> bool:
+    return await repository.rule_key_exists(session, site_id, rule_key)
+
+
+async def get_version_by_number(
+    session: AsyncSession, site_id: uuid.UUID, number: int
+) -> ConfigVersion | None:
+    return await repository.get_version_by_number(session, site_id, number)
+
+
+async def list_rules(session: AsyncSession, version_id: uuid.UUID) -> Sequence[Rule]:
+    return await repository.list_rules(session, version_id)
+
+
+async def create_draft(
+    session: AsyncSession, site_id: uuid.UUID, *, actor_label: str, actor_user_id: uuid.UUID | None = None
+) -> ConfigVersion:
+    if await repository.get_draft(session, site_id) is not None:
+        raise ConflictError("There is already a draft. Publish it or drop it first.")
+    number = await repository.latest_number(session, site_id) + 1
+    version = ConfigVersion(site_id=site_id, number=number, status=DRAFT, created_by=actor_label)
+    try:
+        await repository.add_version(session, version)
+    except IntegrityError as exc:
+        raise ConflictError("Someone else just made a new version. Try again.") from exc
+    await audit.record(
+        session,
+        action="version.create",
+        entity_type=VERSION_ENTITY,
+        entity_id=str(version.id),
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        site_id=site_id,
+        new_value={"number": number},
+    )
+    return version
+
+
+async def require_draft(session: AsyncSession, version_id: uuid.UUID) -> ConfigVersion:
+    """The version if it can still be changed. A published version never can."""
+    version = await repository.get_version(session, version_id)
+    if version is None:
+        raise NotFoundError("That version was not found.")
+    if version.status == PUBLISHED:
+        raise ConflictError(f"Version {version.number} is published and cannot be changed.")
+    return version
+
+
+async def add_rule(
+    session: AsyncSession,
+    version_id: uuid.UUID,
+    rule: RuleDef,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID | None = None,
+) -> Rule:
+    version = await require_draft(session, version_id)
+    try:
+        rule_key = uuid.UUID(rule.rule_id)
+    except ValueError as exc:
+        raise AppError("A rule id must be a UUID.") from exc
+    if rule.version != version.number:
+        raise AppError(f"The rule says version {rule.version} but this draft is version {version.number}.")
+    body = rule.model_dump(mode="json", by_alias=True)
+    row = Rule(
+        site_id=version.site_id, config_version_id=version.id, rule_key=rule_key, name=rule.name, body=body
+    )
+    try:
+        await repository.add_rule(session, row)
+    except IntegrityError as exc:
+        raise ConflictError("That rule is already in this version.") from exc
+    await audit.record(
+        session,
+        action="rule.create",
+        entity_type=RULE_ENTITY,
+        entity_id=str(rule_key),
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        site_id=version.site_id,
+        new_value={"version": version.number, **body},
+    )
+    return row
+
+
+def parse_rule(row: Rule) -> RuleDef:
+    """The saved body as a checked RuleDef."""
+    try:
+        return RuleDef.model_validate(row.body)
+    except ValidationError as exc:
+        raise AppError("A saved rule is not valid.") from exc
+
+
+async def publish(
+    session: AsyncSession, version_id: uuid.UUID, *, actor_label: str, actor_user_id: uuid.UUID | None = None
+) -> ConfigVersion:
+    version = await require_draft(session, version_id)
+    version.status = PUBLISHED
+    version.published_by = actor_label
+    version.published_at = utcnow()
+    await session.flush()
+    await audit.record(
+        session,
+        action="version.publish",
+        entity_type=VERSION_ENTITY,
+        entity_id=str(version.id),
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        site_id=version.site_id,
+        new_value={"number": version.number},
+    )
+    return version

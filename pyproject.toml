@@ -56,6 +56,7 @@ packages = [
 [tool.setuptools.package-data]
 contracts = ["py.typed"]
 vision = ["py.typed"]
+backend = ["app/modules/settings/lang/*.json"]
 
 [tool.ruff]
 line-length = 110

@@ -12,6 +12,8 @@ ZONES_MANAGE = "zones.manage"
 RULES_MANAGE = "rules.manage"
 SHIFTS_MANAGE = "shifts.manage"
 SETTINGS_MANAGE = "settings.manage"
+SETTINGS_VIEW = "settings.view"
+SETTINGS_EDIT = "settings.edit"
 USERS_MANAGE = "users.manage"
 ROLES_MANAGE = "roles.manage"
 AUDIT_VIEW = "audit.view"
@@ -29,6 +31,8 @@ ALL_PERMISSIONS = frozenset(
         RULES_MANAGE,
         SHIFTS_MANAGE,
         SETTINGS_MANAGE,
+        SETTINGS_VIEW,
+        SETTINGS_EDIT,
         USERS_MANAGE,
         ROLES_MANAGE,
         AUDIT_VIEW,

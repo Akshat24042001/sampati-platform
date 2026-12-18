@@ -18,11 +18,7 @@ from backend.app.core.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-# Fixed values for now. They move to the settings registry in P2-03.
-ACCESS_TOKEN_LIFETIME_MINUTES = 15
-REFRESH_TOKEN_LIFETIME_DAYS = 7
-LOGIN_MAX_FAILED_ATTEMPTS = 5
-LOGIN_LOCKOUT_MINUTES = 15
+# Token lifetimes and lockout limits are settings (access.* keys), read by the access service.
 MIN_PASSWORD_LENGTH = 12
 
 JWT_ALGORITHM = "HS256"
@@ -82,13 +78,15 @@ class AccessClaims:
     session_id: uuid.UUID
 
 
-def create_access_token(user_id: uuid.UUID, session_id: uuid.UUID, now: datetime | None = None) -> str:
+def create_access_token(
+    user_id: uuid.UUID, session_id: uuid.UUID, lifetime_minutes: int, now: datetime | None = None
+) -> str:
     issued = now or utcnow()
     payload = {
         "sub": str(user_id),
         "sid": str(session_id),
         "iat": issued,
-        "exp": issued + timedelta(minutes=ACCESS_TOKEN_LIFETIME_MINUTES),
+        "exp": issued + timedelta(minutes=lifetime_minutes),
     }
     return jwt.encode(payload, _jwt_secret(), algorithm=JWT_ALGORITHM)
 

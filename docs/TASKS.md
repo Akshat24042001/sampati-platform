@@ -118,7 +118,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: tests show `{"data","error"}` for 200, 404, 422 and 500, and one id across a request's log lines.
 - Who: Sonnet
 
-### P2-03 [ ] Settings registry
+### P2-03 [x] Settings registry
 - Goal: declaration list, level resolution with source, `setting_values` table, generated list/get/set API, limits check, audit in the same transaction.
 - Files: `backend/app/core/registry.py`, `backend/app/modules/settings/*`
 - B: 4.1, 4.2. R: R19, R20, R21, R22, R6
@@ -139,7 +139,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: tests for wrong password, lockout, refresh, logout, and a Viewer getting 403 on an Admin endpoint. Failed logins audited.
 - Who: Sonnet
 
-### P2-06 [ ] Site, camera, zone and versions (minimal)
+### P2-06 [x] Site, camera, zone and versions (minimal)
 - Goal: tables and a seed command that creates one site, one file-based camera, one zone and one rule as published version 1.
 - Files: `contracts/db/*`, `backend/app/modules/cameras/*`, `zones/*`, `rules/*` (models, repository, service only), `tools/seed_demo.py`
 - B: 4.4, 6.1. R: R25, R40

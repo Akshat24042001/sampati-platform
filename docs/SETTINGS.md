@@ -165,6 +165,7 @@ The recorder (address, login, channel per camera) is edited in the camera wizard
 |---|---|---|---|---|---|---|
 | `access.session_minutes` | Signed out after inactivity | S | 30 | 5 to 480 | O | I |
 | `access.refresh_days` | Stay signed in on a device for | S | 7 | 1 to 30 | O | I |
+| `access.token_minutes` | Login token lasts (the screen renews it quietly) | S | 15 | 5 to 60 | O | I |
 | `access.lockout_attempts`, `access.lockout_minutes` | Lock after wrong passwords | S | 5, 15 | 3 to 10, 5 to 1440 | O | I |
 | `access.support_enabled`, `access.support_hours` | Sampati support access, and how long | S | off, 4 | 1 to 72 | O | I, risky |
 

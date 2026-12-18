@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from backend.app.core import security
+from backend.app.core import registry, security
 from backend.app.modules.access.permissions import ADMIN, ALL_PERMISSIONS, OWNER, VIEWER
 from backend.tests.appclient import PASSWORD, Env, run
 
 AUDIT_URL = "/api/v1/logs/audit"
 REFRESH_URL = "/api/v1/auth/refresh"
+LOCKOUT_ATTEMPTS = int(registry.default_of("access.lockout_attempts") or 0)
+TOKEN_MINUTES = int(registry.default_of("access.token_minutes") or 0)
 
 
 def bearer(token: str | None) -> dict[str, str]:
@@ -56,7 +58,7 @@ def test_wrong_password_is_audited_without_the_password(migrated_db: str) -> Non
 def test_lockout_after_repeated_failures(migrated_db: str) -> None:
     async def scenario(env: Env) -> None:
         name = await env.make_user(VIEWER)
-        for _ in range(security.LOGIN_MAX_FAILED_ATTEMPTS):
+        for _ in range(LOCKOUT_ATTEMPTS):
             status, _ = await env.login(name, "wrong-password-123")
             assert status == 401
         status, token = await env.login(name)
@@ -116,8 +118,8 @@ def test_expired_access_token_is_rejected() -> None:
     import uuid
     from datetime import timedelta
 
-    old = security.utcnow() - timedelta(minutes=security.ACCESS_TOKEN_LIFETIME_MINUTES + 1)
-    token = security.create_access_token(uuid.uuid4(), uuid.uuid4(), now=old)
+    old = security.utcnow() - timedelta(minutes=TOKEN_MINUTES + 1)
+    token = security.create_access_token(uuid.uuid4(), uuid.uuid4(), TOKEN_MINUTES, now=old)
     try:
         security.decode_access_token(token)
     except security.TokenError:

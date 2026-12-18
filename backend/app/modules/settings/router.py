@@ -1,0 +1,99 @@
+"""Settings API, generated from the registry (blueprint 4.1)."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.core import registry
+from backend.app.core.deps import db_session
+from backend.app.core.responses import ok
+from backend.app.core.setting_def import Level, SettingDef, Value
+from backend.app.modules.access.deps import Principal, require_permission
+from backend.app.modules.access.permissions import OWNER, SETTINGS_EDIT, SETTINGS_VIEW
+from backend.app.modules.settings import labels, service
+from backend.app.modules.settings.schemas import SettingOut, SettingSet
+from backend.app.modules.settings.service import Actor, Scope
+
+router = APIRouter(prefix="/settings", tags=["settings"])
+
+View = Annotated[Principal, Depends(require_permission(SETTINGS_VIEW))]
+Edit = Annotated[Principal, Depends(require_permission(SETTINGS_EDIT))]
+Db = Annotated[AsyncSession, Depends(db_session)]
+
+
+def _actor(principal: Principal) -> Actor:
+    return Actor(principal.user_id, principal.username, principal.role == OWNER)
+
+
+def _out(defn: SettingDef, value: Value | None, source: str) -> SettingOut:
+    text = labels.load().get(defn.key, {})
+    return SettingOut(
+        key=defn.key,
+        label=text.get("label", defn.key),
+        help=text.get("help", ""),
+        type=defn.type,
+        value=value,
+        source=source,
+        default=defn.default,
+        minimum=defn.minimum,
+        maximum=defn.maximum,
+        choices=list(defn.choices),
+        levels=list(defn.levels),
+        permission=defn.permission,
+        kind=defn.kind,
+        risky=defn.risky,
+    )
+
+
+@router.get("")
+async def list_settings(
+    _: View,
+    session: Db,
+    camera_id: uuid.UUID | None = None,
+    zone_id: uuid.UUID | None = None,
+    rule_id: uuid.UUID | None = None,
+) -> JSONResponse:
+    site_id = await service.require_site(session)
+    rows = await service.effective_all(session, site_id, Scope(camera_id, zone_id, rule_id))
+    return ok([_out(d, v, s) for d, v, s in rows])
+
+
+@router.get("/{key}")
+async def get_setting(
+    key: str,
+    _: View,
+    session: Db,
+    camera_id: uuid.UUID | None = None,
+    zone_id: uuid.UUID | None = None,
+    rule_id: uuid.UUID | None = None,
+) -> JSONResponse:
+    site_id = await service.require_site(session)
+    value, source = await service.effective(session, site_id, key, camera_id, zone_id, rule_id)
+    defn = registry.REGISTRY[key]
+    return ok(_out(defn, value, source))
+
+
+@router.put("/{key}")
+async def put_setting(key: str, body: SettingSet, principal: Edit, session: Db) -> JSONResponse:
+    await service.set_value(
+        session, _actor(principal), key, body.level, body.target_id, body.value, body.reason
+    )
+    return ok({})
+
+
+@router.delete("/{key}")
+async def delete_setting(
+    key: str,
+    level: Level,
+    principal: Edit,
+    session: Db,
+    target_id: uuid.UUID | None = None,
+    reason: str | None = None,
+) -> JSONResponse:
+    await service.reset_value(session, _actor(principal), key, level, target_id, reason)
+    return ok({})

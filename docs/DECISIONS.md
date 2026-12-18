@@ -184,6 +184,14 @@ The licence check reads full licence texts, so it flags packages that only menti
 - Live channel (P2-10): Server-Sent Events. One-way is all the screen needs, it passes through Caddy without extra setup and reconnects by itself. WebSocket rejected for now.
 - Frontend uses pnpm. In development the Next dev server forwards `/api` to uvicorn on `127.0.0.1:8000`.
 
+## D25. Settings registry and versions (P2-03, P2-06, 2026-12-18)
+- Registry: `backend/app/core/registry.py` (checks) and `registry_defs.py` (the list). 42 keys: SETTINGS.md sections 1 to 5 and 12. Left out because they are zone or camera data, not scalar settings: `detect.ignore_areas`, `zone.working_hours`, `zone.colour`, `zone.name`. Labels and help in `backend/app/modules/settings/lang/en.json`.
+- New key `access.token_minutes` (default 15, 5 to 60) for the login token; the old constant was 15 and `access.session_minutes` (30, idle sign-out) is a different thing. Lockout count and minutes, token and refresh lifetimes now come from the settings, read at site level by the access service. Before a site exists the product default applies.
+- Draft-kind values are applied directly in Phase 2 (each change audited with old and new value). Draft, test and publish for them comes with P4-05.
+- Permissions `settings.view` and `settings.edit` (migration 0004) go to Owner and Admin. Keys marked Owner in SETTINGS.md also need the Owner role. Risky keys need a reason. `settings.manage` from the first seed stays unused.
+- Setting targets (camera, zone, rule id) are checked through the owning module's service, not by a foreign key. Zone and rule ids are stable keys (`zone_key`, `rule_key`) that stay the same across versions.
+- Versions: `config_versions` (draft or published, one draft per site) hold `zones`, `zone_cameras` and `rules`. Published versions are read-only in the service and also by database triggers (migration 0005). A new draft starts empty; copying the last published version into a draft comes with P4-05. File cameras only (`source_kind = file`); stored camera logins arrive with P3-02. The app role may now INSERT and UPDATE `sites`.
+
 ## Blueprint review (Phase 0 challenges, with fixes)
 | B | Problem | Fix |
 |---|---|---|

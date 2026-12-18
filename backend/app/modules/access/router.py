@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.core import security
 from backend.app.core.deps import db_session
 from backend.app.core.responses import ok
 from backend.app.modules.access import service
@@ -28,14 +27,14 @@ def _user_out(p: Principal) -> UserOut:
 def _token_reply(result: LoginResult) -> JSONResponse:
     body = TokenOut(
         access_token=result.access_token,
-        expires_in=security.ACCESS_TOKEN_LIFETIME_MINUTES * 60,
+        expires_in=result.access_seconds,
         user=_user_out(result.principal),
     )
     response = ok(body)
     response.set_cookie(
         COOKIE_NAME,
         result.refresh_token,
-        max_age=security.REFRESH_TOKEN_LIFETIME_DAYS * 24 * 3600,
+        max_age=result.refresh_seconds,
         path=COOKIE_PATH,
         httponly=True,
         secure=True,

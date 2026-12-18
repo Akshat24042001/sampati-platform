@@ -20,6 +20,7 @@ from backend.app.core.errors import AppError, ConflictError
 from backend.app.modules.access import repository
 from backend.app.modules.access.models import AuthSession, User
 from backend.app.modules.logs import service as audit
+from backend.app.modules.settings import service as settings_service
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +53,8 @@ class LoginResult:
     principal: Principal
     access_token: str
     refresh_token: str
+    access_seconds: int
+    refresh_seconds: int
 
 
 def _principal(user: User, session_id: uuid.UUID) -> Principal:
@@ -63,17 +66,19 @@ async def _start_session(
     session: AsyncSession, user: User, source_ip: str | None, now: datetime
 ) -> LoginResult:
     token, token_hash = security.new_refresh_token()
+    access_minutes = int(await settings_service.site_value(session, "access.token_minutes"))
+    refresh_days = int(await settings_service.site_value(session, "access.refresh_days"))
     row = await repository.add_session(
         session,
         AuthSession(
             user_id=user.id,
             refresh_hash=token_hash,
-            expires_at=now + timedelta(days=security.REFRESH_TOKEN_LIFETIME_DAYS),
+            expires_at=now + timedelta(days=refresh_days),
             source_ip=source_ip,
         ),
     )
-    access = security.create_access_token(user.id, row.id, now)
-    return LoginResult(_principal(user, row.id), access, token)
+    access = security.create_access_token(user.id, row.id, access_minutes, now)
+    return LoginResult(_principal(user, row.id), access, token, access_minutes * 60, refresh_days * 86400)
 
 
 async def _fail_login(
@@ -108,8 +113,10 @@ async def login(
     if not security.verify_password(user.password_hash, password):
         user.failed_attempts += 1
         reason = "wrong password"
-        if user.failed_attempts >= security.LOGIN_MAX_FAILED_ATTEMPTS:
-            user.locked_until = now + timedelta(minutes=security.LOGIN_LOCKOUT_MINUTES)
+        max_attempts = int(await settings_service.site_value(session, "access.lockout_attempts"))
+        if user.failed_attempts >= max_attempts:
+            lock_minutes = int(await settings_service.site_value(session, "access.lockout_minutes"))
+            user.locked_until = now + timedelta(minutes=lock_minutes)
             user.failed_attempts = 0
             reason = "wrong password, account locked"
         await _fail_login(session, username, source_ip, reason, user)

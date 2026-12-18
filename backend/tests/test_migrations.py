@@ -29,9 +29,20 @@ def test_upgrade_then_downgrade(test_db_url: URL, monkeypatch: pytest.MonkeyPatc
         cfg = Config(str(ROOT_DIR / "backend" / "alembic.ini"))
         cfg.set_main_option("script_location", str(ROOT_DIR / "backend" / "alembic"))
         command.upgrade(cfg, "head")
-        assert {"sites", "audit_log", "users", "roles", "role_permissions", "sessions"} <= asyncio.run(
-            _tables(test_db_url)
-        )
+        assert {
+            "sites",
+            "audit_log",
+            "users",
+            "roles",
+            "role_permissions",
+            "sessions",
+            "setting_values",
+            "cameras",
+            "config_versions",
+            "zones",
+            "zone_cameras",
+            "rules",
+        } <= asyncio.run(_tables(test_db_url))
         command.downgrade(cfg, "base")
         assert not {"sites", "audit_log", "users"} & asyncio.run(_tables(test_db_url))
     finally:
