@@ -81,7 +81,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: report exists for Nano and Small on CUDA (RTX 3050), CPU and OpenVINO-on-CPU, with the 15 ms target line.
 - Who: Sonnet to build, Haiku `runner` to run
 
-### P1-12 [ ] FFmpeg build check
+### P1-12 [x] FFmpeg build check
 - Goal: record the configure flags of FFmpeg inside the PyAV and opencv-python wheels; flag `--enable-gpl` or nonfree.
 - Files: `tools/ffmpeg_licence.py`, `docs/DECISIONS.md` (D6)
 - B: 2.2. R: R43
@@ -228,7 +228,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - P6-06 Templates as data files. R27
 - P6-07 Gujarati and Hindi, checked by a native reader. R45
 - P6-08 Ctrl K search, setup checklist, false-alert suggestions.
-- P7-01 Installer, Caddy HTTPS, three runtime images, BIOS power-on check, UPS setup guide, no internet requests. D5, R52
+- P7-01 Installer, Caddy HTTPS, three runtime images with PyAV built on LGPL FFmpeg (D6), BIOS power-on check, UPS setup guide, no internet requests. D5, R52
 - P7-02 Backup and tested restore.
 - P7-03 Update and roll back, online and from an offline USB bundle. R62
 - P7-04 Security check, 72 h soak, power-cut recovery.

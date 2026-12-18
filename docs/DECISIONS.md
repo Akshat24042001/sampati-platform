@@ -70,8 +70,27 @@ RF-DETR installs PyTorch. The running `vision` uses ONNX Runtime only. A separat
 ## D5. Three runtime builds, one code path
 onnxruntime, onnxruntime-gpu and onnxruntime-openvino cannot share one environment. Ship three images (cpu, nvidia, intel) from one codebase; provider order is a setting. Rejected: a single "universal" image.
 
-## D6. FFmpeg licence: open
-Both PyAV and opencv-python wheels bundle FFmpeg. Whether those builds are LGPL-only is not verified. P1-12 checks the bundled configure flags. If GPL parts are present, build PyAV against an LGPL FFmpeg in the Docker image.
+## D6. FFmpeg licence: GPL for PyAV, LGPL for opencv-python (verified 2026-12-18)
+Checked by `tools/ffmpeg_licence.py` on the installed wheels (av 19.1.0, opencv-python 5.1.0.95).
+
+**PyAV (av 19.1.0): verdict GPL.**
+- Versions: libavutil 61.19.100, libavcodec 63.24.100, libavformat 63.16.100, libavfilter 12.8.100, libswscale 10.5.100, libswresample 7.6.100, libavdevice 63.5.100.
+- Source: `av._core.library_meta`, the same data `python -m av --version` prints.
+- Licence string: "LGPL version 3 or later" (`--enable-version3`, no `--enable-gpl`, no `--enable-nonfree`).
+- Configure line has `--enable-libx264` and `--enable-libx265`. Both are GPL-only in FFmpeg. The string has no `--enable-gpl`, which does not fit with those two flags. We do not resolve that here.
+- The wheel ships `libx264-165-*.dll` and `libx265-*.dll` in `av.libs/`. `avcodec` imports both. These are GPL-2.0-or-later libraries, so the wheel as shipped is GPL-bound.
+- The verdict rule counts `--enable-libx264` and `--enable-libx265` as GPL flags. This goes beyond the bare `--enable-gpl` rule because the shipped DLLs are real.
+
+**opencv-python (cv2 5.1.0.95): verdict LGPL, partial evidence.**
+- Versions: avcodec 63.1.102, avformat 63.1.102, avutil 61.1.102, swscale 10.1.102 (from `cv2.getBuildInformation()`, Video I/O section). FFMPEG is linked statically into `opencv_videoio_ffmpeg510_64.dll`.
+- Configure line: not in the wheel. The only `--enable-` strings in the DLL belong to the bundled libvpx build, so we report it as not available.
+- Licence string in the DLL: "libswscale license: LGPL version 2.1 or later". No GPL-only encoder library is bundled (no libx264 or libx265 in the cv2 folder).
+- Bundled third-party notice (`cv2/LICENSE-3RD-PARTY.txt`) says "FFmpeg is redistributed within all opencv-python packages" and includes the LGPL 2.1 text.
+
+**What to do.**
+1. PyAV is GPL as shipped (bundled libx264 and libx265, which are encoders we never use: Sampati only decodes and remuxes). The shipped Docker image builds PyAV from source against our own FFmpeg configured with `--enable-version3`, its native decoders only, no `--enable-gpl`, no x264 or x265 (task P7-01). Installing at a client site is distribution, so "accept GPL privately" is not an option. Re-run `tools/ffmpeg_licence.py` inside the built image; the verdict must read LGPL. On the dev PC the wheel is fine. Tests encode with FFmpeg's native `mpeg4`, never x264, so they also run inside the LGPL image.
+2. opencv-python: we decode with PyAV and never call cv2 video I/O. `opencv-python-headless` cannot replace it, because `trackers` requires `opencv-python` by name. Its FFmpeg is LGPL-2.1 with no GPL encoders, so it may ship; keep its licence notice in the image. Re-check after any version change.
+3. Evidence is from the installed wheels, not from FFmpeg source. Re-run after each upgrade of av or opencv-python.
 
 ## D7. Licence check in `tools/check.py`
 Fails on AGPL, GPL (not LGPL), Ultralytics, `rfdetr[plus]` or PML licences unless the package is listed here with a reason.
