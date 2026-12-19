@@ -81,7 +81,7 @@ export function ShiftStrip({ status, data, onRetry }: Props) {
     );
   }
   return (
-    <Card>
+    <Card role="region" aria-label={t("today.strip.title")}>
       <CardTitle>{t("today.strip.title")}</CardTitle>
       {body}
     </Card>

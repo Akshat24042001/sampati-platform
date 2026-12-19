@@ -32,5 +32,14 @@ test("a person leaves the zone, the incident is explained on Today and can be ac
   await expect(row.getByText("Acknowledged", { exact: true })).toBeVisible();
   await expect(row).toContainText("Acknowledged by");
 
+  // vision has finished playing the clip, so nobody is watching now: the zone must say Can't see, never Empty.
+  const strip = page.getByRole("region", { name: "Today, zone by zone" });
+  await expect(strip.getByText("Can't see", { exact: true }).first()).toBeVisible();
+  await expect(strip.getByText("Empty", { exact: true })).toHaveCount(0);
+
   await page.screenshot({ path: SCREENSHOT, fullPage: true });
+
+  // A reload drops the in-memory token; the refresh cookie must bring the page back, not leave it on Loading.
+  await page.reload();
+  await expect(page.getByText("1 thing needs you now")).toBeVisible();
 });
