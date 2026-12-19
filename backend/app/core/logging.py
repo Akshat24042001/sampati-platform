@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from backend.app.core.errors import server_error_response
+from contracts.redact import install as install_redaction
 
 CORRELATION_HEADER = "x-correlation-id"
 correlation_id_var: contextvars.ContextVar[str | None] = contextvars.ContextVar(
@@ -44,6 +45,7 @@ def configure_logging(level: str = "INFO") -> None:
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
+    install_redaction(root)
     # uvicorn's access log prints the full URL, and /live carries the token in its query string.
     # Our own middleware logs the path without the query.
     # uvicorn resets handlers and "disabled" when it starts, but keeps filters, so drop records here too.

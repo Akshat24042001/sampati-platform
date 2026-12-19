@@ -14,9 +14,10 @@ Phase 2 gate passed (P2-13, tag `phase-2`; reviewer PASS on 19 December 2026 aft
 8. Zone owner skips disabled cameras (lowest enabled camera id, as vision). Test `test_disabled_lowest_camera_is_not_the_owner`.
 
 ## Next task
-P3-02 camera logins stored safely, then P3-01 camera wizard (`docs/TASKS.md` Phase 3, design D30).
+P3-01 camera wizard (P3-02 done) (`docs/TASKS.md` Phase 3, design D30).
 
 ## Last done
+- P3-02 camera logins stored safely: migration 0007 (stream fields, `password_enc`, privacy columns; vision role cannot SELECT the password), `contracts/redact.py` filter on backend and vision log handlers, encrypted password in the cameras service (`create_rtsp_camera`, `update_login`, internal `stream_url`), `CameraOut.has_password`, `python -m tools.import_cameras_db` (5 cameras imported to the dev DB, disabled). No camera routes exist yet, so the route test checks the OpenAPI spec and schema. `contracts/db/tables.py` has no cameras table, so unchanged.
 - One-command start: `tools/start.py` (database, tables, demo data, screens, API and vision together); README "Start everything". Checked on 19 December 2026: health ok, vision on CUDA. Fixed: page stuck on Loading after reload; a watermark ahead of now is not trusted. e2e now also checks Can't see after the clip and a reload.
 - Phase 2 built: Postgres 18.7 dev DB, migrations 0001 to 0006, settings registry, access (Argon2, JWT, lockout, roles), cameras, zones, rules and published versions, rule engine, vision service writing to the database, incidents API, live channel (SSE), frontend scaffold, Today screen, end-to-end thin slice (`pnpm -C frontend e2e`, screenshot `docs/benchmarks/phase2-today.png`).
 - Phase 1 benchmarks: `docs/benchmarks/2026-12-18-detector.md`, `2026-12-18-gate-accuracy.md` (95.0%, PASS).

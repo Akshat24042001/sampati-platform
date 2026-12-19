@@ -197,7 +197,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 
 ## Phase 3: Cameras and zones (B 3.4, 3.5, 6.1, 9, 11). Starts only after the Phase 2 gate. Design: D30.
 
-### P3-02 [ ] Camera logins stored safely
+### P3-02 [x] Camera logins stored safely
 - Goal: cameras get stream fields (host, port, main and sub paths, username) and an encrypted password column (AES-GCM, key file outside the database, `contracts/secret_store.py` key). A redaction filter on every log handler masks `user:pass@` in any URL. Import the existing cameras from `secrets/cameras.enc` (P1-14) into the database as `rtsp` cameras, disabled, without printing logins.
 - Files: `backend/app/modules/cameras/*`, migration 0007, `contracts/redact.py`, `backend/app/core/logging.py`, `vision/config.py` logging, `tools/import_cameras.py`, tests
 - B: 6.1, 8. R: R41

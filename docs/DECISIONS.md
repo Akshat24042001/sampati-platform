@@ -261,3 +261,4 @@ Rule `schedule` accepts only `always` and `every_shift` for now, and the engine 
 - go2rtc listens on 127.0.0.1 only. The browser gets live video through the API, which checks login and permission. No port is opened to the network for go2rtc.
 - Order: P3-02 (safe logins) before P3-01 (wizard), because the wizard stores logins.
 - Until go2rtc lands (P3-04), vision may read a camera directly, for P3-03 tests only.
+- P3-02 choices: the vision role gets column-level SELECT on `cameras` (every column except `password_enc`), so vision must name its columns (`SetupReader` skips `password_enc`). New camera columns need a grant in their own migration. Password ciphertext reuses the `secret_store` AES-GCM key (`SAMPATI_KEY_FILE` or `~/.sampati/secret.key`). Audit rows for logins hold only `{"changed": [field names]}`. Imported cameras go into the first site, disabled.

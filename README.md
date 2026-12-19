@@ -64,6 +64,10 @@ The database listens on 127.0.0.1:5433 only. Migrations run as `sampati_owner`; 
 `sampati_app` (data rights only). Database tests make a throwaway database on this server and
 fail, with the start command, if it is down.
 
+Camera logins (P3-02): `.venv/Scripts/python -m tools.import_cameras_db` copies the cameras in
+`secrets/cameras.enc` into the database as disabled RTSP cameras. Safe to run again. It logs counts only.
+The password column is encrypted with the key in `~/.sampati/secret.key`; the vision role cannot read it.
+
 First login: `.venv/Scripts/python -m backend.app.modules.access.cli create-owner --username NAME` asks for
 the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (new files get one from
 `tools/dev_env.py`); without it the app uses a random secret and logins end on restart. To reset the dev database, run

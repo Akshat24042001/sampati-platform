@@ -21,6 +21,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from contracts.redact import install as install_redaction
 from vision.camera_runner import CameraRunner
 from vision.config import ROOT_DIR, VisionConfig, load_config
 from vision.detect.base import Detector
@@ -129,10 +130,15 @@ async def run_service(
             await engine.dispose()
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def configure_logging() -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s", stream=sys.stdout
     )
+    install_redaction()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    configure_logging()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--once-file", action="store_true", help="exit when every file camera has finished")
     p.add_argument("--loop", action="store_true", help="play file cameras again and again")

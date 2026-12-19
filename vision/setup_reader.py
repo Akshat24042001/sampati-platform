@@ -103,6 +103,11 @@ def zone_def(row: Any, camera_ids: Sequence[uuid.UUID]) -> ZoneDef:
     )
 
 
+def _readable(table: Table) -> list[Any]:
+    """Every column except the camera password (the vision role may not read it, D30)."""
+    return [c for c in table.c if c.name != "password_enc"]
+
+
 class SetupReader:
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -162,7 +167,9 @@ class SetupReader:
             if version is None:
                 return None
             cam_rows = (
-                await conn.execute(select(cams).where(cams.c.site_id == site_id, cams.c.enabled.is_(True)))
+                await conn.execute(
+                    select(*_readable(cams)).where(cams.c.site_id == site_id, cams.c.enabled.is_(True))
+                )
             ).all()
             zone_rows = (
                 await conn.execute(select(zones_t).where(zones_t.c.config_version_id == version.id))

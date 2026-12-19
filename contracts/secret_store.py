@@ -43,24 +43,32 @@ def load_key(key_file: Path | None = None, create: bool = True) -> bytes:
     return key
 
 
-def write_secrets(path: Path, data: dict[str, Any], key_file: Path | None = None) -> None:
+def encrypt_bytes(plain: bytes, key_file: Path | None = None) -> bytes:
+    """AES-GCM encrypt: magic + nonce + ciphertext. A new nonce each time."""
     key = load_key(key_file)
     nonce = os.urandom(_NONCE_BYTES)
-    plain = json.dumps(data, sort_keys=True).encode("utf-8")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(_MAGIC + nonce + AESGCM(key).encrypt(nonce, plain, _MAGIC))
+    return _MAGIC + nonce + AESGCM(key).encrypt(nonce, plain, _MAGIC)
 
 
-def read_secrets(path: Path, key_file: Path | None = None) -> dict[str, Any]:
+def decrypt_bytes(blob: bytes, key_file: Path | None = None) -> bytes:
     key = load_key(key_file, create=False)
-    blob = path.read_bytes()
     head = len(_MAGIC) + _NONCE_BYTES
     if not blob.startswith(_MAGIC) or len(blob) <= head:
         raise SecretStoreError("not a secret file")
     try:
-        plain = AESGCM(key).decrypt(blob[len(_MAGIC) : head], blob[head:], _MAGIC)
+        return AESGCM(key).decrypt(blob[len(_MAGIC) : head], blob[head:], _MAGIC)
     except InvalidTag:
         raise SecretStoreError("wrong key or damaged file") from None
+
+
+def write_secrets(path: Path, data: dict[str, Any], key_file: Path | None = None) -> None:
+    blob = encrypt_bytes(json.dumps(data, sort_keys=True).encode("utf-8"), key_file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(blob)
+
+
+def read_secrets(path: Path, key_file: Path | None = None) -> dict[str, Any]:
+    plain = decrypt_bytes(path.read_bytes(), key_file)
     data = json.loads(plain)
     if not isinstance(data, dict):
         raise SecretStoreError("secret file does not hold a dict")
