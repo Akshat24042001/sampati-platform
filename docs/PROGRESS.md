@@ -17,6 +17,7 @@ Phase 2 gate passed (P2-13, tag `phase-2`; reviewer PASS on 19 December 2026 aft
 Phase 3: write the detailed Phase 3 tasks in `docs/TASKS.md` (only one-line items exist), then P3-01 camera wizard.
 
 ## Last done
+- One-command start: `tools/start.py` (database, tables, demo data, screens, API and vision together); README "Start everything". Checked on 19 December 2026: health ok, vision on CUDA. Fixed: page stuck on Loading after reload; a watermark ahead of now is not trusted. e2e now also checks Can't see after the clip and a reload.
 - Phase 2 built: Postgres 18.7 dev DB, migrations 0001 to 0006, settings registry, access (Argon2, JWT, lockout, roles), cameras, zones, rules and published versions, rule engine, vision service writing to the database, incidents API, live channel (SSE), frontend scaffold, Today screen, end-to-end thin slice (`pnpm -C frontend e2e`, screenshot `docs/benchmarks/phase2-today.png`).
 - Phase 1 benchmarks: `docs/benchmarks/2026-12-18-detector.md`, `2026-12-18-gate-accuracy.md` (95.0%, PASS).
 - Limits: vision needs a restart for zone changes (only rules reload); a zone on several cameras is written by its first camera (lowest id); file cameras only; no second login step for Owner and Admin yet.

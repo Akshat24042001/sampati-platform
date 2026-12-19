@@ -1,0 +1,135 @@
+"""Start the whole platform on this PC with one command. Never prints passwords.
+
+Steps: make local/dev.env if missing, start the database (Docker), run migrations, add the demo data,
+build the screens if needed, then run the API (serving the screens) and the vision service together.
+Ctrl+C stops both.
+Usage: .venv/Scripts/python tools/start.py [--port 8000] [--build] [--no-demo] [--no-vision]
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from tools.dev_env import DEV_ENV, ensure_dev_env  # noqa: E402
+
+logger = logging.getLogger("start")
+PY = sys.executable
+COMPOSE = ["docker", "compose", "-f", "infra/compose.dev.yml", "--env-file", str(DEV_ENV)]
+DB_WAIT_SECONDS = 60.0
+DB_RETRY_SECONDS = 2.0
+CHILD_STOP_SECONDS = 10.0
+DEFAULT_PORT = 8000
+
+
+class StartError(Exception):
+    """A step failed; the message says what to do."""
+
+
+def _run(args: list[str], what: str) -> None:
+    logger.info("%s", what)
+    if subprocess.run(args, cwd=ROOT, check=False).returncode != 0:
+        raise StartError(f"{what} failed. See the lines above.")
+
+
+def start_database() -> None:
+    if shutil.which("docker") is None:
+        raise StartError("Docker is not installed. Install Docker Desktop, start it, then run this again.")
+    if subprocess.run(["docker", "info"], cwd=ROOT, capture_output=True, check=False).returncode != 0:
+        raise StartError("Docker is not running. Start Docker Desktop, wait until it says running, then run this again.")
+    _run([*COMPOSE, "up", "-d"], "Starting the database")
+
+
+def migrate() -> None:
+    """Run migrations, retrying while the database is still starting."""
+    deadline = time.monotonic() + DB_WAIT_SECONDS
+    args = [PY, "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"]
+    logger.info("Updating the database tables")
+    while True:
+        done = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, check=False)
+        if done.returncode == 0:
+            return
+        if time.monotonic() > deadline:
+            sys.stderr.write(done.stderr[-2000:])
+            raise StartError("The database did not answer in time. Check Docker Desktop, then run this again.")
+        time.sleep(DB_RETRY_SECONDS)
+
+
+def build_screens(force: bool) -> None:
+    if not force and (ROOT / "frontend" / "out" / "index.html").exists():
+        return
+    pnpm = shutil.which("pnpm")
+    if pnpm is None:
+        raise StartError("pnpm is not installed, so the screens cannot be built. See README, Frontend dev start.")
+    _run([pnpm, "-C", "frontend", "install", "--frozen-lockfile"], "Installing screen packages")
+    _run([pnpm, "-C", "frontend", "build"], "Building the screens")
+
+
+def run_services(port: int, with_vision: bool) -> int:
+    env = {**os.environ, "SAMPATI_SERVE_UI": "1"}
+    api = [PY, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", str(port), "--no-access-log"]
+    children = [subprocess.Popen(api, cwd=ROOT, env=env)]
+    if with_vision:
+        children.append(subprocess.Popen([PY, "-m", "vision.service"], cwd=ROOT, env=env))
+    logger.info("Sampati is starting at http://127.0.0.1:%d  (Ctrl+C stops it)", port)
+    logger.info(
+        "First time? Make your login in another window: "
+        "%s -m backend.app.modules.access.cli create-owner --username YOURNAME",
+        Path(PY).relative_to(ROOT) if Path(PY).is_relative_to(ROOT) else PY,
+    )
+    try:
+        while all(child.poll() is None for child in children):
+            time.sleep(1.0)
+        logger.error("A part of Sampati stopped. See the lines above.")
+        return 1
+    except KeyboardInterrupt:
+        logger.info("Stopping")
+        return 0
+    finally:
+        _stop(children)
+
+
+def _stop(children: list[subprocess.Popen[bytes]]) -> None:
+    for child in children:
+        if child.poll() is None:
+            child.terminate()
+    for child in children:
+        try:
+            child.wait(timeout=CHILD_STOP_SECONDS)
+        except subprocess.TimeoutExpired:
+            child.kill()
+
+
+def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    parser = argparse.ArgumentParser(description="Start the whole Sampati platform on this PC.")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="web address port (default 8000)")
+    parser.add_argument("--build", action="store_true", help="rebuild the screens even if they exist")
+    parser.add_argument("--no-demo", action="store_true", help="do not add the demo camera, zone and rule")
+    parser.add_argument("--no-vision", action="store_true", help="start the screens and API only")
+    args = parser.parse_args(argv)
+    try:
+        if ensure_dev_env():
+            logger.info("Wrote missing values to local/dev.env (random passwords, never shown)")
+        start_database()
+        migrate()
+        if not args.no_demo:
+            _run([PY, "tools/seed_demo.py"], "Adding the demo data (safe to repeat)")
+        build_screens(args.build)
+    except StartError as exc:
+        logger.error("%s", exc)
+        return 1
+    return run_services(args.port, not args.no_vision)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

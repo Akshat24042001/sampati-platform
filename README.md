@@ -1,10 +1,37 @@
 # Sampati
 
+## Start everything (one command)
+
+Needs Windows, Python 3.12, Docker Desktop (running), Node 24 and pnpm 9. Once:
+
+```
+py -3.12 -m venv .venv
+.venv/Scripts/python -m pip install -e ".[dev,backend,vision]"
+```
+
+Then, every time:
+
+```
+.venv/Scripts/python tools/start.py
+```
+
+It makes `local/dev.env` with random passwords if missing, starts the database, updates the tables,
+adds the demo camera, zone and rule, builds the screens if needed, and runs the API and the vision
+service together. Open http://127.0.0.1:8000. Ctrl+C stops it. First time only, make your login in a
+second window (it asks for the password):
+
+```
+.venv/Scripts/python -m backend.app.modules.access.cli create-owner --username YOURNAME
+```
+
+Options: `--port N`, `--build` (rebuild the screens after a code change), `--no-demo`, `--no-vision`.
+The detection model `models/rfdetr-nano.onnx` must be present (see "Re-exporting the detection model").
+
 ## Setup (Windows, Python 3.12 required)
 
 ```
 py -3.12 -m venv .venv
-.venv/Scripts/python -m pip install -e ".[dev]"
+.venv/Scripts/python -m pip install -e ".[dev,backend,vision]"
 cp .env.example .env
 ```
 
