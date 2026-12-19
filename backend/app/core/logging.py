@@ -34,12 +34,24 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, ensure_ascii=False)
 
 
+def _drop_all(record: logging.LogRecord) -> bool:
+    return False
+
+
 def configure_logging(level: str = "INFO") -> None:
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(JsonFormatter())
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
+    # uvicorn's access log prints the full URL, and /live carries the token in its query string.
+    # Our own middleware logs the path without the query.
+    # uvicorn resets handlers and "disabled" when it starts, but keeps filters, so drop records here too.
+    uv = logging.getLogger("uvicorn.access")
+    uv.handlers = []
+    uv.propagate = False
+    uv.disabled = True
+    uv.addFilter(_drop_all)
 
 
 class CorrelationMiddleware:

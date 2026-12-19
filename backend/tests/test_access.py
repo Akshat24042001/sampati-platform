@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from backend.app.core import registry, security
 from backend.app.modules.access.permissions import ADMIN, ALL_PERMISSIONS, OWNER, VIEWER
 from backend.tests.appclient import PASSWORD, Env, run
@@ -77,6 +79,11 @@ def test_refresh_rotates_and_reuse_ends_all_sessions(migrated_db: str) -> None:
         assert first.status_code == 200
         new_cookie = first.cookies["sampati_refresh"]
         assert new_cookie != old_cookie
+        owner = await env.make_user(OWNER)
+        _, owner_token = await env.login(owner)
+        text = (await env.client.get(AUDIT_URL, headers=bearer(owner_token), params={"page_size": 100})).text
+        assert "auth.session_revoke" in text and "auth.session_create" in text
+        assert old_cookie not in text and new_cookie not in text
         me = await env.client.get("/api/v1/auth/me", headers=bearer(first.json()["data"]["access_token"]))
         assert me.status_code == 200
         env.client.cookies.clear()
@@ -85,6 +92,17 @@ def test_refresh_rotates_and_reuse_ends_all_sessions(migrated_db: str) -> None:
         env.client.cookies.clear()
         env.client.cookies.set("sampati_refresh", new_cookie, domain="test", path="/api/v1/auth")
         assert (await env.client.post(REFRESH_URL)).status_code == 401
+
+    run(migrated_db, scenario)
+
+
+def test_parallel_wrong_logins_still_lock_the_account(migrated_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        name = await env.make_user(VIEWER)
+        tries = LOCKOUT_ATTEMPTS * 3
+        codes = await asyncio.gather(*(env.login(name, "wrong-password-123") for _ in range(tries)))
+        assert all(status in (401, 429) for status, _ in codes)
+        assert (await env.login(name))[0] == 429  # even the right password is refused
 
     run(migrated_db, scenario)
 

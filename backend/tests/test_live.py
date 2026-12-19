@@ -7,7 +7,7 @@ import time
 from collections.abc import AsyncIterator
 
 from backend.app.core.site_models import Site
-from backend.app.modules.access.permissions import SUPERVISOR
+from backend.app.modules.access.permissions import SUPERVISOR, SUPPORT
 from backend.tests.appclient import Env, run, run_http
 from backend.tests.incident_helpers import incident_values, insert_incident, site_id
 
@@ -71,5 +71,16 @@ def test_bad_token_is_refused(migrated_db: str) -> None:
         assert r.json()["data"] is None
         r = await env.client.get("/api/v1/live")
         assert r.status_code == 401
+
+    run(migrated_db, scenario)
+
+
+def test_live_needs_incidents_view(migrated_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        _, token = await env.login(await env.make_user(SUPPORT))
+        r = await env.client.get("/api/v1/live", params={"token": token})
+        assert r.status_code == 403
+        r = await env.client.get("/api/v1/live", headers={"authorization": f"Bearer {token}"})
+        assert r.status_code == 403
 
     run(migrated_db, scenario)

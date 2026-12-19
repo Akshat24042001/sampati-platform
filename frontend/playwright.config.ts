@@ -14,7 +14,7 @@ export default defineConfig({
   outputDir: "./test-results",
   use: { baseURL: `http://127.0.0.1:${PORT}`, browserName: "chromium" },
   webServer: {
-    command: `"${python}" -m tools.e2e_setup && "${python}" -m uvicorn backend.app.main:app --host 127.0.0.1 --port ${PORT}`,
+    command: `"${python}" -m tools.e2e_setup && "${python}" -m uvicorn backend.app.main:app --host 127.0.0.1 --port ${PORT} --no-access-log`,
     cwd: ROOT,
     url: `http://127.0.0.1:${PORT}/api/v1/health`,
     reuseExistingServer: false,

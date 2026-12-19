@@ -9,6 +9,7 @@ from datetime import datetime
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core.site_models import Site
 from contracts.db.tables import camera_health_periods, vision_watermarks, zone_state_periods
 
 
@@ -37,3 +38,7 @@ async def last_seen(session: AsyncSession, site_id: uuid.UUID) -> dict[uuid.UUID
     t = vision_watermarks.c
     query = select(t.camera_id, t.last_ts).where(t.site_id == site_id)
     return dict((await session.execute(query)).tuples().all())
+
+
+async def site_timezone(session: AsyncSession, site_id: uuid.UUID) -> str | None:
+    return await session.scalar(select(Site.timezone).where(Site.id == site_id))

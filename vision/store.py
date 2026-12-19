@@ -175,25 +175,28 @@ class Store:
         self._health[camera_id] = new
         return True
 
-    async def create_incident(self, row: dict[str, Any]) -> uuid.UUID | None:
-        """Insert with ON CONFLICT DO NOTHING. None when the key or the one-open rule already holds one."""
+    async def create_incident(
+        self, row: dict[str, Any], snapshot_path: str | None = None
+    ) -> uuid.UUID | None:
+        """Insert with ON CONFLICT DO NOTHING. None when the key or the one-open rule already holds one.
+
+        The snapshot row and the audit row go in the same transaction; the audit row names the snapshot.
+        """
         async with self._engine.begin() as conn:
             stmt = insert(t.incidents).values(**row).on_conflict_do_nothing().returning(t.incidents.c.id)
             new_id = (await conn.execute(stmt)).scalar()
             if new_id is None:
                 log.info("incident not created, one exists: %s", row["idempotency_key"])
                 return None
-            audit = audit_row(
-                self._site, "incident.create", new_id, {"status": STATUS_OPEN, "key": row["idempotency_key"]}
-            )
-            await conn.execute(insert(t.audit_log).values(**audit))
-        return uuid.UUID(str(new_id))
-
-    async def add_snapshot(self, incident_id: uuid.UUID, path: str) -> None:
-        async with self._engine.begin() as conn:
+            new_value: dict[str, Any] = {"status": STATUS_OPEN, "key": row["idempotency_key"]}
+            if snapshot_path is not None:
+                new_value["snapshot"] = snapshot_path
+                media = {"incident_id": new_id, "kind": KIND_SNAPSHOT, "path": snapshot_path}
+                await conn.execute(insert(t.incident_media).values(**media))
             await conn.execute(
-                insert(t.incident_media).values(incident_id=incident_id, kind=KIND_SNAPSHOT, path=path)
+                insert(t.audit_log).values(**audit_row(self._site, "incident.create", new_id, new_value))
             )
+        return uuid.UUID(str(new_id))
 
     async def open_incidents(self) -> set[tuple[str, str]]:
         """(rule_key, subject_id) of incidents not resolved yet, so a restart can resolve them later."""

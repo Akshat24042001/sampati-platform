@@ -31,6 +31,12 @@ async def camera_ids(session: AsyncSession, zone_id: uuid.UUID) -> Sequence[uuid
     return await repository.camera_ids(session, zone_id)
 
 
+async def owner_camera_id(session: AsyncSession, zone_id: uuid.UUID) -> uuid.UUID | None:
+    """The camera whose runner writes this zone's state: the lowest camera id, as vision picks it."""
+    ids = await repository.camera_ids(session, zone_id)
+    return min(ids) if ids else None
+
+
 def _uuid(text: str, what: str) -> uuid.UUID:
     try:
         return uuid.UUID(text)

@@ -252,6 +252,9 @@ def test_empty_zone_makes_exactly_one_incident_and_a_second_run_makes_none(env: 
     assert ex["smoothing_seconds"] == 3.0 and ex["checks_per_second"] == 2.0
     media = asyncio.run(_rows(env, t.incident_media))
     assert len(media) == 1 and (env.media / media[0].path).is_file()
+    assert media[0].incident_id == inc.id
+    (created_audit,) = asyncio.run(_rows(env, t.audit_log, t.audit_log.c.action == "incident.create"))
+    assert created_audit.new_value["snapshot"] == media[0].path  # same transaction as the incident
     assert asyncio.run(_rows(env, t.vision_watermarks))
     samples = asyncio.run(_rows(env, t.zone_samples))
     assert 5 <= len(samples) <= SECONDS_EMPTY // 10 + 1
@@ -272,6 +275,7 @@ def test_empty_zone_makes_exactly_one_incident_and_a_second_run_makes_none(env: 
     asyncio.run(_run(env, empty=True, seconds=SECONDS_EMPTY))  # same input again
     assert len(asyncio.run(_rows(env, t.incidents))) == 1
     assert len(asyncio.run(_rows(env, t.incident_media))) == 1
+    assert len(list(env.media.rglob("*.jpg"))) == 1  # the duplicate's picture was removed
 
 
 def test_recovered_zone_resolves_the_incident_with_an_audit_row(env: Env) -> None:

@@ -163,7 +163,22 @@ async def refresh(
     if row.expires_at <= now or user is None or not user.is_active:
         raise AuthError(SESSION_ENDED_MESSAGE)
     row.revoked_at = now
-    return await _start_session(session, user, source_ip, now)
+    result = await _start_session(session, user, source_ip, now)
+    for action, session_id in (
+        ("auth.session_revoke", row.id),
+        ("auth.session_create", result.principal.session_id),
+    ):
+        await audit.record(
+            session,
+            action=action,
+            entity_type=SESSION_ENTITY,
+            entity_id=str(session_id),
+            actor_user_id=user.id,
+            actor_label=user.username,
+            source_ip=source_ip,
+            reason="refresh",
+        )
+    return result
 
 
 async def logout(session: AsyncSession, token: str | None, source_ip: str | None) -> None:

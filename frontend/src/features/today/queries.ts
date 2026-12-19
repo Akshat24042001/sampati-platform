@@ -10,6 +10,9 @@ import type { Incident, ZoneStates } from "./types";
 export const PROBLEMS_KEY = ["today", "problems"] as const;
 export const ZONES_KEY = ["today", "zones"] as const;
 const PAGE_SIZE = 100;
+/** Refetch every 10 s, so a silent live channel never leaves a stale screen. Same as VISION_HEARTBEAT_SECONDS in contracts/vision.py. */
+export const REFETCH_SECONDS = 10;
+export const REFETCH_MS = REFETCH_SECONDS * 1000;
 
 interface Page {
   items: Incident[];
@@ -41,12 +44,20 @@ export async function acknowledge(id: string, key: string = crypto.randomUUID())
   return need(await api<Incident>(`/incidents/${id}/acknowledge`, { method: "POST", idempotencyKey: key }));
 }
 
+export function problemsOptions() {
+  return { queryKey: PROBLEMS_KEY, queryFn: fetchProblems, refetchInterval: REFETCH_MS };
+}
+
+export function zonesOptions() {
+  return { queryKey: ZONES_KEY, queryFn: fetchZoneStates, refetchInterval: REFETCH_MS };
+}
+
 export function useProblems() {
-  return useQuery({ queryKey: PROBLEMS_KEY, queryFn: fetchProblems });
+  return useQuery(problemsOptions());
 }
 
 export function useZoneStates() {
-  return useQuery({ queryKey: ZONES_KEY, queryFn: fetchZoneStates });
+  return useQuery(zonesOptions());
 }
 
 export function useAcknowledge() {

@@ -73,7 +73,7 @@ def _free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def run_http(db_name: str, scenario: Callable[[Env], Awaitable[None]]) -> None:
+def run_http(db_name: str, scenario: Callable[[Env], Awaitable[None]], log_level: str = "warning") -> None:
     """Like `run`, but through a real uvicorn server on a free local port, with the app lifespan.
 
     Needed for streams: the in-process transport only returns once the response has ended.
@@ -87,7 +87,7 @@ def run_http(db_name: str, scenario: Callable[[Env], Awaitable[None]]) -> None:
             _build_app(db_name, factory),
             host="127.0.0.1",
             port=port,
-            log_level="warning",
+            log_level=log_level,
             timeout_graceful_shutdown=2,
         )
         server = uvicorn.Server(config)

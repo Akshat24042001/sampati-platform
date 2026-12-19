@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { acknowledge } from "./queries";
+import { acknowledge, problemsOptions, REFETCH_MS, zonesOptions } from "./queries";
 import { ProblemsList } from "./problems-list";
 import { segments } from "./format";
 import { ShiftStrip } from "./shift-strip";
@@ -108,5 +108,13 @@ describe("acknowledge", () => {
     expect(url).toBe("/api/v1/incidents/i1/acknowledge");
     expect(init?.method).toBe("POST");
     expect((init?.headers as Record<string, string>)["Idempotency-Key"]).toBe("key-1");
+  });
+});
+
+describe("refresh", () => {
+  it("refetches zone states and problems every 10 seconds, even if the live channel is silent", () => {
+    expect(REFETCH_MS).toBe(10_000);
+    expect(zonesOptions().refetchInterval).toBe(REFETCH_MS);
+    expect(problemsOptions().refetchInterval).toBe(REFETCH_MS);
   });
 });

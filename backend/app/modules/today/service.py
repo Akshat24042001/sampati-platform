@@ -3,13 +3,15 @@
 A zone is Unknown, never Empty, when no state was recorded, or when no camera covering it is healthy
 and seen now. "Seen now" means vision saved the camera's watermark within its read timeout plus the
 vision heartbeat, so a stopped or crashed vision process never leaves a stale "Empty" on screen.
-One such camera is enough to trust the recorded state.
+Only the camera that writes the zone's state counts (the zone's owner, see zones.owner_camera_id).
+The day starts at midnight in the site's time zone; all times are still returned in UTC.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,9 +27,17 @@ UNKNOWN: StateName = "unknown"
 READ_TIMEOUT_KEY = "camera.read_timeout_seconds"
 
 
-def day_start(now: datetime) -> datetime:
-    """Midnight of the current day, in the same zone as `now`."""
-    return datetime.combine(now.date(), time.min, tzinfo=now.tzinfo)
+DEFAULT_TIMEZONE = "Asia/Kolkata"
+
+
+def day_start(now: datetime, timezone: str = "UTC") -> datetime:
+    """Midnight of the current day in `timezone`, returned in UTC."""
+    try:
+        zone = ZoneInfo(timezone)
+    except ZoneInfoNotFoundError:
+        zone = ZoneInfo(DEFAULT_TIMEZONE)
+    local = now.astimezone(zone)
+    return datetime.combine(local.date(), time.min, tzinfo=zone).astimezone(UTC)
 
 
 async def _seen_now(session: AsyncSession, site_id: uuid.UUID, now: datetime) -> set[uuid.UUID]:
@@ -49,7 +59,7 @@ async def _seen_now(session: AsyncSession, site_id: uuid.UUID, now: datetime) ->
 async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> ZoneStatesOut:
     site_id = await settings_service.require_site(session)
     now = now or utcnow()
-    start = day_start(now)
+    start = day_start(now, await repository.site_timezone(session, site_id) or DEFAULT_TIMEZONE)
     version = await versions.latest_published(session, site_id)
     if version is None:
         return ZoneStatesOut(day_start=start, now=now, zones=[])
@@ -63,8 +73,8 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
     for zone in await zones.list_for_version(session, version.id):
         periods = by_zone.get(zone.zone_key, [])
         open_period = periods[-1] if periods and periods[-1].ended_at is None else None
-        cameras = await zones.camera_ids(session, zone.id)
-        seen = any(c in healthy for c in cameras)
+        owner = await zones.owner_camera_id(session, zone.id)
+        seen = owner is not None and owner in healthy
         trusted = open_period is not None and seen
         out.append(
             ZoneStateOut(

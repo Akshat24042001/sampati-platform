@@ -8,11 +8,18 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from backend.app.core.config import get_settings
+from backend.app.core.database import make_engine, make_session_factory
 from backend.app.modules.access.permissions import SUPPORT, VIEWER
+from backend.app.modules.cameras import service as cameras
+from backend.app.modules.rules import service as rules
+from backend.app.modules.today.service import day_start
+from backend.app.modules.zones import service as zones
 from backend.tests.appclient import Env, run
 from backend.tests.incident_helpers import vision_url
 from contracts.db.tables import camera_health_periods, vision_watermarks, zone_state_periods
-from tools.seed_demo import ZONE_KEY, seed
+from contracts.vision import ZoneDef
+from tools.seed_demo import ACTOR, FULL_VIEW, ZONE_KEY, ensure_site, seed
 
 URL = "/api/v1/zones/states"
 
@@ -150,3 +157,72 @@ def test_needs_incidents_view(fresh_db: str) -> None:
         assert r.status_code == 403
 
     run(fresh_db, scenario)
+
+
+async def _two_camera_zone(db: str) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
+    """Publish a version whose zone has two cameras. Returns site, owner (lowest id) and the other camera."""
+    engine = make_engine(get_settings().database_url(database=db))
+    factory = make_session_factory(engine)
+    async with factory() as session:
+        site = await ensure_site(session)
+        made = [
+            await cameras.create_file_camera(session, site.id, n, "x.mp4", actor_label=ACTOR) for n in "AB"
+        ]
+        owner, other = sorted(c.id for c in made)
+        draft = await rules.create_draft(session, site.id, actor_label=ACTOR)
+        zone = ZoneDef(
+            zone_id=str(ZONE_KEY), name="Whole view", polygon=FULL_VIEW,
+            camera_ids=(str(other), str(owner)), min_people=1,
+        )  # fmt: skip
+        await zones.add_zone(session, draft.id, zone, actor_label=ACTOR)
+        await rules.publish(session, draft.id, actor_label=ACTOR)
+        await session.commit()
+    await engine.dispose()
+    return site.id, owner, other
+
+
+def test_zone_trusts_only_its_owner_camera(fresh_db: str) -> None:
+    """The owner (lowest id) is stale, the other camera is fresh: the zone is Unknown."""
+
+    async def scenario(env: Env) -> None:
+        site, owner, other = await _two_camera_zone(fresh_db)
+        await _write(fresh_db, site, owner, healthy=True, state="empty", seen_seconds_ago=120.0)
+        await _write_camera_only(fresh_db, site, other)
+        assert _only_zone(await _get(env))["state"] == "unknown"
+
+    run(fresh_db, scenario)
+
+
+def test_zone_trusted_when_owner_is_fresh_even_if_other_is_stale(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        site, owner, other = await _two_camera_zone(fresh_db)
+        await _write(fresh_db, site, owner, healthy=True, state="short")
+        await _write_camera_only(fresh_db, site, other, seen_seconds_ago=120.0)
+        assert _only_zone(await _get(env))["state"] == "short"
+
+    run(fresh_db, scenario)
+
+
+async def _write_camera_only(
+    db: str, site: uuid.UUID, camera: uuid.UUID, seen_seconds_ago: float = 1.0
+) -> None:
+    engine = create_async_engine(vision_url(db))
+    async with engine.begin() as conn:
+        await conn.execute(
+            insert(camera_health_periods).values(
+                site_id=site,
+                camera_id=camera,
+                healthy=True,
+                started_at=datetime.now(UTC) - timedelta(minutes=5),
+            )
+        )
+        last = datetime.now(UTC) - timedelta(seconds=seen_seconds_ago)
+        await conn.execute(insert(vision_watermarks).values(site_id=site, camera_id=camera, last_ts=last))
+    await engine.dispose()
+
+
+def test_day_starts_at_midnight_in_the_site_time_zone() -> None:
+    now = datetime(2026, 12, 18, 20, 0, tzinfo=UTC)  # 01:30 on 19 December in Kolkata
+    assert day_start(now, "Asia/Kolkata") == datetime(2026, 12, 18, 18, 30, tzinfo=UTC)
+    assert day_start(now, "UTC") == datetime(2026, 12, 18, 0, 0, tzinfo=UTC)
+    assert day_start(now, "Not/AZone") == datetime(2026, 12, 18, 18, 30, tzinfo=UTC)

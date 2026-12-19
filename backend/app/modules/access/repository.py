@@ -10,7 +10,8 @@ from backend.app.modules.access.models import AuthSession, Role, User
 
 
 async def get_user_by_username(session: AsyncSession, username: str) -> User | None:
-    return await session.scalar(select(User).where(User.username == username))
+    """Lock the row until commit, so parallel wrong passwords are counted one by one."""
+    return await session.scalar(select(User).where(User.username == username).with_for_update(of=User))
 
 
 async def get_user(session: AsyncSession, user_id: uuid.UUID) -> User | None:

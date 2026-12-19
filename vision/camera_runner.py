@@ -134,14 +134,16 @@ class CameraRunner:
             camera_health={self._cam_id: reason},
         )
         row = incident_row(firing, self._site, self.camera.model, explanation)
-        incident_id = await self._store.create_incident(row)
+        snapshot = await self._save_snapshot(row["id"], firing, res)
+        incident_id = await self._store.create_incident(row, snapshot)
         if incident_id is None:
+            if snapshot is not None:
+                (self._media / snapshot).unlink(missing_ok=True)
             return
         self._open.add(_key(firing.rule_id, firing.subject_id))
         log.info("incident %s opened for rule %s", incident_id, firing.rule_id)
-        await self._snapshot(incident_id, firing, res)
 
-    async def _snapshot(self, incident_id: uuid.UUID, firing: Firing, res: FrameResult) -> None:
+    async def _save_snapshot(self, incident_id: uuid.UUID, firing: Firing, res: FrameResult) -> str | None:
         image = res.frame.image
         if self.camera.head_blur:
             image = blur_heads(image, [t.box for t in res.tracks])
@@ -150,5 +152,5 @@ class CameraRunner:
             await asyncio.to_thread(save_jpeg, image, self._media / rel)
         except OSError:
             log.exception("snapshot not saved for incident %s", incident_id)
-            return
-        await self._store.add_snapshot(incident_id, rel)
+            return None
+        return rel

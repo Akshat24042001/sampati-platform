@@ -30,7 +30,7 @@ theme tokens in `src/app/globals.css`; a hex colour in code fails lint. Run the 
 .venv/Scripts/python tools/dev_env.py        # makes local/dev.env with random passwords, once
 docker compose -f infra/compose.dev.yml --env-file local/dev.env up -d
 .venv/Scripts/python -m alembic -c backend/alembic.ini upgrade head
-.venv/Scripts/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+.venv/Scripts/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 The database listens on 127.0.0.1:5433 only. Migrations run as `sampati_owner`; the app uses

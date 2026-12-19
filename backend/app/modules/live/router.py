@@ -18,6 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.deps import db_session
 from backend.app.core.errors import AppError
 from backend.app.modules.access import service as access
+from backend.app.modules.access.deps import FORBIDDEN_MESSAGE
+from backend.app.modules.access.permissions import INCIDENTS_VIEW
 from backend.app.modules.live.hub import LiveEvent, LiveHub
 from backend.app.modules.settings import service as settings_service
 
@@ -35,7 +37,9 @@ async def _site_for_token(session: AsyncSession, request: Request, token: str | 
     header = request.headers.get("authorization", "")
     if header.lower().startswith(BEARER_PREFIX):
         token = header[len(BEARER_PREFIX) :].strip()
-    await access.authenticate(session, token or "")
+    principal = await access.authenticate(session, token or "")
+    if INCIDENTS_VIEW not in principal.permissions:
+        raise AppError(FORBIDDEN_MESSAGE, status.HTTP_403_FORBIDDEN)
     site_id = str(await settings_service.require_site(session))
     # A stream can last for hours: give the database connection back before it starts.
     await session.close()
