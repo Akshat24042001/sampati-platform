@@ -153,7 +153,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: tests: fires once after `for_seconds`, not again inside cooldown, never while Unknown, camera event raised on health loss.
 - Who: Sonnet (Opus reviews interface first)
 
-### P2-08 [ ] Vision service writes to the database
+### P2-08 [x] Vision service writes to the database
 - Goal: loop source to rules; write zone samples, state periods, health periods, incidents with explanation, blurred snapshot; poll for new versions; save the per-camera watermark (R55).
 - Files: `vision/service.py`, `vision/store.py`, `vision/blur.py`, tests
 - B: 3.2, 4.4, 8. R: R4, R8, R26
@@ -181,7 +181,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: `next build` exports; ESLint and Vitest pass; type generation runs from the live OpenAPI file; a lint rule or test fails on a hex colour in a component.
 - Who: Sonnet
 
-### P2-12 [ ] Today screen
+### P2-12 [x] Today screen
 - Goal: open problems with Acknowledge, shift strip for the zone, trust card, aid-only line, loading, empty and error states.
 - Files: `frontend/src/features/today/*`, `frontend/src/app/today/*`, language file
 - B: 5.3, 9. R: R46, R47, R51

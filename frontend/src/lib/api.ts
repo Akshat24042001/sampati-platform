@@ -18,6 +18,8 @@ interface RequestOptions {
   body?: unknown;
   /** Skip the refresh and retry step (used by login and refresh themselves). */
   noRefresh?: boolean;
+  /** Sent as the Idempotency-Key header, so a repeated change is applied once. */
+  idempotencyKey?: string;
 }
 
 const NETWORK_ERROR_STATUS = 0;
@@ -29,6 +31,7 @@ async function send(path: string, opts: RequestOptions): Promise<Response> {
   const headers: Record<string, string> = {};
   const token = useAuth.getState().accessToken;
   if (token) headers.Authorization = `Bearer ${token}`;
+  if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   return fetch(`${API_BASE}${path}`, {
     method: opts.method ?? "GET",

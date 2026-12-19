@@ -54,6 +54,12 @@ Live channel: `GET /api/v1/live` is Server-Sent Events (events `incident`, `zone
 Event tables are defined once in `contracts/db/tables.py`; a third database role `sampati_vision` (password
 `SAMPATI_VISION_PASSWORD` in `local/dev.env`, added by `tools/dev_env.py`) is made by migration 0006 if missing.
 
+Vision service (reads the published setup, writes zone samples, state and health periods, incidents with a head-blurred
+snapshot under `local/media/<site>/<date>/`, and a watermark per camera). Needs the `backend` extra installed (database
+driver) and the dev database up: `.venv/Scripts/python -m vision.service --once-file` plays each file camera once and
+exits; without `--once-file` it keeps polling for a newer published version (`SAMPATI_VISION_POLL_SECONDS`, default 10);
+`--loop` replays the clips. Env: `SAMPATI_DB_*`, `SAMPATI_VISION_USER`/`PASSWORD`, `SAMPATI_MEDIA_DIR` (default `local/media`).
+
 Settings: every adjustable value is declared in `backend/app/core/registry_defs.py` with its label and help in
 `backend/app/modules/settings/lang/en.json`. API: `GET/PUT/DELETE /api/v1/settings` (see `docs/SETTINGS.md`).
 

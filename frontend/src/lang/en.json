@@ -1,5 +1,8 @@
 {
-  "app": { "name": "Sampati", "loading": "Loading" },
+  "app": {
+    "name": "Sampati",
+    "loading": "Loading"
+  },
   "nav": {
     "label": "Main",
     "today": "Today",
@@ -18,7 +21,68 @@
   },
   "today": {
     "title": "Today",
-    "placeholder": "Open problems will show here."
+    "headingNone": "Nothing needs you right now",
+    "headingSome": "{count} things need you now",
+    "headingOne": "1 thing needs you now",
+    "problems": {
+      "loading": "Loading open problems",
+      "emptyTitle": "No open problems",
+      "emptyNext": "Zones are being watched. This list fills in when a rule fires.",
+      "error": "Could not load open problems. Check the connection and try again.",
+      "retry": "Try again",
+      "acknowledge": "Acknowledge",
+      "acknowledging": "Acknowledging",
+      "acknowledged": "Acknowledged",
+      "acknowledgedBy": "Acknowledged by {name}",
+      "acknowledgeFailed": "Could not acknowledge. Try again.",
+      "since": "Since {time}",
+      "unknownZone": "A zone",
+      "severity": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "title": {
+        "people_in_zone": "{zone}: people count is off",
+        "camera_health": "{zone}: camera problem",
+        "other": "{zone} needs a look"
+      },
+      "detail": {
+        "lt": "Needs at least {limit}. {value} seen.",
+        "lte": "Needs more than {limit}. {value} seen.",
+        "gt": "Allowed up to {limit}. {value} seen.",
+        "gte": "Allowed fewer than {limit}. {value} seen.",
+        "eq": "Should not be exactly {limit}. {value} seen."
+      }
+    },
+    "strip": {
+      "title": "Today, zone by zone",
+      "loading": "Loading zones",
+      "emptyTitle": "No zones yet",
+      "emptyNext": "Add a zone and publish a setup version. Zones will show here.",
+      "error": "Could not load the zones. Check the connection and try again.",
+      "now": "Now",
+      "needs": "Needs {count}",
+      "label": "{zone}: {state} since {time}",
+      "noData": "Nothing recorded yet"
+    },
+    "state": {
+      "covered": "Covered",
+      "short": "Short",
+      "empty": "Empty",
+      "over_limit": "Too many",
+      "unknown": "Can't see",
+      "off": "Off"
+    },
+    "trust": {
+      "title": "Can we trust today's numbers?",
+      "zonesSeen": "Zones we can see",
+      "zonesOf": "{seen} of {total}",
+      "lastUpdate": "Last update",
+      "cantSee": "{zone} shows \"Can't see\", not \"Empty\", until its camera is clear again.",
+      "allSeen": "Every zone is being watched.",
+      "noZones": "No zones to check yet."
+    }
   },
   "incidents": {
     "title": "Incidents",
@@ -31,5 +95,6 @@
   "errors": {
     "generic": "Something went wrong. Try again.",
     "signedOut": "Your sign in has ended. Sign in again."
-  }
+  },
+  "aidOnly": "Sampati helps people watch. It does not replace guards, light curtains, gas detectors or fire alarms."
 }

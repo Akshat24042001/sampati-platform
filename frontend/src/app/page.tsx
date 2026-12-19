@@ -1,10 +1,10 @@
 import { AppShell } from "@/components/app-shell";
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { TodayScreen } from "@/features/today/today-screen";
 
 export default function TodayPage() {
   return (
     <AppShell>
-      <PlaceholderPage title="today.title" body="today.placeholder" />
+      <TodayScreen />
     </AppShell>
   );
 }

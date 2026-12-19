@@ -27,6 +27,10 @@ async def list_for_version(session: AsyncSession, version_id: uuid.UUID) -> Sequ
     return await repository.list_for_version(session, version_id)
 
 
+async def camera_ids(session: AsyncSession, zone_id: uuid.UUID) -> Sequence[uuid.UUID]:
+    return await repository.camera_ids(session, zone_id)
+
+
 def _uuid(text: str, what: str) -> uuid.UUID:
     try:
         return uuid.UUID(text)

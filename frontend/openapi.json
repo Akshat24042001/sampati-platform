@@ -378,6 +378,37 @@
         "title": "Envelope[UserOut]",
         "type": "object"
       },
+      "Envelope_ZoneStatesOut_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZoneStatesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "data",
+          "error"
+        ],
+        "title": "Envelope[ZoneStatesOut]",
+        "type": "object"
+      },
       "Envelope_list_SettingOut__": {
         "properties": {
           "data": {
@@ -899,6 +930,46 @@
         "title": "SettingSet",
         "type": "object"
       },
+      "StatePeriodOut": {
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "covered",
+              "short",
+              "empty",
+              "over_limit",
+              "unknown",
+              "off"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "started_at",
+          "ended_at"
+        ],
+        "title": "StatePeriodOut",
+        "type": "object"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -956,6 +1027,105 @@
           "permissions"
         ],
         "title": "UserOut",
+        "type": "object"
+      },
+      "ZoneStateOut": {
+        "properties": {
+          "max_people": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max People"
+          },
+          "min_people": {
+            "title": "Min People",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/StatePeriodOut"
+            },
+            "title": "Periods",
+            "type": "array"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "state": {
+            "enum": [
+              "covered",
+              "short",
+              "empty",
+              "over_limit",
+              "unknown",
+              "off"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "zone_key": {
+            "format": "uuid",
+            "title": "Zone Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_key",
+          "name",
+          "min_people",
+          "max_people",
+          "state",
+          "since",
+          "periods"
+        ],
+        "title": "ZoneStateOut",
+        "type": "object"
+      },
+      "ZoneStatesOut": {
+        "description": "`day_start` is where the shift strip begins; `now` is where it ends.",
+        "properties": {
+          "day_start": {
+            "format": "date-time",
+            "title": "Day Start",
+            "type": "string"
+          },
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "zones": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneStateOut"
+            },
+            "title": "Zones",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day_start",
+          "now",
+          "zones"
+        ],
+        "title": "ZoneStatesOut",
         "type": "object"
       }
     }
@@ -2909,6 +3079,97 @@
         "summary": "Put Setting",
         "tags": [
           "settings"
+        ]
+      }
+    },
+    "/api/v1/zones/states": {
+      "get": {
+        "operationId": "zone_states_api_v1_zones_states_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_ZoneStatesOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "Zone States",
+        "tags": [
+          "today"
         ]
       }
     }

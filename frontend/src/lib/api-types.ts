@@ -244,6 +244,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/zones/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Zone States */
+        get: operations["zone_states_api_v1_zones_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -335,6 +352,12 @@ export interface components {
         /** Envelope[UserOut] */
         Envelope_UserOut_: {
             data: components["schemas"]["UserOut"] | null;
+            /** Error */
+            error: string | null;
+        };
+        /** Envelope[ZoneStatesOut] */
+        Envelope_ZoneStatesOut_: {
+            data: components["schemas"]["ZoneStatesOut"] | null;
             /** Error */
             error: string | null;
         };
@@ -520,6 +543,21 @@ export interface components {
             /** Value */
             value: unknown;
         };
+        /** StatePeriodOut */
+        StatePeriodOut: {
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "covered" | "short" | "empty" | "over_limit" | "unknown" | "off";
+        };
         /** TokenOut */
         TokenOut: {
             /** Access Token */
@@ -546,6 +584,47 @@ export interface components {
             role: string;
             /** Username */
             username: string;
+        };
+        /** ZoneStateOut */
+        ZoneStateOut: {
+            /** Max People */
+            max_people: number | null;
+            /** Min People */
+            min_people: number;
+            /** Name */
+            name: string;
+            /** Periods */
+            periods: components["schemas"]["StatePeriodOut"][];
+            /** Since */
+            since: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "covered" | "short" | "empty" | "over_limit" | "unknown" | "off";
+            /**
+             * Zone Key
+             * Format: uuid
+             */
+            zone_key: string;
+        };
+        /**
+         * ZoneStatesOut
+         * @description `day_start` is where the shift strip begins; `now` is where it ends.
+         */
+        ZoneStatesOut: {
+            /**
+             * Day Start
+             * Format: date-time
+             */
+            day_start: string;
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
+            /** Zones */
+            zones: components["schemas"]["ZoneStateOut"][];
         };
     };
     responses: never;
@@ -1876,6 +1955,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_EmptyOut_"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    zone_states_api_v1_zones_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_ZoneStatesOut_"];
                 };
             };
             /** @description The request was not accepted. */

@@ -1,0 +1,96 @@
+import { t, tf, type TextKey } from "@/lib/i18n";
+import type { Incident, StateName, StatePeriod, ZoneState, ZoneStates } from "./types";
+
+const PERCENT = 100;
+
+/** Clock time as HH:MM in the viewer's time zone. */
+export function clock(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+export function clockSeconds(ms: number): string {
+  return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+export function stateLabel(state: StateName): string {
+  return t(`today.state.${state}` as TextKey);
+}
+
+const MEASURE_TITLES: Record<string, TextKey> = {
+  people_in_zone: "today.problems.title.people_in_zone",
+  camera_health: "today.problems.title.camera_health",
+};
+
+const COMPARE_TEXT: Record<string, TextKey> = {
+  lt: "today.problems.detail.lt",
+  lte: "today.problems.detail.lte",
+  gt: "today.problems.detail.gt",
+  gte: "today.problems.detail.gte",
+  eq: "today.problems.detail.eq",
+};
+
+export interface ProblemText {
+  title: string;
+  detail: string;
+  since: string;
+}
+
+/** Plain words for one incident: zone, what was seen against the limit, and since when. */
+export function explain(incident: Incident, zones: ZoneState[]): ProblemText {
+  const zone = zones.find((z) => z.zone_key === incident.subject_id)?.name ?? t("today.problems.unknownZone");
+  const titleKey = MEASURE_TITLES[incident.measure] ?? "today.problems.title.other";
+  const detailKey = COMPARE_TEXT[incident.compare];
+  const vars = { limit: incident.threshold, value: incident.value };
+  return {
+    title: tf(titleKey, { zone }),
+    detail: detailKey ? tf(detailKey, vars) : "",
+    since: tf("today.problems.since", { time: clock(incident.condition_since) }),
+  };
+}
+
+export interface Segment {
+  state: StateName;
+  widthPercent: number;
+  from: string;
+}
+
+/**
+ * Cut the day so far into coloured pieces. Time with no recorded period is Unknown, never Empty.
+ */
+export function segments(periods: StatePeriod[], startIso: string, nowIso: string): Segment[] {
+  const start = Date.parse(startIso);
+  const end = Date.parse(nowIso);
+  const span = end - start;
+  if (span <= 0) return [];
+  const out: Segment[] = [];
+  let cursor = start;
+  const push = (state: StateName, from: number, to: number): void => {
+    if (to <= from) return;
+    out.push({ state, widthPercent: ((to - from) / span) * PERCENT, from: new Date(from).toISOString() });
+  };
+  for (const p of periods) {
+    const from = Math.max(Date.parse(p.started_at), cursor);
+    const to = Math.min(p.ended_at ? Date.parse(p.ended_at) : end, end);
+    push("unknown", cursor, from);
+    push(p.state, from, to);
+    cursor = Math.max(cursor, to);
+  }
+  push("unknown", cursor, end);
+  return out;
+}
+
+export interface Trust {
+  seen: number;
+  total: number;
+  unseen: string[];
+}
+
+export function trust(data: ZoneStates): Trust {
+  const unseen = data.zones.filter((z) => z.state === "unknown").map((z) => z.name);
+  return { seen: data.zones.length - unseen.length, total: data.zones.length, unseen };
+}
+
+/** Open problems first newest, from the open and the acknowledged lists. */
+export function newestFirst(lists: Incident[][]): Incident[] {
+  return lists.flat().sort((a, b) => Date.parse(b.opened_at) - Date.parse(a.opened_at));
+}

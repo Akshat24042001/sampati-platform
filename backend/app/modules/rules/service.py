@@ -23,6 +23,10 @@ VERSION_ENTITY = "config_version"
 RULE_ENTITY = "rule"
 
 
+async def latest_published(session: AsyncSession, site_id: uuid.UUID) -> ConfigVersion | None:
+    return await repository.latest_published(session, site_id)
+
+
 async def rule_exists(session: AsyncSession, site_id: uuid.UUID, rule_key: uuid.UUID) -> bool:
     return await repository.rule_key_exists(session, site_id, rule_key)
 

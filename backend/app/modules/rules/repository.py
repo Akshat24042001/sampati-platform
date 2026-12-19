@@ -27,6 +27,16 @@ async def get_draft(session: AsyncSession, site_id: uuid.UUID) -> ConfigVersion 
     )
 
 
+async def latest_published(session: AsyncSession, site_id: uuid.UUID) -> ConfigVersion | None:
+    query = (
+        select(ConfigVersion)
+        .where(ConfigVersion.site_id == site_id, ConfigVersion.status == "published")
+        .order_by(ConfigVersion.number.desc())
+        .limit(1)
+    )
+    return await session.scalar(query)
+
+
 async def latest_number(session: AsyncSession, site_id: uuid.UUID) -> int:
     top = await session.scalar(select(func.max(ConfigVersion.number)).where(ConfigVersion.site_id == site_id))
     return top or 0

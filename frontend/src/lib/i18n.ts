@@ -16,3 +16,8 @@ export function t(key: TextKey): string {
   }
   return typeof node === "string" ? node : key;
 }
+
+/** Like `t`, with `{name}` placeholders filled from `vars`. */
+export function tf(key: TextKey, vars: Record<string, string | number>): string {
+  return t(key).replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
+}

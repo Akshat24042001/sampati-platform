@@ -19,6 +19,7 @@ from backend.app.modules.live.hub import make_hub
 from backend.app.modules.live.router import router as live_router
 from backend.app.modules.logs.router import router as logs_router
 from backend.app.modules.settings.router import router as settings_router
+from backend.app.modules.today.router import router as today_router
 
 API_PREFIX = "/api/v1"
 
@@ -57,6 +58,7 @@ def create_app(live_database: str | None = None) -> FastAPI:
     app.include_router(settings_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(incidents_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(live_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(today_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     return app
 
 
