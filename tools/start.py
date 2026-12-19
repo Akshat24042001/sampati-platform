@@ -45,7 +45,9 @@ def start_database() -> None:
     if shutil.which("docker") is None:
         raise StartError("Docker is not installed. Install Docker Desktop, start it, then run this again.")
     if subprocess.run(["docker", "info"], cwd=ROOT, capture_output=True, check=False).returncode != 0:
-        raise StartError("Docker is not running. Start Docker Desktop, wait until it says running, then run this again.")
+        raise StartError(
+            "Docker is not running. Start Docker Desktop, wait until it says running, then run this again."
+        )
     _run([*COMPOSE, "up", "-d"], "Starting the database")
 
 
@@ -60,7 +62,9 @@ def migrate() -> None:
             return
         if time.monotonic() > deadline:
             sys.stderr.write(done.stderr[-2000:])
-            raise StartError("The database did not answer in time. Check Docker Desktop, then run this again.")
+            raise StartError(
+                "The database did not answer in time. Check Docker Desktop, then run this again."
+            )
         time.sleep(DB_RETRY_SECONDS)
 
 
@@ -69,14 +73,26 @@ def build_screens(force: bool) -> None:
         return
     pnpm = shutil.which("pnpm")
     if pnpm is None:
-        raise StartError("pnpm is not installed, so the screens cannot be built. See README, Frontend dev start.")
+        raise StartError(
+            "pnpm is not installed, so the screens cannot be built. See README, Frontend dev start."
+        )
     _run([pnpm, "-C", "frontend", "install", "--frozen-lockfile"], "Installing screen packages")
     _run([pnpm, "-C", "frontend", "build"], "Building the screens")
 
 
 def run_services(port: int, with_vision: bool) -> int:
     env = {**os.environ, "SAMPATI_SERVE_UI": "1"}
-    api = [PY, "-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", str(port), "--no-access-log"]
+    api = [
+        PY,
+        "-m",
+        "uvicorn",
+        "backend.app.main:app",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(port),
+        "--no-access-log",
+    ]
     children = [subprocess.Popen(api, cwd=ROOT, env=env)]
     if with_vision:
         children.append(subprocess.Popen([PY, "-m", "vision.service"], cwd=ROOT, env=env))
