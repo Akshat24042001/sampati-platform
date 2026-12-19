@@ -1,0 +1,214 @@
+"""Read the published setup (read-only) and turn it into contracts objects (D26, blueprint 4.4).
+
+The tables are reflected at start, so `vision` never imports `backend` and keeps running when the
+API is down. Settings use the same rule as the backend (zone, then camera, then site, then default).
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import MetaData, Table, select
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from contracts.rules import RuleDef
+from contracts.vision import Point, ZoneDef
+
+log = logging.getLogger(__name__)
+
+# Product defaults, copied from docs/SETTINGS.md (the backend registry holds the same numbers).
+DEFAULT_CHECKS_PER_SECOND = 2.0  # camera.checks_per_second
+DEFAULT_SMOOTHING_SECONDS = 3.0  # count.smoothing_seconds
+DEFAULT_MODEL = "nano"  # detect.model
+DEFAULT_HEAD_BLUR = True  # privacy.head_blur
+KEY_CHECKS = "camera.checks_per_second"
+KEY_SMOOTHING = "count.smoothing_seconds"
+KEY_MODEL = "detect.model"
+KEY_HEAD_BLUR = "privacy.head_blur"
+SETTING_KEYS = (KEY_CHECKS, KEY_SMOOTHING, KEY_MODEL, KEY_HEAD_BLUR)
+SETUP_TABLES = (
+    "sites",
+    "cameras",
+    "config_versions",
+    "zones",
+    "zone_cameras",
+    "rules",
+    "setting_values",
+)
+PUBLISHED = "published"
+
+
+@dataclass(frozen=True)
+class SettingRow:
+    key: str
+    level: str
+    target_id: uuid.UUID | None
+    value: Any
+
+
+def pick_setting(
+    rows: Iterable[SettingRow],
+    key: str,
+    default: Any,
+    camera_id: uuid.UUID | None = None,
+    zone_id: uuid.UUID | None = None,
+) -> Any:
+    """Strongest level wins: zone, then camera, then site, then the default."""
+    wanted = (("zone", zone_id), ("camera", camera_id), ("site", None))
+    mine = [r for r in rows if r.key == key]
+    for level, target in wanted:
+        if level != "site" and target is None:
+            continue
+        for row in mine:
+            if row.level == level and row.target_id == target:
+                return row.value
+    return default
+
+
+@dataclass(frozen=True)
+class CameraSetup:
+    camera_id: uuid.UUID
+    name: str
+    source_kind: str
+    file_path: str | None
+    created_at: datetime
+    checks_per_second: float
+    model: str
+    head_blur: bool
+
+
+@dataclass(frozen=True)
+class Setup:
+    site_id: uuid.UUID
+    version_number: int
+    cameras: list[CameraSetup]
+    zones: list[ZoneDef]
+    zone_smoothing: dict[str, float]
+    rules: list[RuleDef]
+
+
+def zone_def(row: Any, camera_ids: Sequence[uuid.UUID]) -> ZoneDef:
+    return ZoneDef(
+        zone_id=str(row.zone_key),
+        name=row.name,
+        polygon=tuple(Point(x=p["x"], y=p["y"]) for p in row.polygon),
+        camera_ids=tuple(str(c) for c in sorted(camera_ids)),
+        min_people=row.min_people,
+        max_people=row.max_people,
+    )
+
+
+class SetupReader:
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+        self._tables: dict[str, Table] = {}
+
+    async def connect(self) -> None:
+        metadata = MetaData()
+        async with self._engine.connect() as conn:
+            await conn.run_sync(lambda c: metadata.reflect(c, only=list(SETUP_TABLES)))
+        self._tables = dict(metadata.tables)
+
+    async def first_site_id(self) -> uuid.UUID | None:
+        sites = self._tables["sites"]
+        async with self._engine.connect() as conn:
+            found = await conn.scalar(select(sites.c.id).order_by(sites.c.created_at).limit(1))
+        return uuid.UUID(str(found)) if found is not None else None
+
+    async def _latest_version(self, conn: Any, site_id: uuid.UUID) -> Any:
+        cv = self._tables["config_versions"]
+        query = (
+            select(cv.c.id, cv.c.number)
+            .where(cv.c.site_id == site_id, cv.c.status == PUBLISHED)
+            .order_by(cv.c.number.desc())
+            .limit(1)
+        )
+        return (await conn.execute(query)).first()
+
+    async def latest_number(self, site_id: uuid.UUID) -> int | None:
+        async with self._engine.connect() as conn:
+            version = await self._latest_version(conn, site_id)
+        return None if version is None else int(version.number)
+
+    async def load_rules(self, site_id: uuid.UUID) -> tuple[int, list[RuleDef]] | None:
+        """The newest published version number and its rules, or None when nothing is published."""
+        rules = self._tables["rules"]
+        async with self._engine.connect() as conn:
+            version = await self._latest_version(conn, site_id)
+            if version is None:
+                return None
+            rows = (
+                await conn.execute(select(rules.c.body).where(rules.c.config_version_id == version.id))
+            ).all()
+        return int(version.number), [RuleDef.model_validate(r.body) for r in rows]
+
+    async def _settings(self, conn: Any, site_id: uuid.UUID) -> list[SettingRow]:
+        sv = self._tables["setting_values"]
+        query = select(sv.c.key, sv.c.level, sv.c.target_id, sv.c.value).where(
+            sv.c.site_id == site_id, sv.c.key.in_(SETTING_KEYS)
+        )
+        return [SettingRow(r.key, r.level, r.target_id, r.value) for r in (await conn.execute(query)).all()]
+
+    async def load(self, site_id: uuid.UUID) -> Setup | None:
+        """Cameras, zones and rules of the newest published version, or None when nothing is published."""
+        cams, zones_t, zc = self._tables["cameras"], self._tables["zones"], self._tables["zone_cameras"]
+        async with self._engine.connect() as conn:
+            version = await self._latest_version(conn, site_id)
+            if version is None:
+                return None
+            cam_rows = (
+                await conn.execute(select(cams).where(cams.c.site_id == site_id, cams.c.enabled.is_(True)))
+            ).all()
+            zone_rows = (
+                await conn.execute(select(zones_t).where(zones_t.c.config_version_id == version.id))
+            ).all()
+            links = (await conn.execute(select(zc.c.zone_id, zc.c.camera_id))).all()
+            settings = await self._settings(conn, site_id)
+        loaded = await self.load_rules(site_id)
+        assert loaded is not None
+        return build_setup(site_id, int(version.number), cam_rows, zone_rows, links, settings, loaded[1])
+
+
+def build_setup(
+    site_id: uuid.UUID,
+    number: int,
+    cam_rows: Sequence[Any],
+    zone_rows: Sequence[Any],
+    links: Sequence[Any],
+    settings: Sequence[SettingRow],
+    rules: list[RuleDef],
+) -> Setup:
+    """Pure: rows in, `Setup` out."""
+    cameras = [
+        CameraSetup(
+            camera_id=c.id,
+            name=c.name,
+            source_kind=c.source_kind,
+            file_path=c.file_path,
+            created_at=c.created_at,
+            checks_per_second=float(pick_setting(settings, KEY_CHECKS, DEFAULT_CHECKS_PER_SECOND, c.id)),
+            model=str(pick_setting(settings, KEY_MODEL, DEFAULT_MODEL, c.id)),
+            head_blur=bool(pick_setting(settings, KEY_HEAD_BLUR, DEFAULT_HEAD_BLUR, c.id)),
+        )
+        for c in cam_rows
+    ]
+    known = {c.camera_id for c in cameras}
+    zones: list[ZoneDef] = []
+    smoothing: dict[str, float] = {}
+    for row in zone_rows:
+        cam_ids = [link.camera_id for link in links if link.zone_id == row.id and link.camera_id in known]
+        if not cam_ids:
+            log.warning("zone %s has no enabled camera, skipped", row.zone_key)
+            continue
+        zone = zone_def(row, cam_ids)
+        zones.append(zone)
+        owner = uuid.UUID(zone.camera_ids[0])
+        smoothing[zone.zone_id] = float(
+            pick_setting(settings, KEY_SMOOTHING, DEFAULT_SMOOTHING_SECONDS, owner, row.zone_key)
+        )
+    return Setup(site_id, number, cameras, zones, smoothing, rules)

@@ -159,3 +159,11 @@ def test_rule_def_reads_blueprint_json() -> None:
         }
     )
     assert r.actions[0].if_ == "not_acknowledged"
+
+
+def test_cleared_only_when_known_and_condition_false() -> None:
+    clock = FakeClock(T0)
+    engine = RuleEngine([_rule()], clock)
+    assert engine.cleared(_zone(clock, 0)) == []  # still empty
+    assert engine.cleared(_zone(clock, None)) == []  # Unknown never closes anything
+    assert engine.cleared(_zone(clock, 2)) == [("r1", "z1")]

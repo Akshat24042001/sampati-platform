@@ -198,6 +198,7 @@ The licence check reads full licence texts, so it flags packages that only menti
 - Third database role `sampati_vision`: SELECT on setup tables, INSERT and UPDATE on the tables above, INSERT only on `audit_log`. Its dev password is added to `local/dev.env` by `tools/dev_env.py`.
 - Incidents: one open incident per rule and subject, enforced by a partial unique index (status not resolved). Vision inserts with an idempotency key (`rule_key:version:subject:condition_since`) and ON CONFLICT DO NOTHING, so a restart never doubles an incident. Auto-resolve when the condition clears writes an audit row with actor `system:vision`.
 - Live channel: database triggers (in a migration) send `pg_notify` on new or changed incidents, zone state periods and health periods. The API holds one LISTEN connection and fans out to Server-Sent Events clients (D24).
+- `vision` has its own install extra (`.[vision]`: sqlalchemy and asyncpg only), so the vision runtime never pulls in FastAPI (D24).
 - Snapshots: written under `local/media/<site>/<date>/`, path in `incident_media`. Head areas (top part of each person box) are blurred before saving (blueprint 1.2 rule 5).
 
 ## D27. Incidents API and live channel (P2-09, P2-10, 2026-12-18)

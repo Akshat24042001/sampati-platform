@@ -27,7 +27,7 @@ P2-08 (see `docs/TASKS.md`).
 
 ## Resuming in a new session or account
 - Same PC: open this folder, read this file, then the next task. Everything is committed on `main`.
-- Not in git (rebuild if missing): `.venv` (`py -3.12 -m venv .venv` then `pip install -e ".[dev,backend]"`; dev database: README "Backend dev start"), `.venv-export` (`tools/requirements-export.txt`), models (`tools/export_model.py`), test clips (`tools/fetch_test_clip.py`, `tools/record_clip.py`).
+- Not in git (rebuild if missing): `.venv` (`py -3.12 -m venv .venv` then `pip install -e ".[dev,backend,vision]"`; dev database: README "Backend dev start"), `.venv-export` (`tools/requirements-export.txt`), models (`tools/export_model.py`), test clips (`tools/fetch_test_clip.py`, `tools/record_clip.py`).
 - Camera logins: encrypted in `secrets/cameras.enc`, key in `~/.sampati/secret.key` on this PC only. On another PC run `tools/import_cameras.py` again.
 - Rule: cam-era is used only for camera addresses and logins (DECISIONS D14).
 - P2-04 and P2-05 built (not committed): `audit_log` (app role INSERT and SELECT only, tested), users, roles (seeded, B 9.1), role_permissions, sessions, Argon2, JWT access token (15 min), rotating refresh cookie, lockout (settings access.lockout_attempts and access.lockout_minutes), `require_permission`, CLI `python -m backend.app.modules.access.cli create-owner --username NAME` (asks the password). Not built: second login step for Owner and Admin (B 9). Dev: run `tools/dev_env.py` again only on a new machine; without `SAMPATI_JWT_SECRET` in `local/dev.env` the app uses a random secret per start.

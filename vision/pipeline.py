@@ -6,7 +6,7 @@ Time comes only from frame timestamps, so a clip and a live camera behave the sa
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterator, Sequence
+from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 
 from contracts.vision import CameraHealth, Track, ZoneCount
@@ -62,7 +62,7 @@ class Pipeline:
         counts = [counter.snapshot(meta.ts) for counter in self._counters]
         return FrameResult(frame=frame, health=health, tracks=tracks, counts=counts)
 
-    def run(self) -> Iterator[FrameResult]:
+    def run(self) -> Generator[FrameResult]:
         """Open the source, yield one result per frame until it ends, then close it."""
         self._source.open()
         try:

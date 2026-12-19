@@ -67,6 +67,20 @@ class RuleEngine:
                     out.append(firing)
         return out
 
+    def cleared(self, inp: MeasureInput) -> list[tuple[str, str]]:
+        """(rule_id, subject) pairs whose value is known and no longer meets the condition.
+
+        Unknown is never "cleared": a camera that cannot see must not close an incident.
+        """
+        out: list[tuple[str, str]] = []
+        for rule in self._rules:
+            measure = get_measure(rule.measure)
+            for subject in measure.subjects(rule):
+                value = measure.value(rule, subject, inp)
+                if value is not None and not _OPS[rule.compare](value, rule.value):
+                    out.append((rule.rule_id, subject))
+        return out
+
     def _step(self, rule: RuleDef, subject: str, value: float | None, now: datetime) -> Firing | None:
         st = self._state.setdefault((rule.rule_id, subject), _State())
         if value is None or not _OPS[rule.compare](value, rule.value):

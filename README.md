@@ -26,7 +26,7 @@ theme tokens in `src/app/globals.css`; a hex colour in code fails lint. Run the 
 ## Backend dev start
 
 ```
-.venv/Scripts/python -m pip install -e ".[dev,backend]"
+.venv/Scripts/python -m pip install -e ".[dev,backend,vision]"
 .venv/Scripts/python tools/dev_env.py        # makes local/dev.env with random passwords, once
 docker compose -f infra/compose.dev.yml --env-file local/dev.env up -d
 .venv/Scripts/python -m alembic -c backend/alembic.ini upgrade head
