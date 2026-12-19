@@ -1,13 +1,15 @@
 """Zone states for the Today screen (blueprint 3.3, SPEC A4).
 
-A zone is Unknown, never Empty, when no state was recorded, or when no camera covering it is known to
-be healthy. One healthy camera is enough to trust the recorded state.
+A zone is Unknown, never Empty, when no state was recorded, or when no camera covering it is healthy
+and seen now. "Seen now" means vision saved the camera's watermark within its read timeout plus the
+vision heartbeat, so a stopped or crashed vision process never leaves a stale "Empty" on screen.
+One such camera is enough to trust the recorded state.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,13 +19,31 @@ from backend.app.modules.settings import service as settings_service
 from backend.app.modules.today import repository
 from backend.app.modules.today.schemas import StateName, StatePeriodOut, ZoneStateOut, ZoneStatesOut
 from backend.app.modules.zones import service as zones
+from contracts.vision import VISION_HEARTBEAT_SECONDS
 
 UNKNOWN: StateName = "unknown"
+READ_TIMEOUT_KEY = "camera.read_timeout_seconds"
 
 
 def day_start(now: datetime) -> datetime:
     """Midnight of the current day, in the same zone as `now`."""
     return datetime.combine(now.date(), time.min, tzinfo=now.tzinfo)
+
+
+async def _seen_now(session: AsyncSession, site_id: uuid.UUID, now: datetime) -> set[uuid.UUID]:
+    """Cameras that are healthy and whose watermark is recent enough to trust."""
+    healthy = await repository.healthy_camera_ids(session, site_id)
+    seen = await repository.last_seen(session, site_id)
+    out: set[uuid.UUID] = set()
+    for camera_id in healthy:
+        last = seen.get(camera_id)
+        if last is None:
+            continue
+        timeout, _ = await settings_service.effective(session, site_id, READ_TIMEOUT_KEY, camera_id=camera_id)
+        window = timedelta(seconds=float(timeout or 0) + VISION_HEARTBEAT_SECONDS)
+        if now - last <= window:
+            out.add(camera_id)
+    return out
 
 
 async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> ZoneStatesOut:
@@ -33,7 +53,7 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
     version = await versions.latest_published(session, site_id)
     if version is None:
         return ZoneStatesOut(day_start=start, now=now, zones=[])
-    healthy = await repository.healthy_camera_ids(session, site_id)
+    healthy = await _seen_now(session, site_id, now)
     by_zone: dict[uuid.UUID, list[StatePeriodOut]] = {}
     for zone_key, state, started, ended in await repository.state_periods(session, site_id, start):
         by_zone.setdefault(zone_key, []).append(

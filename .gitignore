@@ -19,3 +19,5 @@ sampati.egg-info/
 .venv-export/
 local/
 .venv-ov/
+frontend/test-results/
+frontend/playwright-report/

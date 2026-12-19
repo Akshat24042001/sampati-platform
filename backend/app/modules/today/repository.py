@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from contracts.db.tables import camera_health_periods, zone_state_periods
+from contracts.db.tables import camera_health_periods, vision_watermarks, zone_state_periods
 
 
 async def state_periods(
@@ -30,3 +30,10 @@ async def healthy_camera_ids(session: AsyncSession, site_id: uuid.UUID) -> set[u
     t = camera_health_periods.c
     query = select(t.camera_id).where(t.site_id == site_id, t.ended_at.is_(None), t.healthy.is_(True))
     return set((await session.scalars(query)).all())
+
+
+async def last_seen(session: AsyncSession, site_id: uuid.UUID) -> dict[uuid.UUID, datetime]:
+    """Latest frame time vision saved per camera (its watermark)."""
+    t = vision_watermarks.c
+    query = select(t.camera_id, t.last_ts).where(t.site_id == site_id)
+    return dict((await session.execute(query)).tuples().all())

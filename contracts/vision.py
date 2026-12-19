@@ -12,6 +12,10 @@ from typing import Annotated, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
+# vision saves a zone sample and the camera watermark at least this often (frame time). Readers treat a
+# camera whose watermark is older than this plus its read timeout as not seen now (blueprint 1.2 rule 1).
+VISION_HEARTBEAT_SECONDS = 10.0
+
 Unit = Annotated[float, Field(ge=0.0, le=1.0)]
 
 

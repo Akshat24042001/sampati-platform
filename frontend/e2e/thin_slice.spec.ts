@@ -1,0 +1,36 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, test } from "@playwright/test";
+
+const ROOT = path.resolve(import.meta.dirname, "..", "..");
+const SCREENSHOT = path.join(ROOT, "docs", "benchmarks", "phase2-today.png");
+
+interface Login {
+  username: string;
+  password: string;
+}
+
+function readLogin(): Login {
+  return JSON.parse(readFileSync(path.join(ROOT, "local", "e2e.json"), "utf-8")) as Login;
+}
+
+test("a person leaves the zone, the incident is explained on Today and can be acknowledged", async ({ page }) => {
+  const login = readLogin();
+  await page.goto("/login/");
+  await page.getByLabel("Username").fill(login.username);
+  await page.getByLabel("Password").fill(login.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+
+  await expect(page.getByRole("heading", { name: "Today", exact: true })).toBeVisible();
+  await expect(page.getByText("1 thing needs you now")).toBeVisible();
+  const row = page.getByRole("listitem").filter({ hasText: "Whole view: people count is off" });
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("Needs at least 1. 0 seen.");
+  await expect(row).toContainText(/Since \d{2}:\d{2}/);
+
+  await row.getByRole("button", { name: "Acknowledge" }).click();
+  await expect(row.getByText("Acknowledged", { exact: true })).toBeVisible();
+  await expect(row).toContainText("Acknowledged by");
+
+  await page.screenshot({ path: SCREENSHOT, fullPage: true });
+});

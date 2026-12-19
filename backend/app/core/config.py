@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     vision_password: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")
     log_level: str = "INFO"
+    serve_ui: bool = False  # SAMPATI_SERVE_UI=1 serves frontend/out at / (D29)
 
     def database_url(self, *, owner: bool = False, database: str | None = None) -> URL:
         """Async URL for the app role, or the owner role (migrations)."""

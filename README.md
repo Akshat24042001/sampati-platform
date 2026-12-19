@@ -63,6 +63,13 @@ exits; without `--once-file` it keeps polling for a newer published version (`SA
 Settings: every adjustable value is declared in `backend/app/core/registry_defs.py` with its label and help in
 `backend/app/modules/settings/lang/en.json`. API: `GET/PUT/DELETE /api/v1/settings` (see `docs/SETTINGS.md`).
 
+Browser test (Phase 2 gate, D29): needs the dev database up, `pnpm -C frontend build` done, the staged clip
+`tests/clips/Office_floor_sub_20261218T101443Z.mp4` present (cut by `python -m tools.make_e2e_clip`) and chromium
+(`pnpm -C frontend exec playwright install chromium`). Run `pnpm -C frontend e2e`: it makes database `sampati_e2e`,
+plays the clip, starts the API with `SAMPATI_SERVE_UI=1` (serves `frontend/out` at `/`), logs in with the login in
+git-ignored `local/e2e.json`, acknowledges the incident and saves `docs/benchmarks/phase2-today.png`.
+Not part of `tools/check.py` (slow).
+
 ## Checks
 
 ```

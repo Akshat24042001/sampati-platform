@@ -198,6 +198,7 @@ The licence check reads full licence texts, so it flags packages that only menti
 - Third database role `sampati_vision`: SELECT on setup tables, INSERT and UPDATE on the tables above, INSERT only on `audit_log`. Its dev password is added to `local/dev.env` by `tools/dev_env.py`.
 - Incidents: one open incident per rule and subject, enforced by a partial unique index (status not resolved). Vision inserts with an idempotency key (`rule_key:version:subject:condition_since`) and ON CONFLICT DO NOTHING, so a restart never doubles an incident. Auto-resolve when the condition clears writes an audit row with actor `system:vision`.
 - Live channel: database triggers (in a migration) send `pg_notify` on new or changed incidents, zone state periods and health periods. The API holds one LISTEN connection and fans out to Server-Sent Events clients (D24).
+- A zone's state is trusted only while a covering camera is healthy and its watermark is newer than its read timeout plus the vision heartbeat (`VISION_HEARTBEAT_SECONDS` in `contracts/vision.py`, 10 s). When vision stops or crashes, zones turn Unknown instead of keeping a stale Empty (found in the P2-13 e2e run).
 - `vision` has its own install extra (`.[vision]`: sqlalchemy and asyncpg only), so the vision runtime never pulls in FastAPI (D24).
 - Snapshots: written under `local/media/<site>/<date>/`, path in `incident_media`. Head areas (top part of each person box) are blurred before saving (blueprint 1.2 rule 5).
 
@@ -247,3 +248,10 @@ Rule `schedule` accepts only `always` and `every_shift` for now, and the engine 
 - Hex colours in code fail ESLint (`eslint-rules/no-hex-colour.mjs`, tested). Hex values live only in `globals.css` theme tokens.
 - `tools/check.py` runs frontend lint, typecheck and test, and fails with a clear line when `frontend/node_modules` or pnpm is missing. Build is run by hand.
 - Static export has no rewrites; the `/api` forward to uvicorn applies in `next dev` only. Production serves `out/` and `/api` through Caddy.
+
+## D29. Browser test for the Phase 2 gate (P2-13, decided by Opus, 2026-12-19)
+- One origin for local runs and e2e: with `SAMPATI_SERVE_UI=1` the FastAPI app serves the built UI (`frontend/out`) at `/` (`backend/app/core/static_ui.py`, mounted after the API routes so `/api/v1` wins; `/login`, `/today`, `/incidents`, `/settings` map to their exported pages; unknown paths get the exported 404 page). Off by default. Caddy replaces this at P7-01.
+- Clip: `tools/make_e2e_clip.py` cuts about 07:50 to 09:30 of the git-ignored staged Office floor clip into `tests/clips/e2e_person_leaves.mp4` with no re-encoding (starts at the next keyframe). If the source is missing the setup fails and says how to record it.
+- `tools/e2e_setup.py` makes a fresh database `sampati_e2e` on the dev server, migrates, seeds (`tools/seed_demo.py` now takes a clip path and rule seconds: rule people_in_zone lt 1 for 20 s), creates an Owner with a generated password written only to git-ignored `local/e2e.json`, plays the clip with `vision.service --once-file` and checks that exactly one incident exists.
+- `frontend/playwright.config.ts` runs the setup and then uvicorn on port 8765 as its `webServer`. Run with `pnpm -C frontend e2e`. Not part of `tools/check.py` (about 40 s). Screenshot: `docs/benchmarks/phase2-today.png`.
+- Added `@playwright/test` 1.66.1 (Apache-2.0, checked with `pnpm view`), dev only; chromium only.

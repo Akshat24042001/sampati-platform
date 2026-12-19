@@ -11,16 +11,22 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from backend.app.modules.access.permissions import SUPPORT, VIEWER
 from backend.tests.appclient import Env, run
 from backend.tests.incident_helpers import vision_url
-from contracts.db.tables import camera_health_periods, zone_state_periods
+from contracts.db.tables import camera_health_periods, vision_watermarks, zone_state_periods
 from tools.seed_demo import ZONE_KEY, seed
 
 URL = "/api/v1/zones/states"
 
 
 async def _write(
-    db: str, site: uuid.UUID, camera: uuid.UUID, *, healthy: bool | None, state: str | None
+    db: str,
+    site: uuid.UUID,
+    camera: uuid.UUID,
+    *,
+    healthy: bool | None,
+    state: str | None,
+    seen_seconds_ago: float | None = 1.0,
 ) -> None:
-    """Rows as vision writes them: one open state period, one open health period."""
+    """Rows as vision writes them: open state period, open health period, camera watermark."""
     start = datetime.now(UTC) - timedelta(minutes=5)
     engine = create_async_engine(vision_url(db))
     async with engine.begin() as conn:
@@ -36,6 +42,9 @@ async def _write(
                     site_id=site, camera_id=camera, healthy=healthy, started_at=start
                 )
             )
+        if seen_seconds_ago is not None:
+            last = datetime.now(UTC) - timedelta(seconds=seen_seconds_ago)
+            await conn.execute(insert(vision_watermarks).values(site_id=site, camera_id=camera, last_ts=last))
     await engine.dispose()
 
 
@@ -93,6 +102,40 @@ def test_healthy_camera_shows_recorded_state(fresh_db: str) -> None:
         zone = _only_zone(data)
         assert zone["state"] == "short" and zone["since"] is not None
         assert zone["zone_key"] == str(ZONE_KEY) and zone["min_people"] == 1
+
+    run(fresh_db, scenario)
+
+
+def test_healthy_camera_not_seen_recently_is_unknown(fresh_db: str) -> None:
+    """vision stopped (clip ended or crashed): the last state must not stay on screen as Empty."""
+
+    async def scenario(env: Env) -> None:
+        ids = await seed(fresh_db)
+        await _write(
+            fresh_db,
+            uuid.UUID(ids["site"]),
+            uuid.UUID(ids["camera"]),
+            healthy=True,
+            state="empty",
+            seen_seconds_ago=120.0,
+        )
+        assert _only_zone(await _get(env))["state"] == "unknown"
+
+    run(fresh_db, scenario)
+
+
+def test_healthy_camera_without_watermark_is_unknown(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        ids = await seed(fresh_db)
+        await _write(
+            fresh_db,
+            uuid.UUID(ids["site"]),
+            uuid.UUID(ids["camera"]),
+            healthy=True,
+            state="empty",
+            seen_seconds_ago=None,
+        )
+        assert _only_zone(await _get(env))["state"] == "unknown"
 
     run(fresh_db, scenario)
 

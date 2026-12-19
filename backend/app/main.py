@@ -13,6 +13,7 @@ from backend.app.core.config import get_settings
 from backend.app.core.errors import register_error_handlers
 from backend.app.core.logging import CorrelationMiddleware, configure_logging
 from backend.app.core.responses import ERROR_RESPONSES, Envelope, ok
+from backend.app.core.static_ui import mount_ui
 from backend.app.modules.access.router import router as auth_router
 from backend.app.modules.incidents.router import router as incidents_router
 from backend.app.modules.live.hub import make_hub
@@ -59,6 +60,8 @@ def create_app(live_database: str | None = None) -> FastAPI:
     app.include_router(incidents_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(live_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(today_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    if get_settings().serve_ui:
+        mount_ui(app)
     return app
 
 

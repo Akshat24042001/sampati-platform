@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from contracts.rules import Firing, RuleDef
-from contracts.vision import ZoneCount, ZoneDef
+from contracts.vision import VISION_HEARTBEAT_SECONDS, ZoneCount, ZoneDef
 from vision.blur import blur_heads, save_jpeg
 from vision.clock import FakeClock
 from vision.detect.base import Detector
@@ -27,7 +27,7 @@ from vision.zones.counter import ZoneCounter
 log = logging.getLogger(__name__)
 
 # One zone sample and one watermark save at least this often, in frame time (blueprint 6.1, R55).
-SAVE_EVERY_SECONDS = 10.0
+SAVE_EVERY_SECONDS = VISION_HEARTBEAT_SECONDS
 
 
 def narrow_rules(rules: Sequence[RuleDef], camera_id: str, zone_ids: set[str]) -> list[RuleDef]:

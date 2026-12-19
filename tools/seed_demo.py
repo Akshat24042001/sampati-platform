@@ -56,7 +56,9 @@ async def ensure_site(session: AsyncSession) -> Site:
     return site
 
 
-async def publish_version_one(session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID) -> bool:
+async def publish_version_one(
+    session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID, rule_seconds: int = RULE_SECONDS
+) -> bool:
     """Make version 1 with the demo zone and rule. Returns False if version 1 already exists."""
     if await rules.get_version_by_number(session, site_id, 1) is not None:
         return False
@@ -77,7 +79,7 @@ async def publish_version_one(session: AsyncSession, site_id: uuid.UUID, camera_
         zone_ids=(str(ZONE_KEY),),
         compare=Compare.LT,
         value=1,
-        for_seconds=RULE_SECONDS,
+        for_seconds=rule_seconds,
         severity=Severity.MEDIUM,
         cooldown_seconds=RULE_COOLDOWN_SECONDS,
     )
@@ -86,8 +88,10 @@ async def publish_version_one(session: AsyncSession, site_id: uuid.UUID, camera_
     return True
 
 
-async def seed(database: str | None = None) -> dict[str, str]:
-    """Seed the named database (tests) or the dev database."""
+async def seed(
+    database: str | None = None, clip_path: str = CLIP_PATH, rule_seconds: int = RULE_SECONDS
+) -> dict[str, str]:
+    """Seed the named database (tests, e2e) or the dev database. Clip and rule time can be set (D29)."""
     engine = make_engine(get_settings().database_url(database=database))
     factory = make_session_factory(engine)
     try:
@@ -96,9 +100,9 @@ async def seed(database: str | None = None) -> dict[str, str]:
             camera = await cameras.get_by_name(session, site.id, CAMERA_NAME)
             if camera is None:
                 camera = await cameras.create_file_camera(
-                    session, site.id, CAMERA_NAME, CLIP_PATH, actor_label=ACTOR
+                    session, site.id, CAMERA_NAME, clip_path, actor_label=ACTOR
                 )
-            created = await publish_version_one(session, site.id, camera.id)
+            created = await publish_version_one(session, site.id, camera.id, rule_seconds)
             await session.commit()
     finally:
         await engine.dispose()
