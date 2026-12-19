@@ -195,16 +195,72 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: Playwright passes; screenshot saved; reviewer PASS.
 - Who: Opus (gate), Haiku `runner` (runs)
 
+## Phase 3: Cameras and zones (B 3.4, 3.5, 6.1, 9, 11). Starts only after the Phase 2 gate. Design: D30.
+
+### P3-02 [ ] Camera logins stored safely
+- Goal: cameras get stream fields (host, port, main and sub paths, username) and an encrypted password column (AES-GCM, key file outside the database, `contracts/secret_store.py` key). A redaction filter on every log handler masks `user:pass@` in any URL. Import the existing cameras from `secrets/cameras.enc` (P1-14) into the database as `rtsp` cameras, disabled, without printing logins.
+- Files: `backend/app/modules/cameras/*`, migration 0007, `contracts/redact.py`, `backend/app/core/logging.py`, `vision/config.py` logging, `tools/import_cameras.py`, tests
+- B: 6.1, 8. R: R41
+- Pass: API replies never contain a password (test on every camera route); a test logs an RTSP URL with a password through backend and vision logging and finds no password; the column holds ciphertext only; audit rows name the change but not the value.
+- Who: Sonnet
+
+### P3-01 [ ] Camera wizard
+- Goal: Admin adds or edits a camera in steps: address and login, test (connect to the sub stream once, read codec, size and frame rate, grab one picture), privacy confirmation (no toilets, changing or rest areas; required, audited with user and time), save. Test failures get plain reasons: cannot reach the address, wrong login, wrong stream path, timed out, codec not supported. One test attempt per click, never guesses logins.
+- Files: `backend/app/modules/cameras/{router,service,probe}.py`, `frontend/src/features/cameras/*`, `frontend/src/app/cameras/*`, language file, tests with a fake probe
+- B: 4.2, 9. R: R41, R50
+- Pass: each failure reason has a test; saving without the privacy tick is refused by the API; Vitest for each wizard step and error; the test picture is shown and never stored.
+- Who: Sonnet
+
+### P3-03 [ ] Live cameras in vision, health in the registry
+- Goal: vision reads `rtsp` cameras (through go2rtc once P3-04 lands, directly until then), with reconnect and growing waits. Health thresholds (read timeout, freeze, dark, blur, view moved) come from the settings registry with "i" help text. A stalled or unplugged camera makes its zones Unknown within 15 s, and no Empty is written for that time.
+- Files: `vision/sources/*`, `vision/camera_runner.py`, `vision/setup_reader.py`, `backend/app/core/registry_defs.py`, `backend/app/modules/settings/lang/en.json`, tests with a stalling fake source
+- B: 3.2, 3.3, 3.5. R: R2, R49
+- Pass: fake source that stops: zone Unknown within 15 s in the database and on `/api/v1/zones/states`; no Empty period and no incident during the stall; reconnect brings Healthy back.
+- Who: Sonnet
+
+### P3-04 [ ] Live view through go2rtc
+- Goal: go2rtc (pinned version, MIT) runs as a fourth part, bound to 127.0.0.1 only, one connection per camera. Its config is generated from the database by a tool into git-ignored `local/go2rtc.yaml` (holds the passwords; never logged). vision and the buffer read `rtsp://127.0.0.1:8554/<camera id>`. The API proxies the browser's live stream with login and `cameras.view` checks. Live screen: grid of 1, 4 or 9, zone outlines and state on top, plain message for H.265 sub streams. `tools/start.py` starts go2rtc.
+- Files: `tools/go2rtc_config.py`, `backend/app/modules/live_video/*`, `frontend/src/features/live/*`, `tools/start.py`, README, tests
+- B: 3.1, 3.4. R: R48
+- Pass: go2rtc answers only on 127.0.0.1; the API refuses live video without login; H.265 message test; one camera connection while vision, buffer and two browsers watch (counted in go2rtc's stream info).
+- Who: Sonnet. Needs Akshat's yes to download the go2rtc binary.
+
+### P3-05 [ ] Detection view for Admins
+- Goal: vision keeps the last checked frame per camera with boxes and zone outlines burnt in, heads blurred, in memory and a small file under `local/`; Admin screen shows it with the time it was checked.
+- Files: `vision/camera_runner.py`, `vision/debug_frame.py`, `backend/app/modules/cameras/router.py`, `frontend/src/features/live/detection-view.tsx`, tests
+- B: 3.4, 9. R: R48
+- Pass: only `cameras.detection_view` sees it; heads blurred in the saved frame (test); frame age shown, and an old frame says so.
+- Who: Sonnet
+
+### P3-06 [ ] Zone drawing
+- Goal: draw and edit zone shapes on a frozen picture of the camera, with dots for recent feet positions to show where people really stand; saves into a draft version (P2-06), publish stays separate.
+- Files: `frontend/src/features/zones/*`, `backend/app/modules/zones/*`, `vision` sample feet writer, tests
+- B: 4.2, 4.4. R: R25
+- Pass: draw, move a corner, delete, save to draft; a shape with crossing lines is refused with a plain reason; Vitest for the editor; vision picks up the published shape after a restart (hot reload is P4-05).
+- Who: Sonnet
+
+### P3-08 [ ] Local buffer
+- Goal: a separate `buffer` process copies each sub stream (from go2rtc) into one-minute files with no re-encode, keeps a set number of hours (registry), and deletes the oldest first when free disk falls under a registry limit.
+- Files: `buffer/*`, `contracts/buffer.py`, `tools/start.py`, tests
+- B: 3.5. R: R54
+- Pass: files are one minute (plus or minus one key frame gap) and play; pruning by age and by disk tested with a fake disk; killing `vision` leaves the buffer writing.
+- Who: Sonnet
+
+### P3-09 [ ] Picture preparation on the graphics card
+- Goal: resize and normalise on the GPU so more 1080p H.265 sub streams fit per box; re-run the benchmark and record cameras per box.
+- Files: `vision/detect/*`, `docs/benchmarks/`
+- B: 2.4. R: R17, D23
+- Pass: same detections as the CPU path on the reference clip (within tolerance); benchmark file with before and after numbers.
+- Who: Sonnet, Opus checks the numbers
+
+### P3-07 [ ] Phase 3 gate: unplug test
+- Goal: with real cameras through go2rtc, unplug (or Akshat blocks) one camera: its zones show Can't see within 15 s, no Empty alert; plug back: Healthy again. Automated version with a stalling source in CI. Run `reviewer`, tag `phase-3`.
+- Files: `tests/test_unplug.py`, `docs/benchmarks/phase3-unplug.md`, `docs/PROGRESS.md`
+- B: 11. R: R49
+- Pass: measured time to Can't see under 15 s on a real camera; no incident; reviewer PASS.
+- Who: Opus (gate), Akshat pulls the cable
+
 ## Later phases (one line each; detail written before the phase starts)
-- P3-01 Camera wizard with RTSP test and plain failure reasons, privacy confirmation. R41, R50
-- P3-02 Camera password encryption and log redaction. R41
-- P3-03 Health thresholds into the registry and Unknown within 15 s. R2, R49
-- P3-04 go2rtc live view with zone outlines, H.265 message, layouts. R48
-- P3-05 Detection view for Admins. R48
-- P3-06 Zone drawing on a frozen picture with recent sample feet. R25
-- P3-08 Local buffer process: one-minute sub stream files, no re-encode, keep hours, disk guard. R54
-- P3-09 Picture preparation (resize, normalise) on the graphics card, so 1080p H.265 sub streams fit more cameras per box; re-run the benchmark. R17, D23
-- P3-07 Gate: unplug test. R49
 - P4-01 Sentence rule builder. R23
 - P4-02 Remaining measures: longest stay, time since last person, line crossings. R24
 - P4-03 Schedules, shifts, holidays, midnight crossing. R40

@@ -14,7 +14,7 @@ Phase 2 gate passed (P2-13, tag `phase-2`; reviewer PASS on 19 December 2026 aft
 8. Zone owner skips disabled cameras (lowest enabled camera id, as vision). Test `test_disabled_lowest_camera_is_not_the_owner`.
 
 ## Next task
-Phase 3: write the detailed Phase 3 tasks in `docs/TASKS.md` (only one-line items exist), then P3-01 camera wizard.
+P3-02 camera logins stored safely, then P3-01 camera wizard (`docs/TASKS.md` Phase 3, design D30).
 
 ## Last done
 - One-command start: `tools/start.py` (database, tables, demo data, screens, API and vision together); README "Start everything". Checked on 19 December 2026: health ok, vision on CUDA. Fixed: page stuck on Loading after reload; a watermark ahead of now is not trusted. e2e now also checks Can't see after the clip and a reload.

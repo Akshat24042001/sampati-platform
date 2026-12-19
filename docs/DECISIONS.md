@@ -255,3 +255,9 @@ Rule `schedule` accepts only `always` and `every_shift` for now, and the engine 
 - `tools/e2e_setup.py` makes a fresh database `sampati_e2e` on the dev server, migrates, seeds (`tools/seed_demo.py` now takes a clip path and rule seconds: rule people_in_zone lt 1 for 20 s), creates an Owner with a generated password written only to git-ignored `local/e2e.json`, plays the clip with `vision.service --once-file` and checks that exactly one incident exists.
 - `frontend/playwright.config.ts` runs the setup and then uvicorn on port 8765 as its `webServer`. Run with `pnpm -C frontend e2e`. Not part of `tools/check.py` (about 40 s). Screenshot: `docs/benchmarks/phase2-today.png`.
 - Added `@playwright/test` 1.66.1 (Apache-2.0, checked with `pnpm view`), dev only; chromium only.
+
+## D30. Phase 3 design (decided by Opus, 2026-12-19)
+- go2rtc is the only reader of each camera (cameras drop streams with many connections, see the Phase 1 note). vision, the buffer and the browser all read go2rtc on 127.0.0.1. The camera password lives in the database (encrypted) and in the generated, git-ignored `local/go2rtc.yaml`; vision never holds it.
+- go2rtc listens on 127.0.0.1 only. The browser gets live video through the API, which checks login and permission. No port is opened to the network for go2rtc.
+- Order: P3-02 (safe logins) before P3-01 (wizard), because the wizard stores logins.
+- Until go2rtc lands (P3-04), vision may read a camera directly, for P3-03 tests only.
