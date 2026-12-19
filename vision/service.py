@@ -5,7 +5,9 @@
 File cameras play their clip once on the clip's own timeline (the camera's creation time is time
 zero, so a second run repeats the same times and cannot double an incident). `--loop` plays it
 again and again. `--once-file` exits when every clip has finished; without it the service keeps
-watching for a newer published version until stopped. Logging only; camera addresses are never logged.
+watching for a newer published version until stopped. `rtsp` cameras are read from the go2rtc
+restream (SAMPATI_VISION_GO2RTC_HOST and _RTSP_PORT, no login in the address) and reconnect on their
+own; `--once-file` leaves them out. Logging only; camera addresses are never logged.
 """
 
 from __future__ import annotations
@@ -23,8 +25,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from contracts.redact import install as install_redaction
 from vision.camera_runner import CameraRunner
+from vision.clock import SystemClock
 from vision.config import ROOT_DIR, VisionConfig, load_config
 from vision.detect.base import Detector
+from vision.live_loop import go2rtc_url, run_live
 from vision.setup_reader import Setup, SetupReader
 from vision.sources.pyav_source import PyAVSource
 from vision.store import Store
@@ -54,6 +58,23 @@ async def play_file(runner: CameraRunner, loop: bool) -> None:
         start = runner.last_ts + timedelta(seconds=1)
 
 
+async def play_live(runner: CameraRunner, config: VisionConfig) -> None:
+    """Read a camera from the go2rtc restream (no login, D30) until stopped, reconnecting as needed."""
+    cam = runner.camera
+    url = go2rtc_url(config.go2rtc_host, config.go2rtc_rtsp_port, str(cam.camera_id))
+
+    def factory() -> PyAVSource:
+        return PyAVSource(
+            url,
+            str(cam.camera_id),
+            cam.checks_per_second,
+            open_timeout_s=cam.connect_timeout_seconds,
+            read_timeout_s=cam.read_timeout_seconds,
+        )
+
+    await run_live(runner, factory, SystemClock())
+
+
 async def poll_versions(
     reader: SetupReader, site_id: uuid.UUID, runners: Sequence[CameraRunner], current: int, seconds: float
 ) -> None:
@@ -79,8 +100,9 @@ def make_runners(setup: Setup, store: Store, media: Path, detectors: DetectorFac
     cache: dict[str, Detector] = {}
     runners: list[CameraRunner] = []
     for cam in setup.cameras:
-        if cam.source_kind != "file" or not cam.file_path:
-            log.warning("camera %s is not a file camera, skipped", cam.name)
+        usable = cam.source_kind == "rtsp" or (cam.source_kind == "file" and cam.file_path)
+        if not usable:
+            log.warning("camera %s has no usable source, skipped", cam.name)
             continue
         zones = [z for z in setup.zones if str(cam.camera_id) in z.camera_ids]
         if cam.model not in cache:
@@ -117,7 +139,9 @@ async def run_service(
             poll_versions(reader, site_id, runners, setup.version_number, config.poll_seconds)
         )
         try:
-            await asyncio.gather(*(play_file(r, loop) for r in runners))
+            files = [r for r in runners if r.camera.source_kind == "file"]
+            lives = [] if once_file else [r for r in runners if r.camera.source_kind == "rtsp"]
+            await asyncio.gather(*(play_file(r, loop) for r in files), *(play_live(r, config) for r in lives))
             for r in runners:
                 log.info("camera %s: %d frames", r.camera.name, r.frames)
             if not once_file:

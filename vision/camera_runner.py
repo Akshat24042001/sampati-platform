@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from contracts.rules import Firing, RuleDef
-from contracts.vision import VISION_HEARTBEAT_SECONDS, ZoneCount, ZoneDef
+from contracts.vision import VISION_HEARTBEAT_SECONDS, CameraHealth, ZoneCount, ZoneDef
 from vision.blur import blur_heads, save_jpeg
 from vision.clock import FakeClock
 from vision.detect.base import Detector
@@ -19,7 +19,7 @@ from vision.measures import MeasureInput
 from vision.pipeline import FrameResult, Pipeline
 from vision.rules.engine import RuleEngine
 from vision.setup_reader import CameraSetup
-from vision.sources.base import VideoSource
+from vision.sources.base import Frame, VideoSource
 from vision.store import Store, explanation_payload, incident_row
 from vision.track.bytetrack import ByteTrackTracker
 from vision.zones.counter import ZoneCounter
@@ -67,10 +67,11 @@ class CameraRunner:
         self._smoothing = zone_smoothing
         self._clock = FakeClock(camera.created_at)
         self._engine = RuleEngine(narrow_rules(rules, self._cam_id, {z.zone_id for z in zones}), self._clock)
-        self._health = HealthChecker(self._cam_id)
+        self._health = HealthChecker(self._cam_id, camera.health)
         self._tracker = ByteTrackTracker()
         self._counters = [ZoneCounter(z, zone_smoothing[z.zone_id]) for z in zones]
         self._owned = [z for z in zones if z.camera_ids[0] == self._cam_id]
+        self._pipeline = Pipeline(None, self._health, detector, self._tracker, self._counters)
         self._open: set[tuple[str, str]] = set()
         self._last_save: datetime | None = None
         self.last_ts: datetime | None = None
@@ -81,35 +82,54 @@ class CameraRunner:
 
     async def run(self, source: VideoSource) -> None:
         """Play the source to its end. The pipeline runs in a thread so other cameras keep going."""
-        self._open |= await self._store.open_incidents()
-        pipeline = Pipeline(source, self._health, self._detector, self._tracker, self._counters)
-        results = pipeline.run()
+        await self.start()
+        results = Pipeline(source, self._health, self._detector, self._tracker, self._counters).run()
         try:
             while (res := await asyncio.to_thread(next, results, None)) is not None:
                 await self._handle(res)
         finally:
             results.close()
-            if self.last_ts is not None:
-                await self._store.watermark(self.camera.camera_id, self.last_ts)
+            await self.finish()
+
+    async def start(self) -> None:
+        self._open |= await self._store.open_incidents()
+
+    async def process(self, frame: Frame) -> None:
+        """Live: one frame from a source the caller reads."""
+        await self._handle(self._pipeline.step(frame))
+
+    async def tick(self, now: datetime) -> None:
+        """Live: no frame arrived. The camera goes Unknown, its zones Unknown; the watermark stays put."""
+        health, counts = self._pipeline.stalled(now)
+        await self._apply(now, health, counts, None)
+
+    async def finish(self) -> None:
+        if self.last_ts is not None:
+            await self._store.watermark(self.camera.camera_id, self.last_ts)
 
     async def _handle(self, res: FrameResult) -> None:
-        ts = res.frame.meta.ts
-        self._clock.set(ts)
-        self.last_ts = ts
+        self.last_ts = res.frame.meta.ts
         self.frames += 1
-        zone_counts = {c.zone_id: c for c in res.counts}
-        inp = MeasureInput(ts=ts, zone_counts=zone_counts, camera_health={self._cam_id: res.health})
-        await self._record(res, zone_counts)
+        await self._apply(res.frame.meta.ts, res.health, res.counts, res)
+
+    async def _apply(
+        self, ts: datetime, health: CameraHealth, counts: list[ZoneCount], res: FrameResult | None
+    ) -> None:
+        self._clock.set(ts)
+        zone_counts = {c.zone_id: c for c in counts}
+        inp = MeasureInput(ts=ts, zone_counts=zone_counts, camera_health={self._cam_id: health})
+        await self._record(ts, health, zone_counts, frame=res is not None)
         for firing in self._engine.evaluate(inp):
-            await self._fire(firing, res, zone_counts)
+            await self._fire(firing, res, zone_counts, health)
         for rule_id, subject in self._engine.cleared(inp):
             key = _key(rule_id, subject)
             if key in self._open:
                 self._open.discard(key)
                 await self._store.resolve_open(key[0], key[1], ts)
 
-    async def _record(self, res: FrameResult, zone_counts: dict[str, ZoneCount]) -> None:
-        ts, health = res.frame.meta.ts, res.health
+    async def _record(
+        self, ts: datetime, health: CameraHealth, zone_counts: dict[str, ZoneCount], frame: bool
+    ) -> None:
         reason = health.reason.value if health.reason else None
         await self._store.camera_health(self.camera.camera_id, ts, health.healthy, reason)
         save = self._last_save is None or (ts - self._last_save).total_seconds() >= SAVE_EVERY_SECONDS
@@ -121,10 +141,13 @@ class CameraRunner:
                 await self._store.zone_sample(key, ts, zc.count, zc.state.value)
         if save:
             self._last_save = ts
-            await self._store.watermark(self.camera.camera_id, ts)
+            if frame:  # the watermark is the last frame seen, never the time of a stall
+                await self._store.watermark(self.camera.camera_id, ts)
 
-    async def _fire(self, firing: Firing, res: FrameResult, zone_counts: dict[str, ZoneCount]) -> None:
-        reason = res.health.reason.value if res.health.reason else "healthy"
+    async def _fire(
+        self, firing: Firing, res: FrameResult | None, zone_counts: dict[str, ZoneCount], health: CameraHealth
+    ) -> None:
+        reason = health.reason.value if health.reason else "healthy"
         explanation = explanation_payload(
             firing,
             model_name=self.camera.model,
@@ -134,7 +157,7 @@ class CameraRunner:
             camera_health={self._cam_id: reason},
         )
         row = incident_row(firing, self._site, self.camera.model, explanation)
-        snapshot = await self._save_snapshot(row["id"], firing, res)
+        snapshot = None if res is None else await self._save_snapshot(row["id"], firing, res)
         incident_id = await self._store.create_incident(row, snapshot)
         if incident_id is None:
             if snapshot is not None:

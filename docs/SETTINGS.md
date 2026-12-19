@@ -88,6 +88,8 @@ Zone shapes are drawn on a picture. Shapes are stored as fractions of the pictur
 | `health.recover_seconds` | Clear for this long before trusted again | S, C | 5 | 1 to 120 | A | D |
 | `health.alert_after_seconds` | Send a camera alert after Can't see for | S, C | 60 | 10 to 3600 | A | I |
 
+Vision (P3-03) reads every `health.*` value above, `camera.connect_timeout_seconds`, `camera.read_timeout_seconds` and the two `camera.reconnect_*` waits when it starts, with camera values winning over site values. The "i" help text for each is in `backend/app/modules/settings/lang/en.json`. A live camera that sends nothing turns its zones Unknown within 15 s (3 s smoothing window, 10 s no-picture limit, 1 s checks), and the reconnect waits double from the first wait up to the longest.
+
 Action, not a setting: "Accept new view" after a camera was moved on purpose. Logged.
 
 ## 6. Rules

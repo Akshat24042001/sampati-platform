@@ -26,6 +26,9 @@ class MedianSmoother:
 
     Uses `median_low` so the result is always a whole number that was actually observed, and is
     deterministic on an even number of samples (no 0.5 people, no rounding choice).
+
+    No value until the samples cover a whole window without a gap: right after a start, a reconnect
+    or a pause the tracker has not confirmed people yet, so an early 0 would be a false Empty.
     """
 
     def __init__(self, window_seconds: float) -> None:
@@ -33,20 +36,27 @@ class MedianSmoother:
             raise ValueError("window_seconds must be positive")
         self._window = timedelta(seconds=window_seconds)
         self._samples: deque[tuple[datetime, int]] = deque()
+        self._covered_from: datetime | None = None
 
     def add(self, ts: datetime, count: int) -> None:
+        self._drop_before(ts - self._window)
+        if not self._samples:
+            self._covered_from = ts
         self._samples.append((ts, count))
 
     def clear(self) -> None:
         self._samples.clear()
+        self._covered_from = None
+
+    def _drop_before(self, start: datetime) -> None:
+        while self._samples and self._samples[0][0] <= start:
+            self._samples.popleft()
 
     def value(self, now: datetime) -> int | None:
         """Median of samples in (now - window, now]; None when none (unknown, never 0)."""
-        start = now - self._window
-        while self._samples and self._samples[0][0] <= start:
-            self._samples.popleft()
+        self._drop_before(now - self._window)
         counts = [c for t, c in self._samples if t <= now]
-        if not counts:
+        if not counts or self._covered_from is None or now - self._covered_from < self._window:
             return None
         return statistics.median_low(counts)
 

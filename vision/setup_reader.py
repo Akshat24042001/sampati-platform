@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from contracts.rules import RuleDef
 from contracts.vision import Point, ZoneDef
+from vision.health.checker import HealthConfig
 
 log = logging.getLogger(__name__)
 
@@ -30,7 +31,37 @@ KEY_CHECKS = "camera.checks_per_second"
 KEY_SMOOTHING = "count.smoothing_seconds"
 KEY_MODEL = "detect.model"
 KEY_HEAD_BLUR = "privacy.head_blur"
-SETTING_KEYS = (KEY_CHECKS, KEY_SMOOTHING, KEY_MODEL, KEY_HEAD_BLUR)
+KEY_CONNECT = "camera.connect_timeout_seconds"
+KEY_READ = "camera.read_timeout_seconds"
+KEY_FIRST_WAIT = "camera.reconnect_first_wait_seconds"
+KEY_MAX_WAIT = "camera.reconnect_max_wait_seconds"
+DEFAULT_CONNECT_SECONDS = 10.0
+DEFAULT_READ_SECONDS = 10.0
+DEFAULT_FIRST_WAIT_SECONDS = 2.0
+DEFAULT_MAX_WAIT_SECONDS = 60.0
+# registry key -> HealthConfig field (docs/SETTINGS.md section 12); the registry defaults match HealthConfig.
+HEALTH_KEYS = {
+    "health.no_frame_seconds": "no_frame_seconds",
+    "health.frozen_seconds": "frozen_seconds",
+    "health.dark_level": "dark_level",
+    "health.dark_seconds": "dark_seconds",
+    "health.blur_ratio": "blur_ratio",
+    "health.blur_seconds": "blur_seconds",
+    "health.moved_level": "moved_level",
+    "health.moved_seconds": "moved_seconds",
+    "health.recover_seconds": "recover_seconds",
+}
+SETTING_KEYS = (
+    KEY_CHECKS,
+    KEY_SMOOTHING,
+    KEY_MODEL,
+    KEY_HEAD_BLUR,
+    KEY_CONNECT,
+    KEY_READ,
+    KEY_FIRST_WAIT,
+    KEY_MAX_WAIT,
+    *HEALTH_KEYS,
+)
 SETUP_TABLES = (
     "sites",
     "cameras",
@@ -80,6 +111,11 @@ class CameraSetup:
     checks_per_second: float
     model: str
     head_blur: bool
+    health: HealthConfig = field(default_factory=HealthConfig)
+    connect_timeout_seconds: float = DEFAULT_CONNECT_SECONDS
+    read_timeout_seconds: float = DEFAULT_READ_SECONDS
+    reconnect_first_wait_seconds: float = DEFAULT_FIRST_WAIT_SECONDS
+    reconnect_max_wait_seconds: float = DEFAULT_MAX_WAIT_SECONDS
 
 
 @dataclass(frozen=True)
@@ -90,6 +126,16 @@ class Setup:
     zones: list[ZoneDef]
     zone_smoothing: dict[str, float]
     rules: list[RuleDef]
+
+
+def health_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> HealthConfig:
+    """Health thresholds with camera overrides applied; anything unset keeps the checker default."""
+    base = HealthConfig()
+    values = {
+        field_name: float(pick_setting(settings, key, getattr(base, field_name), camera_id))
+        for key, field_name in HEALTH_KEYS.items()
+    }
+    return replace(base, **values)  # type: ignore[arg-type]
 
 
 def zone_def(row: Any, camera_ids: Sequence[uuid.UUID]) -> ZoneDef:
@@ -201,6 +247,15 @@ def build_setup(
             checks_per_second=float(pick_setting(settings, KEY_CHECKS, DEFAULT_CHECKS_PER_SECOND, c.id)),
             model=str(pick_setting(settings, KEY_MODEL, DEFAULT_MODEL, c.id)),
             head_blur=bool(pick_setting(settings, KEY_HEAD_BLUR, DEFAULT_HEAD_BLUR, c.id)),
+            health=health_config(settings, c.id),
+            connect_timeout_seconds=float(pick_setting(settings, KEY_CONNECT, DEFAULT_CONNECT_SECONDS, c.id)),
+            read_timeout_seconds=float(pick_setting(settings, KEY_READ, DEFAULT_READ_SECONDS, c.id)),
+            reconnect_first_wait_seconds=float(
+                pick_setting(settings, KEY_FIRST_WAIT, DEFAULT_FIRST_WAIT_SECONDS, c.id)
+            ),
+            reconnect_max_wait_seconds=float(
+                pick_setting(settings, KEY_MAX_WAIT, DEFAULT_MAX_WAIT_SECONDS, c.id)
+            ),
         )
         for c in cam_rows
     ]

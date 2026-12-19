@@ -18,6 +18,8 @@ DEV_ENV_FILE = ROOT_DIR / "local" / "dev.env"
 PREFIX = "SAMPATI_"
 DEFAULT_MEDIA_DIR = "local/media"
 DEFAULT_POLL_SECONDS = 10.0
+DEFAULT_GO2RTC_HOST = "127.0.0.1"
+DEFAULT_GO2RTC_RTSP_PORT = 8554
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,8 @@ class VisionConfig:
     db_password: str = field(default="", repr=False)
     media_dir: Path = ROOT_DIR / DEFAULT_MEDIA_DIR
     poll_seconds: float = DEFAULT_POLL_SECONDS
+    go2rtc_host: str = DEFAULT_GO2RTC_HOST
+    go2rtc_rtsp_port: int = DEFAULT_GO2RTC_RTSP_PORT
 
     def database_url(self) -> URL:
         return URL.create(
@@ -71,4 +75,6 @@ def load_config(environ: Mapping[str, str] | None = None, env_file: Path | None 
         db_password=get("VISION_PASSWORD", ""),
         media_dir=media if media.is_absolute() else ROOT_DIR / media,
         poll_seconds=float(get("VISION_POLL_SECONDS", str(DEFAULT_POLL_SECONDS))),
+        go2rtc_host=get("VISION_GO2RTC_HOST", DEFAULT_GO2RTC_HOST),
+        go2rtc_rtsp_port=int(get("VISION_GO2RTC_RTSP_PORT", str(DEFAULT_GO2RTC_RTSP_PORT))),
     )

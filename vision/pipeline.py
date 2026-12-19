@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Generator, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
 from contracts.vision import CameraHealth, Track, ZoneCount
 from vision.detect.base import Detector
@@ -32,7 +33,7 @@ class FrameResult:
 class Pipeline:
     def __init__(
         self,
-        source: VideoSource,
+        source: VideoSource | None,
         health: HealthChecker,
         detector: Detector,
         tracker: Tracker,
@@ -44,7 +45,7 @@ class Pipeline:
         self._tracker = tracker
         self._counters = list(zone_counters)
 
-    def _step(self, frame: Frame) -> FrameResult:
+    def step(self, frame: Frame) -> FrameResult:
         meta = frame.meta
         health = self._health.observe(frame)
         tracks: list[Track] = []
@@ -62,11 +63,26 @@ class Pipeline:
         counts = [counter.snapshot(meta.ts) for counter in self._counters]
         return FrameResult(frame=frame, health=health, tracks=tracks, counts=counts)
 
+    def stalled(self, now: datetime) -> tuple[CameraHealth, list[ZoneCount]]:
+        """No frame arrived: health from the clock alone, zones Unknown once their samples are old.
+
+        Nothing is counted and nothing is zero: the smoothers only hold old samples, which expire.
+        """
+        health = self._health.tick(now)
+        if not health.healthy:
+            self._tracker.reset()
+            for counter in self._counters:
+                counter.observe(health.camera_id, now, None)
+        return health, [counter.snapshot(now) for counter in self._counters]
+
     def run(self) -> Generator[FrameResult]:
         """Open the source, yield one result per frame until it ends, then close it."""
-        self._source.open()
+        source = self._source
+        if source is None:
+            raise ValueError("this pipeline has no source; use step() and stalled()")
+        source.open()
         try:
-            while (frame := self._source.read()) is not None:
-                yield self._step(frame)
+            while (frame := source.read()) is not None:
+                yield self.step(frame)
         finally:
-            self._source.close()
+            source.close()

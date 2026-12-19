@@ -91,7 +91,7 @@ Vision service (reads the published setup, writes zone samples, state and health
 snapshot under `local/media/<site>/<date>/`, and a watermark per camera). Needs the `backend` extra installed (database
 driver) and the dev database up: `.venv/Scripts/python -m vision.service --once-file` plays each file camera once and
 exits; without `--once-file` it keeps polling for a newer published version (`SAMPATI_VISION_POLL_SECONDS`, default 10);
-`--loop` replays the clips. Env: `SAMPATI_DB_*`, `SAMPATI_VISION_USER`/`PASSWORD`, `SAMPATI_MEDIA_DIR` (default `local/media`).
+`--loop` replays the clips. `rtsp` cameras are read from go2rtc at `rtsp://127.0.0.1:8554/<camera id>` (`SAMPATI_VISION_GO2RTC_HOST`, `SAMPATI_VISION_GO2RTC_RTSP_PORT`; no login, go2rtc itself arrives in P3-04, until then they show Unknown) and are left out by `--once-file`. Env: `SAMPATI_DB_*`, `SAMPATI_VISION_USER`/`PASSWORD`, `SAMPATI_MEDIA_DIR` (default `local/media`).
 
 Settings: every adjustable value is declared in `backend/app/core/registry_defs.py` with its label and help in
 `backend/app/modules/settings/lang/en.json`. API: `GET/PUT/DELETE /api/v1/settings` (see `docs/SETTINGS.md`).

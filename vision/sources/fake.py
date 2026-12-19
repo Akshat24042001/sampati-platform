@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import threading
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from types import TracebackType
 from typing import Self
@@ -53,3 +54,27 @@ class FakeSource:
         tb: TracebackType | None,
     ) -> None:
         self.close()
+
+
+class StallingSource(FakeSource):
+    """Plays its frames, then blocks like a camera that stopped sending until `release`, then ends."""
+
+    def __init__(self, frames: Sequence[Frame], on_frame: Callable[[Frame], None] | None = None) -> None:
+        super().__init__(frames)
+        self._on_frame = on_frame
+        self._released = threading.Event()
+
+    def release(self) -> None:
+        self._released.set()
+
+    def read(self) -> Frame | None:
+        frame = super().read()
+        if frame is None and self.is_open:
+            self._released.wait()
+        elif frame is not None and self._on_frame is not None:
+            self._on_frame(frame)  # lets a test move its fake clock to the frame's time
+        return frame
+
+    def close(self) -> None:
+        super().close()
+        self._released.set()

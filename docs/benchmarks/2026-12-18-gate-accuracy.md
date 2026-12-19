@@ -34,3 +34,6 @@ In the 5/s run, block 000 was also Unknown: the camera had no healthy frames yet
 ## Reading
 - Room-only truth matches real use: zones are drawn inside the room, and areas outside it get an ignore area (R15). Agreed by Akshat (D22). The accuracy gate is passed.
 - Real misses in the room: small people far away (block 039) and people cut off at the frame edge (block 012).
+
+## Re-score after the warm-up guard (2026-12-19, P3-03)
+The smoother now gives no count until its samples cover a whole window (D30). Same clip and defaults, room-only truth: 56 of 60 (93.3%), Over 1, Under 2, Unknown 1. PASS. The Unknown is block 000: the middle second falls inside the warm-up. Run output kept outside the repo; committed CSVs unchanged.

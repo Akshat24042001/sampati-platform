@@ -211,7 +211,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: each failure reason has a test; saving without the privacy tick is refused by the API; Vitest for each wizard step and error; the test picture is shown and never stored.
 - Who: Sonnet
 
-### P3-03 [ ] Live cameras in vision, health in the registry
+### P3-03 [x] Live cameras in vision, health in the registry
 - Goal: vision reads `rtsp` cameras (through go2rtc once P3-04 lands, directly until then), with reconnect and growing waits. Health thresholds (read timeout, freeze, dark, blur, view moved) come from the settings registry with "i" help text. A stalled or unplugged camera makes its zones Unknown within 15 s, and no Empty is written for that time.
 - Files: `vision/sources/*`, `vision/camera_runner.py`, `vision/setup_reader.py`, `backend/app/core/registry_defs.py`, `backend/app/modules/settings/lang/en.json`, tests with a stalling fake source
 - B: 3.2, 3.3, 3.5. R: R2, R49

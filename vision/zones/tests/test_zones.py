@@ -1,5 +1,5 @@
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from contracts.vision import Box, Point, ZoneDef, ZoneState
 from vision.clock import FakeClock
@@ -83,9 +83,61 @@ def test_hidden_feet_known_limitation() -> None:
     assert raw_count([cut_at_machine_edge], z) == 0
 
 
+STEP_SECONDS = 0.2
+
+
+def warm(s: MedianSmoother, clock: FakeClock, count: int, seconds: float = 2.0) -> None:
+    """Feed one count for a whole window so the smoother may give a value."""
+    end = clock.now() + timedelta(seconds=seconds)
+    while clock.now() <= end:
+        s.add(clock.now(), count)
+        clock.advance(STEP_SECONDS)
+
+
+def warm_counter(zc: ZoneCounter, clock: FakeClock, boxes: dict[str, list[Box] | None], seconds: float = 2.0) -> None:
+    end = clock.now() + timedelta(seconds=seconds)
+    while clock.now() <= end:
+        for cam, b in boxes.items():
+            zc.observe(cam, clock.now(), b)
+        clock.advance(STEP_SECONDS)
+
+
+def test_no_value_until_a_whole_window_is_covered() -> None:
+    """Right after a start the tracker has not confirmed people: an early 0 must not become Empty."""
+    clock = FakeClock(START)
+    s = MedianSmoother(2.0)
+    for _ in range(9):  # 0.0 to 1.6 s: less than the window
+        s.add(clock.now(), 0)
+        clock.advance(STEP_SECONDS)
+    assert s.value(clock.now()) is None
+    s.add(clock.now(), 0)
+    clock.advance(STEP_SECONDS)
+    assert s.value(clock.now()) == 0
+
+
+def test_a_gap_longer_than_the_window_starts_the_warm_up_again() -> None:
+    clock = FakeClock(START)
+    s = MedianSmoother(2.0)
+    warm(s, clock, 1)
+    assert s.value(clock.now()) == 1
+    clock.advance(5.0)
+    s.add(clock.now(), 0)
+    assert s.value(clock.now()) is None
+
+
+def test_clear_starts_the_warm_up_again() -> None:
+    clock = FakeClock(START)
+    s = MedianSmoother(2.0)
+    warm(s, clock, 1)
+    s.clear()
+    s.add(clock.now(), 0)
+    assert s.value(clock.now()) is None
+
+
 def test_one_missed_frame_does_not_change_count() -> None:
     clock = FakeClock(START)
     s = MedianSmoother(2.0)
+    warm(s, clock, 1)
     for c in (1, 1, 0, 1, 1):
         s.add(clock.now(), c)
         clock.advance(0.2)
@@ -95,9 +147,10 @@ def test_one_missed_frame_does_not_change_count() -> None:
 def test_window_expiry_gives_none() -> None:
     clock = FakeClock(START)
     s = MedianSmoother(2.0)
-    s.add(clock.now(), 3)
-    assert s.value(clock.now()) == 3
-    clock.advance(2.0)  # sample at exactly now - window is outside (open edge)
+    warm(s, clock, 3)
+    last = clock.now() - timedelta(seconds=STEP_SECONDS)
+    assert s.value(last) == 3
+    clock.advance(2.0 - STEP_SECONDS)  # the last sample is now exactly now - window: outside (open edge)
     assert s.value(clock.now()) is None
 
 
@@ -123,8 +176,7 @@ def test_zone_state_thresholds() -> None:
 def test_zone_counter_unknown_and_partly_seen() -> None:
     clock = FakeClock(START)
     zc = ZoneCounter(zone(cams=("a", "b")), 2.0)
-    zc.observe("a", clock.now(), [person(0.5, 0.5)])
-    zc.observe("b", clock.now(), None)
+    warm_counter(zc, clock, {"a": [person(0.5, 0.5)], "b": None})
     snap = zc.snapshot(clock.now())
     assert snap.count == 1 and snap.partly_seen and snap.state == ZoneState.COVERED
     zc.observe("a", clock.now(), None)
@@ -135,8 +187,7 @@ def test_zone_counter_unknown_and_partly_seen() -> None:
 def test_zone_counter_two_cameras_never_add() -> None:
     clock = FakeClock(START)
     zc = ZoneCounter(zone(cams=("a", "b")), 2.0)
-    zc.observe("a", clock.now(), [person(0.4, 0.5), person(0.6, 0.5)])
-    zc.observe("b", clock.now(), [person(0.4, 0.5)])
+    warm_counter(zc, clock, {"a": [person(0.4, 0.5), person(0.6, 0.5)], "b": [person(0.4, 0.5)]})
     assert zc.snapshot(clock.now()).count == 2
 
 

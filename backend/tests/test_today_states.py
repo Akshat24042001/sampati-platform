@@ -267,3 +267,40 @@ def test_day_starts_at_midnight_in_the_site_time_zone() -> None:
     assert day_start(now, "Asia/Kolkata") == datetime(2026, 12, 18, 18, 30, tzinfo=UTC)
     assert day_start(now, "UTC") == datetime(2026, 12, 18, 0, 0, tzinfo=UTC)
     assert day_start(now, "Not/AZone") == datetime(2026, 12, 18, 18, 30, tzinfo=UTC)
+
+
+def test_stalled_camera_zone_is_unknown_before_the_camera_is_flagged(fresh_db: str) -> None:
+    """Vision's first move in a stall (P3-03): the zone's open period turns Unknown after the 3 s smoothing
+    window, while the camera still counts as healthy and seen. The screen must say Unknown, not Covered."""
+
+    async def scenario(env: Env) -> None:
+        ids = await seed(fresh_db)
+        site, camera = uuid.UUID(ids["site"]), uuid.UUID(ids["camera"])
+        now = datetime.now(UTC)
+        engine = create_async_engine(vision_url(fresh_db))
+        async with engine.begin() as conn:
+            for state, began, ended in (
+                ("covered", now - timedelta(minutes=5), now - timedelta(seconds=9)),
+                ("unknown", now - timedelta(seconds=9), None),
+            ):
+                await conn.execute(
+                    insert(zone_state_periods).values(
+                        site_id=site, zone_key=ZONE_KEY, state=state, started_at=began, ended_at=ended
+                    )
+                )
+            await conn.execute(
+                insert(camera_health_periods).values(
+                    site_id=site, camera_id=camera, healthy=True, started_at=now - timedelta(minutes=5)
+                )
+            )
+            await conn.execute(
+                insert(vision_watermarks).values(
+                    site_id=site, camera_id=camera, last_ts=now - timedelta(seconds=12)
+                )
+            )
+        await engine.dispose()
+        zone = _only_zone(await _get(env))
+        assert zone["state"] == "unknown"
+        assert [p["state"] for p in zone["periods"]] == ["covered", "unknown"]  # type: ignore[attr-defined]
+
+    run(fresh_db, scenario)

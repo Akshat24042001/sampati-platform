@@ -45,7 +45,9 @@ def test_rows_blank_until_camera_healthy_then_counted() -> None:
     results = _run(_frames(20), [[_person(0.1), _person(0.5)]])
     picked = pick_middle_frames(results, 10, 20)
     rows = predicted_rows(picked, make_rows(20, ["full_view"], 10), 10)
-    assert rows == [["0", "10", "full_view", "2"], ["10", "20", "full_view", "2"]]
+    # The camera turns healthy about 4.5 s in; the 1 s smoothing window is not yet covered at the 5 s
+    # middle frame, so block one is blank (Unknown, never a guess), block two is counted.
+    assert rows == [["0", "10", "full_view", ""], ["10", "20", "full_view", "2"]]
 
 
 def test_block_without_a_frame_is_blank() -> None:
@@ -57,7 +59,8 @@ def test_unhealthy_frames_leave_zone_count_unknown() -> None:
     frames = [make_frame("c", i, START + timedelta(seconds=i * 0.5), value=100) for i in range(80)]
     results = _run(frames, [[_person(0.1)]])
     rows = predicted_rows(pick_middle_frames(results, 10, 40), make_rows(40, ["full_view"], 10), 10)
-    assert [r[3] for r in rows] == ["1", "1", "1", ""]  # frozen picture: Unknown, never 0
+    # Block one: smoothing window not yet covered after health turns on. Frozen picture: Unknown, never 0.
+    assert [r[3] for r in rows] == ["", "1", "1", ""]
     # Identical frames for 40 s: the frozen check trips, so later frames carry no count.
     assert results[-1].health.healthy is False
     assert results[-1].counts[0].count is None
