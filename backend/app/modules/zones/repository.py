@@ -3,10 +3,11 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
+from sqlalchemy import delete as sa_delete
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.app.modules.zones.models import Zone, ZoneCamera
+from backend.app.modules.zones.models import FootPoint, Zone, ZoneCamera
 
 
 async def add(session: AsyncSession, zone: Zone, camera_ids: Sequence[uuid.UUID]) -> Zone:
@@ -31,3 +32,29 @@ async def key_exists(session: AsyncSession, site_id: uuid.UUID, zone_key: uuid.U
         select(Zone.id).where(Zone.site_id == site_id, Zone.zone_key == zone_key).limit(1)
     )
     return found is not None
+
+
+async def get_by_key(session: AsyncSession, version_id: uuid.UUID, zone_key: uuid.UUID) -> Zone | None:
+    stmt = select(Zone).where(Zone.config_version_id == version_id, Zone.zone_key == zone_key)
+    return await session.scalar(stmt)
+
+
+async def delete(session: AsyncSession, zone: Zone) -> None:
+    await session.execute(sa_delete(ZoneCamera).where(ZoneCamera.zone_id == zone.id))
+    await session.delete(zone)
+    await session.flush()
+
+
+async def for_camera(session: AsyncSession, version_id: uuid.UUID, camera_id: uuid.UUID) -> Sequence[Zone]:
+    stmt = (
+        select(Zone)
+        .join(ZoneCamera, ZoneCamera.zone_id == Zone.id)
+        .where(Zone.config_version_id == version_id, ZoneCamera.camera_id == camera_id)
+        .order_by(Zone.created_at, Zone.id)
+    )
+    return (await session.scalars(stmt)).all()
+
+
+async def feet(session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID) -> Sequence[FootPoint]:
+    stmt = select(FootPoint).where(FootPoint.site_id == site_id, FootPoint.camera_id == camera_id)
+    return (await session.scalars(stmt)).all()

@@ -118,7 +118,7 @@ class CameraRunner:
         self._clock.set(ts)
         zone_counts = {c.zone_id: c for c in counts}
         inp = MeasureInput(ts=ts, zone_counts=zone_counts, camera_health={self._cam_id: health})
-        await self._record(ts, health, zone_counts, frame=res is not None)
+        await self._record(ts, health, zone_counts, res)
         for firing in self._engine.evaluate(inp):
             await self._fire(firing, res, zone_counts, health)
         for rule_id, subject in self._engine.cleared(inp):
@@ -128,8 +128,13 @@ class CameraRunner:
                 await self._store.resolve_open(key[0], key[1], ts)
 
     async def _record(
-        self, ts: datetime, health: CameraHealth, zone_counts: dict[str, ZoneCount], frame: bool
+        self,
+        ts: datetime,
+        health: CameraHealth,
+        zone_counts: dict[str, ZoneCount],
+        res: FrameResult | None,
     ) -> None:
+        frame = res is not None
         reason = health.reason.value if health.reason else None
         await self._store.camera_health(self.camera.camera_id, ts, health.healthy, reason)
         save = self._last_save is None or (ts - self._last_save).total_seconds() >= SAVE_EVERY_SECONDS
@@ -141,6 +146,9 @@ class CameraRunner:
                 await self._store.zone_sample(key, ts, zc.count, zc.state.value)
         if save:
             self._last_save = ts
+            if res is not None:
+                feet = [(t.box.foot.x, t.box.foot.y) for t in res.tracks]
+                await self._store.foot_points(self.camera.camera_id, ts, feet, self.camera.feet_kept)
             if frame:  # the watermark is the last frame seen, never the time of a stall
                 await self._store.watermark(self.camera.camera_id, ts)
 

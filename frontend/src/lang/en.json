@@ -10,7 +10,8 @@
     "incidents": "Incidents",
     "cameras": "Cameras",
     "settings": "Settings",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "zones": "Zones"
   },
   "login": {
     "title": "Sign in",
@@ -188,5 +189,27 @@
     "lost": "Lost the picture. Reconnecting.",
     "needsH264": "This browser cannot play H.265 video. Ask your installer to set the camera's sub stream to H.264 in the camera's own settings.",
     "zoneLine": "{name}: {state}"
+  },
+  "zones": {
+    "title": "Zones",
+    "pickCamera": "Camera",
+    "choose": "Choose a camera",
+    "pickFirst": "Choose a camera to see its picture and draw zones.",
+    "pictureAlt": "A frozen picture from the camera",
+    "corner": "Corner {n}. Drag to move it.",
+    "needCorners": "Click on the picture to add corners. A zone needs at least {n}.",
+    "dragHelp": "Drag a corner to move it. Keep the lines from crossing.",
+    "name": "Zone name",
+    "minPeople": "People needed",
+    "maxPeople": "People allowed (empty means no limit)",
+    "save": "Save to draft",
+    "undoCorner": "Remove last corner",
+    "delete": "Delete zone",
+    "cancel": "Cancel",
+    "add": "Draw a new zone",
+    "draftNote": "Saving changes the draft only. The zone is not watched until the draft is published.",
+    "inDraft": "Showing draft version {n}.",
+    "published": "Showing the published version.",
+    "feetNote": "Orange dots show where people recently stood ({n} kept). Positions only."
   }
 }

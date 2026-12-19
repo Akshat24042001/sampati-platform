@@ -12,11 +12,14 @@ from backend.app.core.errors import AppError, ConflictError, NotFoundError
 from backend.app.modules.cameras import service as cameras
 from backend.app.modules.logs import service as audit
 from backend.app.modules.rules import service as versions
+from backend.app.modules.rules.models import ConfigVersion
 from backend.app.modules.zones import repository
-from backend.app.modules.zones.models import Zone
-from contracts.vision import ZoneDef
+from backend.app.modules.zones.models import FootPoint, Zone
+from backend.app.modules.zones.schemas import ZoneIn, ZonePatch
+from contracts.vision import Point, ZoneDef, shape_problem
 
 ZONE_ENTITY = "zone"
+REFUSED = 422
 
 
 async def exists(session: AsyncSession, site_id: uuid.UUID, zone_key: uuid.UUID) -> bool:
@@ -90,3 +93,167 @@ async def add_zone(
         },
     )
     return row
+
+
+def _check(polygon: Sequence[Point], min_people: int, max_people: int | None) -> None:
+    problem = shape_problem(list(polygon))
+    if problem is None and max_people is not None and max_people < min_people:
+        problem = "People allowed cannot be fewer than people needed."
+    if problem is not None:
+        raise AppError(problem, REFUSED)
+
+
+async def view(
+    session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID
+) -> tuple[ConfigVersion | None, Sequence[Zone]]:
+    """The draft if there is one, else the latest published version, with this camera's zones."""
+    if not await cameras.exists(session, site_id, camera_id):
+        raise NotFoundError("That camera was not found.")
+    version = await versions.get_draft(session, site_id) or await versions.latest_published(session, site_id)
+    if version is None:
+        return None, []
+    return version, await repository.for_camera(session, version.id, camera_id)
+
+
+async def feet(session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID) -> Sequence[FootPoint]:
+    if not await cameras.exists(session, site_id, camera_id):
+        raise NotFoundError("That camera was not found.")
+    return await repository.feet(session, site_id, camera_id)
+
+
+async def ensure_draft(
+    session: AsyncSession, site_id: uuid.UUID, *, actor_label: str, actor_user_id: uuid.UUID | None
+) -> ConfigVersion:
+    """The open draft, or a new one that starts with the published zones with its rules."""
+    draft = await versions.get_draft(session, site_id)
+    if draft is not None:
+        return draft
+    draft = await versions.create_draft(
+        session, site_id, actor_label=actor_label, actor_user_id=actor_user_id
+    )
+    published = await versions.latest_published(session, site_id)
+    copied = 0
+    for old in await repository.list_for_version(session, published.id) if published else []:
+        row = Zone(
+            site_id=site_id,
+            config_version_id=draft.id,
+            zone_key=old.zone_key,
+            name=old.name,
+            polygon=old.polygon,
+            min_people=old.min_people,
+            max_people=old.max_people,
+        )
+        await repository.add(session, row, await repository.camera_ids(session, old.id))
+        copied += 1
+    rule_count = await versions.copy_rules(session, published, draft) if published else 0
+    await audit.record(
+        session,
+        action="version.copy_zones",
+        entity_type="config_version",
+        entity_id=str(draft.id),
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        site_id=site_id,
+        new_value={"number": draft.number, "zones": copied, "rules": rule_count},
+    )
+    return draft
+
+
+async def create_in_draft(
+    session: AsyncSession, site_id: uuid.UUID, body: ZoneIn, *, actor_label: str, actor_user_id: uuid.UUID
+) -> Zone:
+    _check(body.polygon, body.min_people, body.max_people)
+    draft = await ensure_draft(session, site_id, actor_label=actor_label, actor_user_id=actor_user_id)
+    zone = ZoneDef(
+        zone_id=str(uuid.uuid4()),
+        name=body.name.strip() or body.name,
+        polygon=tuple(body.polygon),
+        camera_ids=(str(body.camera_id),),
+        min_people=body.min_people,
+        max_people=body.max_people,
+    )
+    return await add_zone(session, draft.id, zone, actor_label=actor_label, actor_user_id=actor_user_id)
+
+
+async def _in_draft(
+    session: AsyncSession,
+    site_id: uuid.UUID,
+    zone_key: uuid.UUID,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID,
+) -> tuple[ConfigVersion, Zone]:
+    draft = await ensure_draft(session, site_id, actor_label=actor_label, actor_user_id=actor_user_id)
+    row = await repository.get_by_key(session, draft.id, zone_key)
+    if row is None:
+        raise NotFoundError("That zone was not found.")
+    return draft, row
+
+
+def _snapshot(row: Zone) -> dict[str, object]:
+    return {
+        "name": row.name,
+        "polygon": row.polygon,
+        "min_people": row.min_people,
+        "max_people": row.max_people,
+    }
+
+
+async def update_in_draft(
+    session: AsyncSession,
+    site_id: uuid.UUID,
+    zone_key: uuid.UUID,
+    body: ZonePatch,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID,
+) -> Zone:
+    draft, row = await _in_draft(
+        session, site_id, zone_key, actor_label=actor_label, actor_user_id=actor_user_id
+    )
+    old = _snapshot(row)
+    polygon = [p.model_dump() for p in body.polygon] if body.polygon is not None else row.polygon
+    min_people = body.min_people if body.min_people is not None else row.min_people
+    max_people = body.max_people if "max_people" in body.model_fields_set else row.max_people
+    _check([Point(**p) for p in polygon], min_people, max_people)
+    row.name = body.name.strip() if body.name else row.name
+    row.polygon, row.min_people, row.max_people = polygon, min_people, max_people
+    await session.flush()
+    await audit.record(
+        session,
+        action="zone.update",
+        entity_type=ZONE_ENTITY,
+        entity_id=str(zone_key),
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        site_id=site_id,
+        old_value=old,
+        new_value={"version": draft.number, **_snapshot(row)},
+    )
+    return row
+
+
+async def delete_in_draft(
+    session: AsyncSession,
+    site_id: uuid.UUID,
+    zone_key: uuid.UUID,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID,
+) -> None:
+    draft, row = await _in_draft(
+        session, site_id, zone_key, actor_label=actor_label, actor_user_id=actor_user_id
+    )
+    old = _snapshot(row)
+    await repository.delete(session, row)
+    await audit.record(
+        session,
+        action="zone.delete",
+        entity_type=ZONE_ENTITY,
+        entity_id=str(zone_key),
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        site_id=site_id,
+        old_value=old,
+        new_value={"version": draft.number},
+    )

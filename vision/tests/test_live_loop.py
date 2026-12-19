@@ -70,6 +70,9 @@ class RecordingStore:
     async def watermark(self, camera_id: uuid.UUID, ts: datetime) -> None:
         self.watermarks.append(ts)
 
+    async def foot_points(self, *args: Any) -> None:
+        return None
+
 
 def _camera() -> CameraSetup:
     return CameraSetup(

@@ -27,6 +27,8 @@ DEFAULT_CHECKS_PER_SECOND = 2.0  # camera.checks_per_second
 DEFAULT_SMOOTHING_SECONDS = 3.0  # count.smoothing_seconds
 DEFAULT_MODEL = "nano"  # detect.model
 DEFAULT_HEAD_BLUR = True  # privacy.head_blur
+DEFAULT_FEET_KEPT = 200  # zone.feet_dots_kept
+KEY_FEET = "zone.feet_dots_kept"
 KEY_CHECKS = "camera.checks_per_second"
 KEY_SMOOTHING = "count.smoothing_seconds"
 KEY_MODEL = "detect.model"
@@ -116,6 +118,7 @@ class CameraSetup:
     read_timeout_seconds: float = DEFAULT_READ_SECONDS
     reconnect_first_wait_seconds: float = DEFAULT_FIRST_WAIT_SECONDS
     reconnect_max_wait_seconds: float = DEFAULT_MAX_WAIT_SECONDS
+    feet_kept: int = DEFAULT_FEET_KEPT
 
 
 @dataclass(frozen=True)
@@ -256,6 +259,7 @@ def build_setup(
             reconnect_max_wait_seconds=float(
                 pick_setting(settings, KEY_MAX_WAIT, DEFAULT_MAX_WAIT_SECONDS, c.id)
             ),
+            feet_kept=int(pick_setting(settings, KEY_FEET, DEFAULT_FEET_KEPT, c.id)),
         )
         for c in cam_rows
     ]

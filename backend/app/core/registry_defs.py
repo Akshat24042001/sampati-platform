@@ -77,6 +77,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("zone.min_people", "int", 1, "Z", lo=0, hi=200, kind=_D),
     _d("zone.max_people", "int", None, "Z", lo=0, hi=200, kind=_D),
     _d("zone.min_checks_per_second", "float", 0.0, "Z", lo=0, hi=10, kind=_D),
+    _d("zone.feet_dots_kept", "int", 200, "S", lo=10, hi=2000),
     _d("count.smoothing_seconds", "float", 3.0, "SCZ", lo=1, hi=30, kind=_D),
     _d("count.partly_seen", "enum", "use_other", "Z", choices=("use_other", "unknown"), kind=_D),
     # 5. Camera health ("Can't see")

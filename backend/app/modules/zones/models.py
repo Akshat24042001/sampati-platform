@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.core.database import Base
+from contracts.db.tables import foot_points
 
 
 class Zone(Base):
@@ -35,3 +36,16 @@ class ZoneCamera(Base):
 
     zone_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("zones.id"), primary_key=True)
     camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id"), primary_key=True)
+
+
+class FootPoint(Base):
+    """A recent foot position. Written by vision. Positions only, no person or track (blueprint 1.3)."""
+
+    __table__ = foot_points
+
+    site_id: Mapped[uuid.UUID]
+    camera_id: Mapped[uuid.UUID]
+    slot: Mapped[int]
+    x: Mapped[float]
+    y: Mapped[float]
+    ts: Mapped[datetime]

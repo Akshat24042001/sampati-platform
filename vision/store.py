@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -103,6 +104,7 @@ class Store:
         self._site = site_id
         self._zone_state: dict[uuid.UUID, str | None] = {}
         self._health: dict[uuid.UUID, tuple[bool, str | None] | None] = {}
+        self._feet_next: dict[uuid.UUID, int] = {}
 
     async def zone_sample(self, zone_key: uuid.UUID, ts: datetime, count: int | None, state: str) -> None:
         stmt = insert(t.zone_samples).values(
@@ -229,6 +231,43 @@ class Store:
             )
             await conn.execute(insert(t.audit_log).values(**audit))
         return uuid.UUID(str(found))
+
+    async def foot_points(
+        self, camera_id: uuid.UUID, ts: datetime, points: Sequence[tuple[float, float]], keep: int
+    ) -> None:
+        """Save foot positions into the camera's ring of `keep` slots, oldest overwritten. Positions only."""
+        if not points or keep < 1:
+            return
+        table = t.foot_points
+        start = self._feet_next.get(camera_id)
+        async with self._engine.begin() as conn:
+            if start is None:
+                last = await conn.execute(
+                    select(table.c.slot)
+                    .where(table.c.site_id == self._site, table.c.camera_id == camera_id)
+                    .order_by(table.c.ts.desc(), table.c.slot.desc())
+                    .limit(1)
+                )
+                row = last.first()
+                start = 0 if row is None else row.slot + 1
+            rows = [
+                {
+                    "site_id": self._site,
+                    "camera_id": camera_id,
+                    "slot": (start + i) % keep,
+                    "x": x,
+                    "y": y,
+                    "ts": ts,
+                }
+                for i, (x, y) in enumerate(points[:keep])
+            ]
+            stmt = insert(table).values(rows)
+            stmt = stmt.on_conflict_do_update(
+                index_elements=[table.c.site_id, table.c.camera_id, table.c.slot],
+                set_={"x": stmt.excluded.x, "y": stmt.excluded.y, "ts": stmt.excluded.ts},
+            )
+            await conn.execute(stmt)
+        self._feet_next[camera_id] = (start + len(rows)) % keep
 
     async def watermark(self, camera_id: uuid.UUID, ts: datetime) -> None:
         """Last frame time handled for the camera (R55). Never moves backwards."""

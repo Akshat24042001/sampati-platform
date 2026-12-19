@@ -14,15 +14,18 @@ import os
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
+import httpx
+from fastapi import APIRouter, Depends, Query, Response, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.websockets import WebSocketState
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import WebSocketException
 
 from backend.app.core.deps import db_session
-from backend.app.core.errors import AppError
+from backend.app.core.errors import AppError, NotFoundError
+from backend.app.core.responses import fail
 from backend.app.modules.access import service as access
+from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import CAMERAS_VIEW
 from backend.app.modules.cameras import service as cameras
 from backend.app.modules.settings import service as settings_service
@@ -36,6 +39,9 @@ GO2RTC_API = os.environ.get("SAMPATI_GO2RTC_API", "127.0.0.1:1984")
 CLOSE_POLICY = 1008  # refused: no login, no permission or no such camera
 CLOSE_UNAVAILABLE = 1013
 MAX_FRAME_BYTES = 8 * 1024 * 1024
+PICTURE_TIMEOUT_SECONDS = 5.0
+IMAGE_TYPE = "image/jpeg"
+NO_PICTURE = "No picture from this camera right now. Check that the camera is on and try again."
 
 
 async def _allowed(
@@ -102,3 +108,28 @@ async def camera_live(
         if websocket.client_state == WebSocketState.CONNECTED:
             with contextlib.suppress(RuntimeError):
                 await websocket.close(code=CLOSE_UNAVAILABLE)
+
+
+@router.get(
+    "/{camera_id}/picture",
+    response_model=None,
+    responses={200: {"content": {IMAGE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}},
+)
+async def camera_picture(
+    camera_id: uuid.UUID,
+    _: Annotated[Principal, Depends(require_permission(CAMERAS_VIEW))],
+    session: Annotated[AsyncSession, Depends(db_session)],
+) -> Response:
+    """One frozen JPEG from go2rtc (`/api/frame.jpeg?src=`, from its API docs; not verified here)."""
+    if not await cameras.exists(session, await settings_service.require_site(session), camera_id):
+        raise NotFoundError("That camera was not found.")
+    await session.close()
+    try:
+        async with httpx.AsyncClient(timeout=PICTURE_TIMEOUT_SECONDS) as client:
+            reply = await client.get(f"http://{GO2RTC_API}/api/frame.jpeg", params={"src": str(camera_id)})
+    except httpx.HTTPError:
+        logger.info("no picture from go2rtc for a camera")
+        return fail(NO_PICTURE, 503)
+    if reply.status_code != 200 or not reply.content:
+        return fail(NO_PICTURE, 503)
+    return Response(reply.content, media_type=IMAGE_TYPE, headers={"Cache-Control": "no-store"})

@@ -170,6 +170,21 @@ incident_media = Table(
     Index("ix_incident_media_incident_id", "incident_id"),
 )
 
+# Recent foot points (bottom centre of a person box) per camera, as a ring of numbered slots: vision
+# overwrites the oldest slot, so the table never grows past the registry value `zone.feet_dots_kept`.
+# Positions only. No track id, no person, no image (blueprint 1.3).
+foot_points = Table(
+    "foot_points",
+    metadata,
+    Column("site_id", Uuid(), nullable=False),
+    Column("camera_id", Uuid(), nullable=False),
+    Column("slot", Integer(), nullable=False),
+    Column("x", Double(), nullable=False),
+    Column("y", Double(), nullable=False),
+    _stamp("ts", nullable=False),
+    PrimaryKeyConstraint("site_id", "camera_id", "slot", name="pk_foot_points"),
+)
+
 # The last frame time vision handled for each camera, so a restart carries on from there.
 vision_watermarks = Table(
     "vision_watermarks",

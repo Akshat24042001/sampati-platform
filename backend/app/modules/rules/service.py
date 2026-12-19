@@ -27,6 +27,10 @@ async def latest_published(session: AsyncSession, site_id: uuid.UUID) -> ConfigV
     return await repository.latest_published(session, site_id)
 
 
+async def get_draft(session: AsyncSession, site_id: uuid.UUID) -> ConfigVersion | None:
+    return await repository.get_draft(session, site_id)
+
+
 async def rule_exists(session: AsyncSession, site_id: uuid.UUID, rule_key: uuid.UUID) -> bool:
     return await repository.rule_key_exists(session, site_id, rule_key)
 
@@ -63,6 +67,23 @@ async def create_draft(
         new_value={"number": number},
     )
     return version
+
+
+async def copy_rules(session: AsyncSession, source: ConfigVersion, target: ConfigVersion) -> int:
+    """Copy the rules of one version into another. Zone links are zone keys, so they carry over."""
+    copied = 0
+    for old in await repository.list_rules(session, source.id):
+        body = {**old.body, "version": target.number}
+        row = Rule(
+            site_id=target.site_id,
+            config_version_id=target.id,
+            rule_key=old.rule_key,
+            name=old.name,
+            body=body,
+        )
+        await repository.add_rule(session, row)
+        copied += 1
+    return copied
 
 
 async def require_draft(session: AsyncSession, version_id: uuid.UUID) -> ConfigVersion:

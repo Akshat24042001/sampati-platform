@@ -82,6 +82,31 @@ def _area(points: tuple[Point, ...]) -> float:
     return abs(total) / 2
 
 
+def _side(a: Point, b: Point, c: Point) -> float:
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+
+
+def _edges_cross(a: Point, b: Point, c: Point, d: Point) -> bool:
+    return _side(a, b, c) * _side(a, b, d) < 0 and _side(c, d, a) * _side(c, d, b) < 0
+
+
+def shape_problem(points: tuple[Point, ...] | list[Point]) -> str | None:
+    """A plain reason when a zone shape cannot be used, else None."""
+    pts = tuple(points)
+    if len(pts) < 3:
+        return "A zone needs at least 3 corners."
+    edges = list(zip(pts, pts[1:] + pts[:1], strict=True))
+    for i, (a, b) in enumerate(edges):
+        for j in range(i + 2, len(edges)):
+            if i == 0 and j == len(edges) - 1:
+                continue
+            if _edges_cross(a, b, *edges[j]):
+                return "The lines of this shape cross each other. Move a corner so the lines do not cross."
+    if _area(pts) <= 0.0:
+        return "This shape has no area. Move the corners apart."
+    return None
+
+
 class ZoneDef(_Frozen):
     zone_id: str = Field(min_length=1)
     name: str = Field(min_length=1)
@@ -92,8 +117,8 @@ class ZoneDef(_Frozen):
 
     @model_validator(mode="after")
     def _valid(self) -> Self:
-        if _area(self.polygon) <= 0.0:
-            raise ValueError("zone shape has no area")
+        if (problem := shape_problem(self.polygon)) is not None:
+            raise ValueError(problem)
         if self.max_people is not None and self.max_people < self.min_people:
             raise ValueError("max_people must be at least min_people")
         return self

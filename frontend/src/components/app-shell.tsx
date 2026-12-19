@@ -14,6 +14,7 @@ const NAV: { href: string; label: TextKey }[] = [
   { href: "/live/", label: "nav.live" },
   { href: "/incidents/", label: "nav.incidents" },
   { href: "/cameras/", label: "nav.cameras" },
+  { href: "/zones/", label: "nav.zones" },
   { href: "/settings/", label: "nav.settings" },
 ];
 

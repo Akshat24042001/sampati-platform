@@ -232,7 +232,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: only `cameras.detection_view` sees it; heads blurred in the saved frame (test); frame age shown, and an old frame says so.
 - Who: Sonnet
 
-### P3-06 [ ] Zone drawing
+### P3-06 [x] Zone drawing
 - Goal: draw and edit zone shapes on a frozen picture of the camera, with dots for recent feet positions to show where people really stand; saves into a draft version (P2-06), publish stays separate.
 - Files: `frontend/src/features/zones/*`, `backend/app/modules/zones/*`, `vision` sample feet writer, tests
 - B: 4.2, 4.4. R: R25
