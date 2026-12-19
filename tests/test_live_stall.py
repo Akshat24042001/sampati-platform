@@ -57,7 +57,7 @@ def test_stalled_camera_zone_is_unknown_in_the_database_within_15_seconds(env: E
     assert checked == [True]
     periods = sorted(asyncio.run(_rows(env, t.zone_state_periods)), key=lambda p: p.started_at)
     states = [p.state for p in periods]
-    # No Empty at all: after a start or reconnect the zone stays Unknown until the smoothing window is covered.
+    # No Empty at all: after a start or reconnect the zone stays Unknown until smoothing is covered.
     assert states == ["unknown", "covered", "unknown", "covered"]
     stall = periods[2]  # Unknown during the stall, straight after Covered
     assert periods[1].state == "covered" and periods[1].ended_at == stall.started_at

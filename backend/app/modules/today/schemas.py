@@ -16,11 +16,19 @@ class StatePeriodOut(BaseModel):
     ended_at: datetime | None
 
 
+class PointOut(BaseModel):
+    x: float
+    y: float
+
+
 class ZoneStateOut(BaseModel):
     zone_key: uuid.UUID
     name: str
     min_people: int
     max_people: int | None
+    # Corners as fractions of the picture (0 to 1), and the camera that watches the zone (null if none).
+    polygon: list[PointOut]
+    camera_id: uuid.UUID | None
     state: StateName
     # Null when the state is Unknown and nothing was ever recorded.
     since: datetime | None

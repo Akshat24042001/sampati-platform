@@ -1308,6 +1308,24 @@
         "title": "Page[IncidentOut]",
         "type": "object"
       },
+      "PointOut": {
+        "properties": {
+          "x": {
+            "title": "X",
+            "type": "number"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "PointOut",
+        "type": "object"
+      },
       "SettingOut": {
         "properties": {
           "choices": {
@@ -1573,6 +1591,18 @@
       },
       "ZoneStateOut": {
         "properties": {
+          "camera_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Id"
+          },
           "max_people": {
             "anyOf": [
               {
@@ -1597,6 +1627,13 @@
               "$ref": "#/components/schemas/StatePeriodOut"
             },
             "title": "Periods",
+            "type": "array"
+          },
+          "polygon": {
+            "items": {
+              "$ref": "#/components/schemas/PointOut"
+            },
+            "title": "Polygon",
             "type": "array"
           },
           "since": {
@@ -1634,6 +1671,8 @@
           "name",
           "min_people",
           "max_people",
+          "polygon",
+          "camera_id",
           "state",
           "since",
           "periods"

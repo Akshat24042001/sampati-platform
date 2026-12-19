@@ -6,6 +6,7 @@
   "nav": {
     "label": "Main",
     "today": "Today",
+    "live": "Live",
     "incidents": "Incidents",
     "cameras": "Cameras",
     "settings": "Settings",
@@ -170,5 +171,22 @@
       "saving": "Saving",
       "saveFailed": "Could not save the camera."
     }
+  },
+  "live": {
+    "title": "Live",
+    "grid": "Cameras on screen",
+    "gridOption": "{count} at once",
+    "page": "Page {page} of {pages}",
+    "prev": "Earlier cameras",
+    "next": "More cameras",
+    "loading": "Loading cameras",
+    "error": "Could not load the cameras. Check the connection and try again.",
+    "retry": "Try again",
+    "emptyTitle": "No cameras are switched on",
+    "emptyNext": "Switch a camera on in Cameras and it shows here.",
+    "connecting": "Connecting",
+    "lost": "Lost the picture. Reconnecting.",
+    "needsH264": "This browser cannot play H.265 video. Ask your installer to set the camera's sub stream to H.264 in the camera's own settings.",
+    "zoneLine": "{name}: {state}"
   }
 }

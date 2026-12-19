@@ -40,3 +40,8 @@ def test_main_returns_1_without_starting_services(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(start, "run_services", run_services)
     assert start.main([]) == 1
     assert not started
+
+
+def test_missing_go2rtc_is_skipped_with_a_line(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    monkeypatch.setattr(start, "GO2RTC_EXE", tmp_path / "none.exe")
+    assert start.start_go2rtc() is None

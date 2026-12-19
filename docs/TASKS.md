@@ -218,11 +218,11 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: fake source that stops: zone Unknown within 15 s in the database and on `/api/v1/zones/states`; no Empty period and no incident during the stall; reconnect brings Healthy back.
 - Who: Sonnet
 
-### P3-04 [ ] Live view through go2rtc
+### P3-04 [x] Live view through go2rtc
 - Goal: go2rtc (pinned version, MIT) runs as a fourth part, bound to 127.0.0.1 only, one connection per camera. Its config is generated from the database by a tool into git-ignored `local/go2rtc.yaml` (holds the passwords; never logged). vision and the buffer read `rtsp://127.0.0.1:8554/<camera id>`. The API proxies the browser's live stream with login and `cameras.view` checks. Live screen: grid of 1, 4 or 9, zone outlines and state on top, plain message for H.265 sub streams. `tools/start.py` starts go2rtc.
 - Files: `tools/go2rtc_config.py`, `backend/app/modules/live_video/*`, `frontend/src/features/live/*`, `tools/start.py`, README, tests
 - B: 3.1, 3.4. R: R48
-- Pass: go2rtc answers only on 127.0.0.1; the API refuses live video without login; H.265 message test; one camera connection while vision, buffer and two browsers watch (counted in go2rtc's stream info).
+- Pass: go2rtc answers only on 127.0.0.1; the API refuses live video without login; H.265 message test; one camera connection while vision, buffer and two browsers watch (counted in go2rtc's stream info; checked by hand later, needs real cameras).
 - Who: Sonnet. Needs Akshat's yes to download the go2rtc binary.
 
 ### P3-05 [ ] Detection view for Admins

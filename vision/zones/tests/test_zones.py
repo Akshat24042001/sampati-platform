@@ -94,7 +94,9 @@ def warm(s: MedianSmoother, clock: FakeClock, count: int, seconds: float = 2.0) 
         clock.advance(STEP_SECONDS)
 
 
-def warm_counter(zc: ZoneCounter, clock: FakeClock, boxes: dict[str, list[Box] | None], seconds: float = 2.0) -> None:
+def warm_counter(
+    zc: ZoneCounter, clock: FakeClock, boxes: dict[str, list[Box] | None], seconds: float = 2.0
+) -> None:
     end = clock.now() + timedelta(seconds=seconds)
     while clock.now() <= end:
         for cam, b in boxes.items():

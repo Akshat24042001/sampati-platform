@@ -91,7 +91,15 @@ Vision service (reads the published setup, writes zone samples, state and health
 snapshot under `local/media/<site>/<date>/`, and a watermark per camera). Needs the `backend` extra installed (database
 driver) and the dev database up: `.venv/Scripts/python -m vision.service --once-file` plays each file camera once and
 exits; without `--once-file` it keeps polling for a newer published version (`SAMPATI_VISION_POLL_SECONDS`, default 10);
-`--loop` replays the clips. `rtsp` cameras are read from go2rtc at `rtsp://127.0.0.1:8554/<camera id>` (`SAMPATI_VISION_GO2RTC_HOST`, `SAMPATI_VISION_GO2RTC_RTSP_PORT`; no login, go2rtc itself arrives in P3-04, until then they show Unknown) and are left out by `--once-file`. Env: `SAMPATI_DB_*`, `SAMPATI_VISION_USER`/`PASSWORD`, `SAMPATI_MEDIA_DIR` (default `local/media`).
+`--loop` replays the clips. `rtsp` cameras are read from go2rtc at `rtsp://127.0.0.1:8554/<camera id>` (`SAMPATI_VISION_GO2RTC_HOST`, `SAMPATI_VISION_GO2RTC_RTSP_PORT`; no login) and are left out by `--once-file`. Env: `SAMPATI_DB_*`, `SAMPATI_VISION_USER`/`PASSWORD`, `SAMPATI_MEDIA_DIR` (default `local/media`).
+
+Live video (P3-04): go2rtc 1.11.0 is the only reader of each camera. Put `go2rtc.exe` in `local/bin/` (git-ignored; see
+DECISIONS D31 for the source and checksum). `tools/start.py` writes `local/go2rtc.yaml` (holds camera logins, git-ignored,
+never printed) with `.venv/Scripts/python -m tools.go2rtc_config` and starts go2rtc on 127.0.0.1 only (API 1984,
+RTSP 8554, WebRTC 8555) before vision; without the binary it skips with one line. The Live screen reads video through
+the API at `WS /api/v1/cameras/{id}/live` (login and `cameras.view`; no transcoding). Browsers that cannot play H.265
+are asked to get H.264 set on the camera's sub stream. `SAMPATI_GO2RTC_API` (default `127.0.0.1:1984`) moves the
+relay target.
 
 Settings: every adjustable value is declared in `backend/app/core/registry_defs.py` with its label and help in
 `backend/app/modules/settings/lang/en.json`. API: `GET/PUT/DELETE /api/v1/settings` (see `docs/SETTINGS.md`).

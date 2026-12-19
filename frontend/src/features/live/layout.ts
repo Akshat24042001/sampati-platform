@@ -1,0 +1,34 @@
+/** Grid sizes the Live screen offers, and the pure helpers behind them. */
+export const GRID_SIZES = [1, 4, 9] as const;
+export type GridSize = (typeof GRID_SIZES)[number];
+export const DEFAULT_GRID: GridSize = 4;
+
+/** Columns for a grid: 1 -> 1, 4 -> 2, 9 -> 3. */
+export function columnsFor(size: GridSize): number {
+  return Math.round(Math.sqrt(size));
+}
+
+export function pageCount(total: number, size: GridSize): number {
+  return Math.max(1, Math.ceil(total / size));
+}
+
+/** The cameras shown on one page (page numbers start at 0). */
+export function pageOf<T>(items: T[], size: GridSize, page: number): T[] {
+  return items.slice(page * size, page * size + size);
+}
+
+const HEVC_PREFIXES = ["hvc1", "hev1"];
+
+/** True when the stream is H.265 and this browser cannot play it. `mime` is go2rtc's `video/mp4; codecs="..."`. */
+export function h265Blocked(mime: string, isSupported: (mime: string) => boolean): boolean {
+  const lower = mime.toLowerCase();
+  return HEVC_PREFIXES.some((p) => lower.includes(p)) && !isSupported(mime);
+}
+
+export function mseSupported(): boolean {
+  return typeof MediaSource !== "undefined";
+}
+
+export function browserSupports(mime: string): boolean {
+  return mseSupported() && MediaSource.isTypeSupported(mime);
+}

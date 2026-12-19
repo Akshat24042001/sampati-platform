@@ -143,7 +143,7 @@ def test_stalled_camera_goes_unknown_within_15_seconds_and_comes_back() -> None:
     asyncio.run(stall_and_recover(runner, clock, at_deadline))
     assert seen, "the 15 second check never ran"
     states = [s for _, s in store.zone_periods]
-    # No Empty at all: after a start or reconnect the zone stays Unknown until the smoothing window is covered.
+    # No Empty at all: after a start or reconnect the zone stays Unknown until smoothing is covered.
     assert states == ["unknown", "covered", "unknown", "covered"]
     stall = states.index("unknown", 1)
     assert states[stall - 1] == "covered"

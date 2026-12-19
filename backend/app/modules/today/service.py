@@ -19,7 +19,7 @@ from backend.app.core.security import utcnow
 from backend.app.modules.rules import service as versions
 from backend.app.modules.settings import service as settings_service
 from backend.app.modules.today import repository
-from backend.app.modules.today.schemas import StateName, StatePeriodOut, ZoneStateOut, ZoneStatesOut
+from backend.app.modules.today.schemas import PointOut, StateName, StatePeriodOut, ZoneStateOut, ZoneStatesOut
 from backend.app.modules.zones import service as zones
 from contracts.vision import VISION_HEARTBEAT_SECONDS
 
@@ -85,6 +85,8 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
                 name=zone.name,
                 min_people=zone.min_people,
                 max_people=zone.max_people,
+                polygon=[PointOut(x=p["x"], y=p["y"]) for p in zone.polygon],
+                camera_id=owner,
                 state=open_period.state if trusted and open_period else UNKNOWN,
                 since=open_period.started_at if open_period else None,
                 periods=periods,

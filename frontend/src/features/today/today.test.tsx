@@ -19,7 +19,7 @@ const incident = (over: Partial<Incident> = {}): Incident =>
   }) as Incident;
 
 const zone = (over: Partial<ZoneState> = {}): ZoneState => ({
-  zone_key: ZONE_KEY, name: "Boiler room", min_people: 1, max_people: null, state: "empty",
+  zone_key: ZONE_KEY, name: "Boiler room", min_people: 1, max_people: null, polygon: [], camera_id: null, state: "empty",
   since: "2026-12-18T09:00:00Z", periods: [{ state: "empty", started_at: "2026-12-18T09:00:00Z", ended_at: null }],
   ...over,
 });

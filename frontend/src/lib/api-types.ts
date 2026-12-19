@@ -736,6 +736,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PointOut */
+        PointOut: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** SettingOut */
         SettingOut: {
             /** Choices */
@@ -834,6 +841,8 @@ export interface components {
         };
         /** ZoneStateOut */
         ZoneStateOut: {
+            /** Camera Id */
+            camera_id: string | null;
             /** Max People */
             max_people: number | null;
             /** Min People */
@@ -842,6 +851,8 @@ export interface components {
             name: string;
             /** Periods */
             periods: components["schemas"]["StatePeriodOut"][];
+            /** Polygon */
+            polygon: components["schemas"]["PointOut"][];
             /** Since */
             since: string | null;
             /**

@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tools.dev_env import DEV_ENV, ensure_dev_env  # noqa: E402
+from tools.go2rtc_config import CONFIG_PATH  # noqa: E402
 
 logger = logging.getLogger("start")
 PY = sys.executable
@@ -29,6 +30,7 @@ DB_WAIT_SECONDS = 60.0
 DB_RETRY_SECONDS = 2.0
 CHILD_STOP_SECONDS = 10.0
 DEFAULT_PORT = 8000
+GO2RTC_EXE = ROOT / "local" / "bin" / "go2rtc.exe"
 
 
 class StartError(Exception):
@@ -80,6 +82,22 @@ def build_screens(force: bool) -> None:
     _run([pnpm, "-C", "frontend", "build"], "Building the screens")
 
 
+def start_go2rtc() -> subprocess.Popen[bytes] | None:
+    """Write the go2rtc config and start go2rtc. Its output is dropped: it could hold camera addresses."""
+    if not GO2RTC_EXE.exists():
+        logger.info(
+            "go2rtc is not installed (local/bin/go2rtc.exe), so live video and cameras are off. See README."
+        )
+        return None
+    _run([PY, "-m", "tools.go2rtc_config"], "Writing the go2rtc config")
+    return subprocess.Popen(
+        [str(GO2RTC_EXE), "-config", str(CONFIG_PATH)],
+        cwd=ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
 def run_services(port: int, with_vision: bool) -> int:
     env = {**os.environ, "SAMPATI_SERVE_UI": "1"}
     api = [
@@ -94,6 +112,9 @@ def run_services(port: int, with_vision: bool) -> int:
         "--no-access-log",
     ]
     children = [subprocess.Popen(api, cwd=ROOT, env=env)]
+    go2rtc = start_go2rtc()
+    if go2rtc is not None:
+        children.append(go2rtc)
     if with_vision:
         children.append(subprocess.Popen([PY, "-m", "vision.service"], cwd=ROOT, env=env))
     logger.info("Sampati is starting at http://127.0.0.1:%d  (Ctrl+C stops it)", port)

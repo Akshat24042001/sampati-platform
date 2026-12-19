@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 
 const NAV: { href: string; label: TextKey }[] = [
   { href: "/", label: "nav.today" },
+  { href: "/live/", label: "nav.live" },
   { href: "/incidents/", label: "nav.incidents" },
   { href: "/cameras/", label: "nav.cameras" },
   { href: "/settings/", label: "nav.settings" },
