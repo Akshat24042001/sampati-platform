@@ -68,6 +68,8 @@ Camera logins (P3-02): `.venv/Scripts/python -m tools.import_cameras_db` copies 
 `secrets/cameras.enc` into the database as disabled RTSP cameras. Safe to run again. It logs counts only.
 The password column is encrypted with the key in `~/.sampati/secret.key`; the vision role cannot read it.
 
+Camera wizard (P3-01): sign in as an Owner or Admin, open Cameras, then Add a camera. The test connects once to the sub stream and shows one picture that is not saved. Saving needs the privacy tick. The test timeout is the setting `camera.test_timeout_seconds`.
+
 First login: `.venv/Scripts/python -m backend.app.modules.access.cli create-owner --username NAME` asks for
 the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (new files get one from
 `tools/dev_env.py`); without it the app uses a random secret and logins end on restart. To reset the dev database, run

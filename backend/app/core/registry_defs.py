@@ -48,6 +48,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("camera.detection_stream", "enum", "sub", "SC", choices=_STREAMS, kind=_D),
     _d("camera.checks_per_second", "float", 2.0, "SC", lo=0.5, hi=10, kind=_D),
     _d("camera.connect_timeout_seconds", "int", 10, "SC", lo=2, hi=60),
+    _d("camera.test_timeout_seconds", "int", 10, "S", lo=2, hi=60),
     _d("camera.read_timeout_seconds", "int", 10, "SC", lo=2, hi=60),
     _d("camera.reconnect_first_wait_seconds", "int", 2, "S", lo=1, hi=30),
     _d("camera.reconnect_max_wait_seconds", "int", 60, "S", lo=10, hi=600),

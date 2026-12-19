@@ -7,6 +7,7 @@
     "label": "Main",
     "today": "Today",
     "incidents": "Incidents",
+    "cameras": "Cameras",
     "settings": "Settings",
     "signOut": "Sign out"
   },
@@ -96,5 +97,78 @@
     "generic": "Something went wrong. Try again.",
     "signedOut": "Your sign in has ended. Sign in again."
   },
-  "aidOnly": "Sampati helps people watch. It does not replace guards, light curtains, gas detectors or fire alarms."
+  "aidOnly": "Sampati helps people watch. It does not replace guards, light curtains, gas detectors or fire alarms.",
+  "cameras": {
+    "title": "Cameras",
+    "add": "Add a camera",
+    "edit": "Edit",
+    "enable": "Switch on",
+    "disable": "Switch off",
+    "on": "On",
+    "off": "Off",
+    "loading": "Loading cameras",
+    "emptyTitle": "No cameras yet",
+    "emptyNext": "Add a camera to start watching. You will need its address and login.",
+    "error": "Could not load the cameras. Check the connection and try again.",
+    "retry": "Try again",
+    "fileCamera": "Clip on disk",
+    "actionFailed": "Could not save that change. Try again.",
+    "privacyNeeded": "Tick the privacy box first.",
+    "back": "Back",
+    "next": "Next",
+    "cancel": "Cancel",
+    "steps": {
+      "label": "Steps",
+      "address": "Address and login",
+      "test": "Test",
+      "privacy": "Privacy and save"
+    },
+    "address": {
+      "title": "Where is the camera?",
+      "name": "Camera name",
+      "host": "Address",
+      "hostHelp": "The camera's address on your network.",
+      "port": "Port",
+      "subPath": "Sub stream path",
+      "subPathHelp": "The path of the lighter stream, for example /Streaming/Channels/102.",
+      "mainPath": "Main stream path",
+      "username": "Username",
+      "password": "Password",
+      "passwordKeep": "Leave blank to keep the saved password",
+      "needAll": "Fill in the name, address, username and password."
+    },
+    "test": {
+      "title": "Test the camera",
+      "intro": "Sampati connects once to the sub stream and takes one picture. Nothing is saved.",
+      "run": "Test connection",
+      "again": "Test again",
+      "running": "Testing",
+      "ok": "Connected",
+      "picture": "Test picture from the camera",
+      "codec": "Video format",
+      "size": "Picture size",
+      "fps": "Frames per second",
+      "fpsUnknown": "Not reported",
+      "notStored": "This picture is shown here only. It is not saved.",
+      "failed": "The test did not work",
+      "network": "Could not reach the Sampati server. Check the connection and try again.",
+      "reason": {
+        "unreachable": "Cannot reach the camera at that address. Check the address and port.",
+        "wrong_login": "The camera refused the username or password.",
+        "wrong_path": "The camera answered, but not on that stream path. Check the sub stream path.",
+        "timed_out": "The camera did not answer in time.",
+        "codec_unsupported": "The camera sends a video format Sampati cannot read. Use H.264 or H.265.",
+        "other": "The test did not work. Check the details and try again."
+      },
+      "sizeValue": "{width} by {height}"
+    },
+    "privacy": {
+      "title": "Privacy check",
+      "text": "Cameras must not cover toilets, changing rooms or rest areas. Your name and the time are saved with this confirmation.",
+      "confirm": "I confirm this camera does not cover toilets, changing rooms or rest areas.",
+      "save": "Save camera",
+      "saving": "Saving",
+      "saveFailed": "Could not save the camera."
+    }
+  }
 }

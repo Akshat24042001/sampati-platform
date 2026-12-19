@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,3 +26,9 @@ async def add(session: AsyncSession, camera: Camera) -> Camera:
     session.add(camera)
     await session.flush()
     return camera
+
+
+async def list_all(session: AsyncSession, site_id: uuid.UUID) -> Sequence[Camera]:
+    return (
+        await session.scalars(select(Camera).where(Camera.site_id == site_id).order_by(Camera.name))
+    ).all()

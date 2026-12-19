@@ -204,7 +204,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: API replies never contain a password (test on every camera route); a test logs an RTSP URL with a password through backend and vision logging and finds no password; the column holds ciphertext only; audit rows name the change but not the value.
 - Who: Sonnet
 
-### P3-01 [ ] Camera wizard
+### P3-01 [x] Camera wizard
 - Goal: Admin adds or edits a camera in steps: address and login, test (connect to the sub stream once, read codec, size and frame rate, grab one picture), privacy confirmation (no toilets, changing or rest areas; required, audited with user and time), save. Test failures get plain reasons: cannot reach the address, wrong login, wrong stream path, timed out, codec not supported. One test attempt per click, never guesses logins.
 - Files: `backend/app/modules/cameras/{router,service,probe}.py`, `frontend/src/features/cameras/*`, `frontend/src/app/cameras/*`, language file, tests with a fake probe
 - B: 4.2, 9. R: R41, R50

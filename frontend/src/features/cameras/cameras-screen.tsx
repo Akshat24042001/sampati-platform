@@ -1,0 +1,52 @@
+"use client";
+
+import { useState } from "react";
+import { t } from "@/lib/i18n";
+import { useAuth } from "@/stores/auth";
+import { CameraList } from "./camera-list";
+import { CameraWizard } from "./camera-wizard";
+import { useCameras, useSwitchCamera } from "./queries";
+import type { Camera } from "./types";
+
+const EDIT_PERMISSION = "cameras.edit";
+
+/** `null` means the list is showing. `{camera: null}` is the add wizard. */
+type Editing = { camera: Camera | null } | null;
+
+export function CamerasScreen() {
+  const cameras = useCameras();
+  const switcher = useSwitchCamera();
+  const canEdit = useAuth((s) => s.user?.permissions.includes(EDIT_PERMISSION) ?? false);
+  const [editing, setEditing] = useState<Editing>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+
+  function switchTo(id: string, on: boolean): void {
+    setConfirmingId(null);
+    switcher.mutate({ id, on });
+  }
+
+  const status = cameras.isPending ? "loading" : cameras.isError ? "error" : "ready";
+  return (
+    <>
+      <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("cameras.title")}</h1>
+      {editing ? (
+        <CameraWizard camera={editing.camera} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />
+      ) : (
+        <CameraList
+          status={status}
+          cameras={cameras.data ?? []}
+          canEdit={canEdit}
+          confirmingId={confirmingId}
+          failed={switcher.isError}
+          onAdd={() => setEditing({ camera: null })}
+          onEdit={(camera) => setEditing({ camera })}
+          onSwitchOff={(id) => switchTo(id, false)}
+          onAskOn={setConfirmingId}
+          onConfirmOn={(id) => switchTo(id, true)}
+          onCancelOn={() => setConfirmingId(null)}
+          onRetry={() => void cameras.refetch()}
+        />
+      )}
+    </>
+  );
+}

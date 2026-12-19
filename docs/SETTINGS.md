@@ -29,6 +29,7 @@ Level letters: S site, C camera, Z zone, R rule.
 | `camera.detection_stream` | Which stream is checked | S, C | sub | sub, main | A | D |
 | `camera.checks_per_second` | How often pictures are checked | S, C | 2 | 0.5 to 10 | A | D |
 | `camera.connect_timeout_seconds` | Give up connecting after | S, C | 10 | 2 to 60 | A | I |
+| `camera.test_timeout_seconds` | Give up a camera test after | S | 10 | 2 to 60 | A | I |
 | `camera.read_timeout_seconds` | Treat as lost when no picture for | S, C | 10 | 2 to 60 | A | I |
 | `camera.reconnect_first_wait_seconds` | First wait before reconnecting | S | 2 | 1 to 30 | A | I |
 | `camera.reconnect_max_wait_seconds` | Longest wait between tries | S | 60 | 10 to 600 | A | I |

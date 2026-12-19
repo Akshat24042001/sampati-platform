@@ -14,9 +14,11 @@ Phase 2 gate passed (P2-13, tag `phase-2`; reviewer PASS on 19 December 2026 aft
 8. Zone owner skips disabled cameras (lowest enabled camera id, as vision). Test `test_disabled_lowest_camera_is_not_the_owner`.
 
 ## Next task
-P3-01 camera wizard (P3-02 done) (`docs/TASKS.md` Phase 3, design D30).
+P3-03 live cameras in vision (`docs/TASKS.md` Phase 3, design D30). Run `alembic upgrade head` on the dev database first (migration 0008).
 
 ## Last done
+- P3-01 real probe checked on 19 December 2026 against the Office floor camera (stored login, one attempt): OK, sub stream hevc 1920x1080 at 25 fps. The sub streams are H.265, so browser live view needs the H.265 path in P3-04.
+- P3-01 camera wizard: routes under `/api/v1/cameras` (list, get, create, edit, enable, disable, test), `probe.py` (PyAV, one attempt, five plain reasons, `camera.test_timeout_seconds`), `wizard.py`, migration 0008 (`cameras.view`, `cameras.edit`), privacy tick required and audited, `/cameras` page with a 3-step wizard (add and edit), switch-on asks for the tick again. Tests use a fake probe; the real probe only ran against a closed local port. Not verified against a real camera (no logins tried).
 - P3-02 camera logins stored safely: migration 0007 (stream fields, `password_enc`, privacy columns; vision role cannot SELECT the password), `contracts/redact.py` filter on backend and vision log handlers, encrypted password in the cameras service (`create_rtsp_camera`, `update_login`, internal `stream_url`), `CameraOut.has_password`, `python -m tools.import_cameras_db` (5 cameras imported to the dev DB, disabled). No camera routes exist yet, so the route test checks the OpenAPI spec and schema. `contracts/db/tables.py` has no cameras table, so unchanged.
 - One-command start: `tools/start.py` (database, tables, demo data, screens, API and vision together); README "Start everything". Checked on 19 December 2026: health ok, vision on CUDA. Fixed: page stuck on Loading after reload; a watermark ahead of now is not trusted. e2e now also checks Can't see after the clip and a reload.
 - Phase 2 built: Postgres 18.7 dev DB, migrations 0001 to 0006, settings registry, access (Argon2, JWT, lockout, roles), cameras, zones, rules and published versions, rule engine, vision service writing to the database, incidents API, live channel (SSE), frontend scaffold, Today screen, end-to-end thin slice (`pnpm -C frontend e2e`, screenshot `docs/benchmarks/phase2-today.png`).

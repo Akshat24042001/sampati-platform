@@ -1,0 +1,180 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AddressStep } from "./address-step";
+import { CameraList, EnableConfirm } from "./camera-list";
+import { Stepper } from "./camera-wizard";
+import { addressComplete, emptyForm, formOf, testRequest, updateBody } from "./form";
+import { PrivacyStep } from "./privacy-step";
+import { runTest, switchCamera } from "./queries";
+import { reasonText, TestStep } from "./test-step";
+import type { AddressForm, Camera, CameraTest, TestState } from "./types";
+import { useAuth } from "@/stores/auth";
+
+const HTTP_OK = 200;
+const SECRET = "hunter2-secret";
+const noop = (): void => undefined;
+
+const camera = (over: Partial<Camera> = {}): Camera => ({
+  id: "c1", name: "Gate", source_kind: "rtsp", enabled: false, host: "10.0.0.5", port: 554,
+  main_path: "/main", sub_path: "/sub", username: "viewer", has_password: true, privacy_confirmed_at: null, ...over,
+});
+
+const filled = (over: Partial<AddressForm> = {}): AddressForm => ({
+  ...emptyForm(), name: "Gate", host: "10.0.0.5", username: "viewer", password: SECRET, ...over,
+});
+
+const good: CameraTest = {
+  ok: true, reason: null, message: null, codec: "h264", width: 640, height: 360, fps: 12.5, image_base64: "QUJD",
+};
+
+const test = (state: TestState) => renderToStaticMarkup(<TestStep state={state} onTest={noop} />);
+
+describe("step 1: address and login", () => {
+  it("shows every field and a blank password", () => {
+    const html = renderToStaticMarkup(<AddressStep form={emptyForm()} editing={false} onChange={noop} />);
+    for (const label of ["Camera name", "Address", "Port", "Sub stream path", "Username", "Password"]) {
+      expect(html).toContain(label);
+    }
+    expect(html).toContain('type="password"');
+    expect(html).not.toContain("Leave blank to keep");
+  });
+  it("says a blank password keeps the saved one when editing", () => {
+    const html = renderToStaticMarkup(<AddressStep form={formOf(camera())} editing onChange={noop} />);
+    expect(html).toContain("Leave blank to keep the saved password");
+    expect(html).toContain('value="10.0.0.5"');
+  });
+  it("cannot go on without name, address, login and a valid port", () => {
+    expect(addressComplete(emptyForm(), false)).toBe(false);
+    expect(addressComplete(filled(), false)).toBe(true);
+    expect(addressComplete(filled({ password: "" }), false)).toBe(false);
+    expect(addressComplete(filled({ password: "" }), true)).toBe(true);
+    expect(addressComplete(filled({ port: "70000" }), false)).toBe(false);
+  });
+  it("sends a password to the test only when one was typed", () => {
+    expect(testRequest(filled(), null).password).toBe(SECRET);
+    const kept = testRequest(filled({ password: "" }), "c1");
+    expect(kept.camera_id).toBe("c1");
+    expect(kept.password).toBeNull();
+    expect(updateBody(filled({ password: "" })).password).toBeNull();
+  });
+});
+
+describe("step 2: test", () => {
+  it("starts with a Test button and no result", () => {
+    const html = test({ kind: "idle" });
+    expect(html).toContain("Test connection");
+    expect(html).not.toContain("Connected");
+  });
+  it("disables the button while testing", () => {
+    const html = test({ kind: "running" });
+    expect(html).toContain("Testing");
+    expect(html).toContain("disabled");
+  });
+  it("shows the picture, facts and that nothing is saved", () => {
+    const html = test({ kind: "ok", result: good });
+    expect(html).toContain("Connected");
+    expect(html).toContain("data:image/jpeg;base64,QUJD");
+    expect(html).toContain("H264");
+    expect(html).toContain("640 by 360");
+    expect(html).toContain("12.5");
+    expect(html).toContain("It is not saved");
+    expect(html).toContain("Test again");
+  });
+  it.each([
+    ["unreachable", "Cannot reach the camera at that address"],
+    ["wrong_login", "refused the username or password"],
+    ["wrong_path", "not on that stream path"],
+    ["timed_out", "did not answer in time"],
+    ["codec_unsupported", "video format Sampati cannot read"],
+    ["network", "Could not reach the Sampati server"],
+    ["something_new", "The test did not work. Check the details"],
+  ])("explains %s in plain words", (reason, words) => {
+    const html = test({ kind: "failed", reason });
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(words);
+    expect(reasonText(reason)).toContain(words);
+    expect(html).not.toContain("data:image");
+  });
+});
+
+describe("step 3: privacy and save", () => {
+  it("shows an unticked box that must be ticked", () => {
+    const html = renderToStaticMarkup(<PrivacyStep checked={false} failed={false} onChange={noop} />);
+    expect(html).toContain("toilets, changing rooms or rest areas");
+    expect(html).toContain('type="checkbox"');
+    expect(html).not.toContain("checked");
+  });
+  it("shows the ticked box and a save error", () => {
+    const html = renderToStaticMarkup(<PrivacyStep checked failed onChange={noop} />);
+    expect(html).toContain("checked");
+    expect(html).toContain("Could not save the camera");
+  });
+  it("marks the current step", () => {
+    const html = renderToStaticMarkup(<Stepper current="test" />);
+    expect(html).toContain('aria-current="step"');
+    expect(html).toContain("2. Test");
+  });
+});
+
+describe("camera list", () => {
+  const list = (status: "loading" | "error" | "ready", cameras: Camera[] = [], canEdit = true, confirmingId: string | null = null) =>
+    renderToStaticMarkup(
+      <CameraList status={status} cameras={cameras} canEdit={canEdit} confirmingId={confirmingId} failed={false}
+        onAdd={noop} onEdit={noop} onSwitchOff={noop} onAskOn={noop} onConfirmOn={noop} onCancelOn={noop} onRetry={noop} />,
+    );
+  it("shows loading, error with retry and empty with next step", () => {
+    expect(list("loading")).toContain("Loading cameras");
+    const err = list("error");
+    expect(err).toContain("Could not load the cameras");
+    expect(err).toContain("Try again");
+    const empty = list("ready");
+    expect(empty).toContain("No cameras yet");
+    expect(empty).toContain("Add a camera");
+  });
+  it("lists cameras with edit and switch buttons, and never a password", () => {
+    const html = list("ready", [camera(), camera({ id: "c2", name: "Dock", enabled: true })]);
+    expect(html).toContain("Gate");
+    expect(html).toContain("Switch on");
+    expect(html).toContain("Switch off");
+    expect(html).toContain("Edit");
+    expect(html).not.toContain(SECRET);
+  });
+  it("hides add and edit from people who cannot edit", () => {
+    const html = list("ready", [camera()], false);
+    expect(html).not.toContain("Add a camera");
+    expect(html).not.toContain("Edit");
+  });
+  it("asks for the privacy tick before switching on", () => {
+    const html = list("ready", [camera()], true, "c1");
+    expect(html).toContain("toilets, changing rooms or rest areas");
+    expect(renderToStaticMarkup(<EnableConfirm onConfirm={noop} onCancel={noop} />)).toContain("disabled");
+  });
+});
+
+describe("calls", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+    useAuth.getState().setSession({ id: "u", username: "a", role: "admin", permissions: [] }, "tok");
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const reply = (data: unknown) => new Response(JSON.stringify({ data, error: null }), { status: HTTP_OK });
+
+  it("test posts once to /cameras/test", async () => {
+    fetchMock.mockResolvedValueOnce(reply(good));
+    const result = await runTest(testRequest(filled(), null));
+    expect(result.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/cameras/test");
+  });
+  it("switching on sends the privacy tick, switching off does not", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(reply(camera({ enabled: true }))));
+    await switchCamera("c1", true, true);
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/cameras/c1/enable");
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ privacy_confirmed: true });
+    await switchCamera("c1", false, false);
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/v1/cameras/c1/disable");
+    expect(fetchMock.mock.calls[1][1]?.body).toBeUndefined();
+  });
+});

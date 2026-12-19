@@ -15,7 +15,7 @@ from backend.app.core.config import ROOT_DIR
 DEFAULT_UI_DIR = ROOT_DIR / "frontend" / "out"
 API_PREFIX = "api/"
 # Exported pages. Anything else that is not a file gets the 404 page.
-PAGES = {"", "login", "today", "incidents", "settings"}
+PAGES = {"", "login", "today", "incidents", "settings", "cameras"}
 
 
 def resolve(ui_dir: Path, request_path: str) -> Path | None:

@@ -43,3 +43,16 @@ test("a person leaves the zone, the incident is explained on Today and can be ac
   await page.reload();
   await expect(page.getByText("1 thing needs you now")).toBeVisible();
 });
+
+test("the Cameras page opens from the menu and offers the wizard to an Owner", async ({ page }) => {
+  const login = readLogin();
+  await page.goto("/login/");
+  await page.getByLabel("Username").fill(login.username);
+  await page.getByLabel("Password").fill(login.password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("link", { name: "Cameras" }).click();
+  await expect(page.getByRole("heading", { name: "Cameras", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add a camera" }).click();
+  await expect(page.getByLabel("Address", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
+});
