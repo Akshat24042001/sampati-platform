@@ -132,6 +132,24 @@ def test_healthy_camera_not_seen_recently_is_unknown(fresh_db: str) -> None:
     run(fresh_db, scenario)
 
 
+def test_watermark_ahead_of_now_is_unknown(fresh_db: str) -> None:
+    """A clip replayed faster than real time stamps frames in the future: that is not a live camera."""
+
+    async def scenario(env: Env) -> None:
+        ids = await seed(fresh_db)
+        await _write(
+            fresh_db,
+            uuid.UUID(ids["site"]),
+            uuid.UUID(ids["camera"]),
+            healthy=True,
+            state="empty",
+            seen_seconds_ago=-60.0,
+        )
+        assert _only_zone(await _get(env))["state"] == "unknown"
+
+    run(fresh_db, scenario)
+
+
 def test_healthy_camera_without_watermark_is_unknown(fresh_db: str) -> None:
     async def scenario(env: Env) -> None:
         ids = await seed(fresh_db)

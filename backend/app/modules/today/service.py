@@ -25,6 +25,9 @@ from contracts.vision import VISION_HEARTBEAT_SECONDS
 
 UNKNOWN: StateName = "unknown"
 READ_TIMEOUT_KEY = "camera.read_timeout_seconds"
+# vision and the API run on the same box, so their clocks agree to well under this. A watermark further
+# ahead of now is not a live camera (a clip replayed faster than real time) and is not trusted.
+CLOCK_SKEW_SECONDS = 2.0
 
 
 DEFAULT_TIMEZONE = "Asia/Kolkata"
@@ -51,7 +54,7 @@ async def _seen_now(session: AsyncSession, site_id: uuid.UUID, now: datetime) ->
             continue
         timeout, _ = await settings_service.effective(session, site_id, READ_TIMEOUT_KEY, camera_id=camera_id)
         window = timedelta(seconds=float(timeout or 0) + VISION_HEARTBEAT_SECONDS)
-        if now - last <= window:
+        if -timedelta(seconds=CLOCK_SKEW_SECONDS) <= now - last <= window:
             out.add(camera_id)
     return out
 
