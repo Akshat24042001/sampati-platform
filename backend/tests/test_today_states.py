@@ -12,6 +12,7 @@ from backend.app.core.config import get_settings
 from backend.app.core.database import make_engine, make_session_factory
 from backend.app.modules.access.permissions import SUPPORT, VIEWER
 from backend.app.modules.cameras import service as cameras
+from backend.app.modules.cameras.models import Camera
 from backend.app.modules.rules import service as rules
 from backend.app.modules.today.service import day_start
 from backend.app.modules.zones import service as zones
@@ -201,6 +202,28 @@ def test_zone_trusted_when_owner_is_fresh_even_if_other_is_stale(fresh_db: str) 
         assert _only_zone(await _get(env))["state"] == "short"
 
     run(fresh_db, scenario)
+
+
+def test_disabled_lowest_camera_is_not_the_owner(fresh_db: str) -> None:
+    """vision skips disabled cameras, so the next enabled camera writes and owns the zone state."""
+
+    async def scenario(env: Env) -> None:
+        site, first, second = await _two_camera_zone(fresh_db)
+        await _disable(fresh_db, first)
+        await _write(fresh_db, site, second, healthy=True, state="short")
+        assert _only_zone(await _get(env))["state"] == "short"
+
+    run(fresh_db, scenario)
+
+
+async def _disable(db: str, camera_id: uuid.UUID) -> None:
+    engine = make_engine(get_settings().database_url(database=db))
+    async with make_session_factory(engine)() as session:
+        camera = await session.get(Camera, camera_id)
+        assert camera is not None
+        camera.enabled = False
+        await session.commit()
+    await engine.dispose()
 
 
 async def _write_camera_only(

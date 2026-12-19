@@ -188,7 +188,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: Vitest for each state; screenshot matches the reference layout.
 - Who: Sonnet
 
-### P2-13 [ ] Phase 2 gate
+### P2-13 [x] Phase 2 gate
 - Goal: Playwright: seed, run clip where a person leaves the zone, log in, see the explained incident on Today, acknowledge. Run `reviewer`, tag `phase-2`.
 - Files: `frontend/e2e/thin_slice.spec.ts`, `docs/PROGRESS.md`
 - B: 11. R: R4, R30, R47

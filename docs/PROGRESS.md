@@ -1,7 +1,7 @@
 # Progress
 
 ## Current phase
-Phase 2: Core. All tasks P2-01 to P2-13 are built and committed (P2-13 is not ticked until the reviewer passes it). The Phase 2 gate review findings are fixed (below, not committed yet). Phase 1 gate passed (tag `phase-1`). P1-14 stays [~] (recorder part needs the recorder login).
+Phase 2 gate passed (P2-13, tag `phase-2`; reviewer PASS on 19 December 2026 after the fixes below). Phase 1 gate passed (tag `phase-1`). P1-14 stays [~] (recorder part needs the recorder login).
 
 ## Gate review findings fixed (18 to 19 December 2026)
 1. Token in logs: uvicorn's access log is dropped (filter in `configure_logging`) and every uvicorn command has `--no-access-log` (README, Playwright). Test `test_log_secrets.py`.
@@ -11,9 +11,10 @@ Phase 2: Core. All tasks P2-01 to P2-13 are built and committed (P2-13 is not ti
 5. Login row is locked (`FOR UPDATE`), so parallel wrong passwords cannot beat the lockout. Test `test_parallel_wrong_logins_still_lock_the_account`.
 6. `/api/v1/live` needs `incidents.view`. Test `test_live_needs_incidents_view`.
 7. Audit: the snapshot row is written in the incident's transaction and named in its audit row; refresh audits session revoke and create (no token values). Assertions added in `tests/test_vision_service.py` and `test_access.py`.
+8. Zone owner skips disabled cameras (lowest enabled camera id, as vision). Test `test_disabled_lowest_camera_is_not_the_owner`.
 
 ## Next task
-Tag Phase 2 after the reviewer passes the fixes (P2-13 ticked then), then Phase 3 (`docs/TASKS.md`).
+Phase 3: write the detailed Phase 3 tasks in `docs/TASKS.md` (only one-line items exist), then P3-01 camera wizard.
 
 ## Last done
 - Phase 2 built: Postgres 18.7 dev DB, migrations 0001 to 0006, settings registry, access (Argon2, JWT, lockout, roles), cameras, zones, rules and published versions, rule engine, vision service writing to the database, incidents API, live channel (SSE), frontend scaffold, Today screen, end-to-end thin slice (`pnpm -C frontend e2e`, screenshot `docs/benchmarks/phase2-today.png`).

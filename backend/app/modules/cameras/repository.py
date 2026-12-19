@@ -16,6 +16,11 @@ async def get_by_name(session: AsyncSession, site_id: uuid.UUID, name: str) -> C
     return await session.scalar(select(Camera).where(Camera.site_id == site_id, Camera.name == name))
 
 
+async def enabled_ids(session: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    query = select(Camera.id).where(Camera.id.in_(ids), Camera.enabled.is_(True))
+    return set((await session.scalars(query)).all())
+
+
 async def add(session: AsyncSession, camera: Camera) -> Camera:
     session.add(camera)
     await session.flush()

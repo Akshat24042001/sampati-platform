@@ -20,6 +20,11 @@ async def exists(session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID
     return await repository.get(session, site_id, camera_id) is not None
 
 
+async def enabled_ids(session: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    """The cameras among `ids` that are switched on (vision watches only these)."""
+    return await repository.enabled_ids(session, ids) if ids else set()
+
+
 async def get_by_name(session: AsyncSession, site_id: uuid.UUID, name: str) -> Camera | None:
     return await repository.get_by_name(session, site_id, name)
 
