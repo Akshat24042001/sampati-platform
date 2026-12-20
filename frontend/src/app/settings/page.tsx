@@ -1,10 +1,12 @@
 import { AppShell } from "@/components/app-shell";
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { CameraChecks } from "@/features/settings/camera-checks";
+import { t } from "@/lib/i18n";
 
 export default function SettingsPage() {
   return (
     <AppShell>
-      <PlaceholderPage title="settings.title" body="settings.placeholder" />
+      <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("settings.title")}</h1>
+      <CameraChecks />
     </AppShell>
   );
 }

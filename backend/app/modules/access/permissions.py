@@ -12,6 +12,7 @@ INCIDENTS_MARK = "incidents.mark"
 CAMERAS_MANAGE = "cameras.manage"
 CAMERAS_VIEW = "cameras.view"
 CAMERAS_EDIT = "cameras.edit"
+CAMERAS_DETECTION_VIEW = "cameras.detection_view"
 ZONES_MANAGE = "zones.manage"
 RULES_MANAGE = "rules.manage"
 SHIFTS_MANAGE = "shifts.manage"
@@ -35,6 +36,7 @@ ALL_PERMISSIONS = frozenset(
         CAMERAS_MANAGE,
         CAMERAS_VIEW,
         CAMERAS_EDIT,
+        CAMERAS_DETECTION_VIEW,
         ZONES_MANAGE,
         RULES_MANAGE,
         SHIFTS_MANAGE,

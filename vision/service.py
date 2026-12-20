@@ -96,7 +96,9 @@ async def poll_versions(
             log.exception("could not load the new version, keeping version %d", current)
 
 
-def make_runners(setup: Setup, store: Store, media: Path, detectors: DetectorFactory) -> list[CameraRunner]:
+def make_runners(
+    setup: Setup, store: Store, media: Path, detectors: DetectorFactory, detection_dir: Path | None = None
+) -> list[CameraRunner]:
     cache: dict[str, Detector] = {}
     runners: list[CameraRunner] = []
     for cam in setup.cameras:
@@ -109,7 +111,15 @@ def make_runners(setup: Setup, store: Store, media: Path, detectors: DetectorFac
             cache[cam.model] = detectors(cam.model)
         runners.append(
             CameraRunner(
-                cam, setup.site_id, zones, setup.zone_smoothing, setup.rules, store, media, cache[cam.model]
+                cam,
+                setup.site_id,
+                zones,
+                setup.zone_smoothing,
+                setup.rules,
+                store,
+                media,
+                cache[cam.model],
+                detection_dir,
             )
         )
     return runners
@@ -133,7 +143,9 @@ async def run_service(
         if site_id is None or setup is None:
             log.error("no site or no published version yet, nothing to run")
             return 1
-        runners = make_runners(setup, Store(engine, site_id), config.media_dir, detectors)
+        runners = make_runners(
+            setup, Store(engine, site_id), config.media_dir, detectors, config.detection_dir
+        )
         log.info("version %d, %d camera(s)", setup.version_number, len(runners))
         poller = asyncio.create_task(
             poll_versions(reader, site_id, runners, setup.version_number, config.poll_seconds)

@@ -2,7 +2,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import en from "@/lang/en.json";
 import type { ZoneState } from "@/features/today/types";
-import { columnsFor, GRID_SIZES, h265Blocked, pageCount, pageOf } from "./layout";
+import { columnsFor, defaultMode, detectionState, GRID_SIZES, h265Blocked, pageCount, pageOf } from "./layout";
+import { DetectionTileView } from "./detection-tile";
+import { addLines, FEED_LIMIT, incidentLines, zoneLines } from "./feed";
+import type { Incident } from "@/features/today/types";
 import { ZoneOverlay } from "./zone-overlay";
 
 const HEVC = 'video/mp4; codecs="hvc1.1.6.L120.90"';
@@ -41,5 +44,62 @@ describe("zone overlay", () => {
     const html = renderToStaticMarkup(<ZoneOverlay zones={[zone]} />);
     expect(html).toContain('points="10,20 50,20 50,80"');
     expect(html).toContain("Boiler: Empty");
+  });
+});
+
+function zone(state: ZoneState["state"], key = "z1"): ZoneState {
+  return { zone_key: key, name: "Office floor", state, polygon: [], camera_id: "c1" } as unknown as ZoneState;
+}
+
+describe("detection toggle", () => {
+  it("is on Detection for people with the permission and Video for the rest", () => {
+    expect(defaultMode(["cameras.view", "cameras.detection_view"])).toBe("detection");
+    expect(defaultMode(["cameras.view"])).toBe("video");
+  });
+});
+
+describe("detection tile", () => {
+  it("shows the picture only when it is fresh", () => {
+    expect(detectionState({ fresh: true }, false)).toBe("showing");
+    expect(detectionState(undefined, false)).toBe("checking");
+  });
+  it("says Can't see for an old frame and never renders the picture", () => {
+    expect(detectionState({ fresh: false }, false)).toBe("cantSee");
+    expect(detectionState(undefined, true)).toBe("cantSee");
+    const html = renderToStaticMarkup(<DetectionTileView name="Gate" state="cantSee" src="/x" age={60} />);
+    expect(html).toContain("Can&#x27;t see");
+    expect(html).not.toContain("<img");
+  });
+  it("shows the picture and its age when fresh", () => {
+    const html = renderToStaticMarkup(<DetectionTileView name="Gate" state="showing" src="/x" age={1.2} />);
+    expect(html).toContain("<img");
+    expect(html).toContain("checked 1 s ago");
+  });
+});
+
+describe("activity feed", () => {
+  const now = new Date(2026, 11, 20, 10, 2);
+  it("writes plain lines for new and changed zones only", () => {
+    expect(zoneLines(undefined, [zone("covered")], now)).toEqual(["10:02 Office floor: covered"]);
+    expect(zoneLines([zone("covered")], [zone("covered")], now)).toEqual([]);
+    expect(zoneLines([zone("covered")], [zone("empty")], now)).toEqual(["10:02 Office floor: empty"]);
+    expect(zoneLines([zone("empty")], [zone("unknown")], now)).toEqual(["10:02 Office floor: can't see"]);
+  });
+  it("writes a line for a new incident once", () => {
+    const incident = { id: "i1", subject_id: "z1", opened_at: new Date(2026, 11, 20, 10, 6).toISOString() } as Incident;
+    expect(incidentLines(new Set(), [incident], [zone("empty")])).toEqual(["10:06 Incident opened: Office floor."]);
+    expect(incidentLines(new Set(["i1"]), [incident], [zone("empty")])).toEqual([]);
+  });
+  it("keeps the newest on top and only the last 50", () => {
+    const texts = Array.from({ length: FEED_LIMIT + 5 }, (_, i) => `line ${i}`);
+    const lines = addLines([], texts, 0);
+    expect(lines).toHaveLength(FEED_LIMIT);
+    expect(lines[0]?.text).toBe(`line ${FEED_LIMIT + 4}`);
+    expect(addLines(lines, ["newest"], 100)[0]?.text).toBe("newest");
+  });
+  it("uses no em dashes in screen text", () => {
+    for (const text of [en.live.feedZone, en.live.feedIncident, en.live.detectionStale, en.live.checkedAgo]) {
+      expect(text).not.toContain("\u2014");
+    }
   });
 });

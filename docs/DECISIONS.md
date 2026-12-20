@@ -278,3 +278,9 @@ Rule `schedule` accepts only `always` and `every_shift` for now, and the engine 
 - Settings (`buffer.enabled`, `buffer.keep_hours`, `buffer.min_free_disk_gb`) are added to the registry; reconnect waits and timeouts reuse the `camera.*` keys. The service re-reads settings every 30 s for pruning and the camera list; a running camera keeps the timeouts it started with.
 - Pruning: age first, then oldest first while free disk is under the limit. The newest file of each camera is always kept (it may be open).
 - Not verified with a real go2rtc stream yet.
+
+## D33. Detection frames are the moving-box view (P3-05, 2026-12-20)
+- Detection frames (the exact frame the model checked, boxes burnt in, heads blurred) are the view where boxes follow people. Live video stays outline-only (blueprint 3.4), because video and detection run on different paths and boxes on video would lag.
+- Default for users with `cameras.detection_view` (Owner, Admin); Video is one click away. A frame older than the camera's read timeout plus the vision heartbeat is never shown: the tile says Can't see.
+- Frames are small JPEGs in `local/detection/` (quality and width in the registry), written by vision through a temp file and rename; the API streams them as MJPEG when the file changes. No ids, names or per-person labels are drawn.
+

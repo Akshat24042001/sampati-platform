@@ -50,6 +50,8 @@ The camera itself (name, place, address, login, stream paths, recorder channel, 
 | `detect.min_person_height` | Ignore people smaller than this share of picture height | S, C | 0.04 | 0.01 to 0.50 | A | D |
 | `detect.ignore_areas` | Shapes where people are never counted (posters, mirrors, screens) | C | none | | A | D |
 | `detect.batch_cameras` | Check several cameras in one go | S | auto | auto, off | A | I |
+| `detection.jpeg_quality` | Picture quality in the Detection view | S, C | 70 | 30 to 95 | A | I |
+| `detection.max_width` | Widest Detection view picture in pixels | S, C | 960 | 320 to 1920 | A | I |
 
 ## 3. Following people (tracking)
 

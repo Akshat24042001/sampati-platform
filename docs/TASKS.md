@@ -225,7 +225,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: go2rtc answers only on 127.0.0.1; the API refuses live video without login; H.265 message test; one camera connection while vision, buffer and two browsers watch (counted in go2rtc's stream info; checked by hand later, needs real cameras).
 - Who: Sonnet. Needs Akshat's yes to download the go2rtc binary.
 
-### P3-05 [ ] Detection view for Admins
+### P3-05 [x] Detection view for Admins
 - Goal: vision keeps the last checked frame per camera with boxes and zone outlines burnt in, heads blurred, in memory and a small file under `local/`; Admin screen shows it with the time it was checked.
 - Files: `vision/camera_runner.py`, `vision/debug_frame.py`, `backend/app/modules/cameras/router.py`, `frontend/src/features/live/detection-view.tsx`, tests
 - B: 3.4, 9. R: R48

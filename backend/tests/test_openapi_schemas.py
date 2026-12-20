@@ -9,6 +9,7 @@ from backend.app.main import app
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 STREAM_TYPE = "text/event-stream"
 IMAGE_TYPE = "image/jpeg"  # the frozen camera picture: bytes, not a JSON reply
+MJPEG_TYPE = "multipart/x-mixed-replace; boundary=frame"  # detection view stream
 JSON_TYPE = "application/json"
 
 
@@ -27,7 +28,7 @@ def test_every_route_documents_its_reply() -> None:
             if method not in HTTP_METHODS:
                 continue
             content = _success(op).get("content", {})
-            if STREAM_TYPE in content or IMAGE_TYPE in content:
+            if STREAM_TYPE in content or IMAGE_TYPE in content or MJPEG_TYPE in content:
                 continue
             schema = content.get(JSON_TYPE, {}).get("schema", {})
             assert schema and schema != {}, f"{method.upper()} {path} has no reply schema"

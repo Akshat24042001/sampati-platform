@@ -29,6 +29,10 @@ DEFAULT_MODEL = "nano"  # detect.model
 DEFAULT_HEAD_BLUR = True  # privacy.head_blur
 DEFAULT_FEET_KEPT = 200  # zone.feet_dots_kept
 KEY_FEET = "zone.feet_dots_kept"
+KEY_QUALITY = "detection.jpeg_quality"
+KEY_WIDTH = "detection.max_width"
+DEFAULT_QUALITY = 70  # detection.jpeg_quality
+DEFAULT_WIDTH = 960  # detection.max_width
 KEY_CHECKS = "camera.checks_per_second"
 KEY_SMOOTHING = "count.smoothing_seconds"
 KEY_MODEL = "detect.model"
@@ -55,6 +59,8 @@ HEALTH_KEYS = {
 }
 SETTING_KEYS = (
     KEY_CHECKS,
+    KEY_QUALITY,
+    KEY_WIDTH,
     KEY_SMOOTHING,
     KEY_MODEL,
     KEY_HEAD_BLUR,
@@ -119,6 +125,8 @@ class CameraSetup:
     reconnect_first_wait_seconds: float = DEFAULT_FIRST_WAIT_SECONDS
     reconnect_max_wait_seconds: float = DEFAULT_MAX_WAIT_SECONDS
     feet_kept: int = DEFAULT_FEET_KEPT
+    detection_quality: int = DEFAULT_QUALITY
+    detection_max_width: int = DEFAULT_WIDTH
 
 
 @dataclass(frozen=True)
@@ -260,6 +268,8 @@ def build_setup(
                 pick_setting(settings, KEY_MAX_WAIT, DEFAULT_MAX_WAIT_SECONDS, c.id)
             ),
             feet_kept=int(pick_setting(settings, KEY_FEET, DEFAULT_FEET_KEPT, c.id)),
+            detection_quality=int(pick_setting(settings, KEY_QUALITY, DEFAULT_QUALITY, c.id)),
+            detection_max_width=int(pick_setting(settings, KEY_WIDTH, DEFAULT_WIDTH, c.id)),
         )
         for c in cam_rows
     ]

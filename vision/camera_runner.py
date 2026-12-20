@@ -13,6 +13,7 @@ from contracts.rules import Firing, RuleDef
 from contracts.vision import VISION_HEARTBEAT_SECONDS, CameraHealth, ZoneCount, ZoneDef
 from vision.blur import blur_heads, save_jpeg
 from vision.clock import FakeClock
+from vision.debug_frame import DetectionWriter, detection_path
 from vision.detect.base import Detector
 from vision.health.checker import HealthChecker
 from vision.measures import MeasureInput
@@ -56,6 +57,7 @@ class CameraRunner:
         store: Store,
         media_dir: Path,
         detector: Detector,
+        detection_dir: Path | None = None,
     ) -> None:
         self.camera = camera
         self._cam_id = str(camera.camera_id)
@@ -73,6 +75,17 @@ class CameraRunner:
         self._owned = [z for z in zones if z.camera_ids[0] == self._cam_id]
         self._pipeline = Pipeline(None, self._health, detector, self._tracker, self._counters)
         self._open: set[tuple[str, str]] = set()
+        self._detection = (
+            None
+            if detection_dir is None
+            else DetectionWriter(
+                detection_path(detection_dir, camera.camera_id),
+                camera.name,
+                camera.detection_quality,
+                camera.detection_max_width,
+                camera.head_blur,
+            )
+        )
         self._last_save: datetime | None = None
         self.last_ts: datetime | None = None
         self.frames = 0
@@ -110,7 +123,13 @@ class CameraRunner:
     async def _handle(self, res: FrameResult) -> None:
         self.last_ts = res.frame.meta.ts
         self.frames += 1
+        self._show(res)
         await self._apply(res.frame.meta.ts, res.health, res.counts, res)
+
+    def _show(self, res: FrameResult) -> None:
+        """Detection view: hand the checked frame to the thread pool unless the last write still runs."""
+        if self._detection is not None:
+            self._detection.submit(res.frame.image, res.tracks, self._zones, res.counts, datetime.now())
 
     async def _apply(
         self, ts: datetime, health: CameraHealth, counts: list[ZoneCount], res: FrameResult | None

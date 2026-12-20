@@ -68,6 +68,8 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("detect.min_confidence", "float", 0.40, "SCZ", lo=0.10, hi=0.95, kind=_D),
     _d("detect.min_person_height", "float", 0.04, "SC", lo=0.01, hi=0.50, kind=_D),
     _d("detect.batch_cameras", "enum", "auto", "S", choices=("auto", "off")),
+    _d("detection.jpeg_quality", "int", 70, "SC", lo=30, hi=95),
+    _d("detection.max_width", "int", 960, "SC", lo=320, hi=1920),
     # 3. Following people (tracking). Defaults are the tracker's own (vision/track/bytetrack.py).
     _d("track.keep_lost_seconds", "float", 2.0, "SC", lo=0.5, hi=10, kind=_D),
     _d("track.start_confidence", "float", 0.7, "SC", lo=0.1, hi=0.9, kind=_D),

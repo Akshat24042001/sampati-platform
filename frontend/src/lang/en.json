@@ -93,7 +93,16 @@
   },
   "settings": {
     "title": "Settings",
-    "placeholder": "Settings will show here."
+    "placeholder": "Settings will show here.",
+    "cameraChecks": "Checks per camera",
+    "cameraChecksIntro": "How many pictures each camera checks every second. Use 5 for a demo or a danger zone. A change is used after the checking service restarts.",
+    "perSecond": "per second",
+    "save": "Save",
+    "saved": "Saved",
+    "saveFailed": "Could not save. Check the number and try again.",
+    "loadFailed": "Could not load the settings.",
+    "help": "What is this?",
+    "ownerOnly": "Only an Owner can change settings."
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
@@ -188,7 +197,17 @@
     "connecting": "Connecting",
     "lost": "Lost the picture. Reconnecting.",
     "needsH264": "This browser cannot play H.265 video. Ask your installer to set the camera's sub stream to H.264 in the camera's own settings.",
-    "zoneLine": "{name}: {state}"
+    "zoneLine": "{name}: {state}",
+    "detection": "Detection",
+    "video": "Video",
+    "viewMode": "What the tiles show",
+    "detectionAlt": "{name}: what the system checked, with boxes around people",
+    "detectionStale": "Can't see this camera right now. The last picture is too old to show.",
+    "checkedAgo": "checked {seconds} s ago",
+    "feedTitle": "What is happening",
+    "feedEmpty": "Nothing yet. Changes show here as they happen.",
+    "feedZone": "{time} {name}: {state}",
+    "feedIncident": "{time} Incident opened: {name}."
   },
   "zones": {
     "title": "Zones",

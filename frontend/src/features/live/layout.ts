@@ -32,3 +32,20 @@ export function mseSupported(): boolean {
 export function browserSupports(mime: string): boolean {
   return mseSupported() && MediaSource.isTypeSupported(mime);
 }
+
+export type ViewMode = "detection" | "video";
+export const DETECTION_PERMISSION = "cameras.detection_view";
+
+/** Detection view is the default for people who may see it; everyone else sees plain video. */
+export function defaultMode(permissions: readonly string[]): ViewMode {
+  return permissions.includes(DETECTION_PERMISSION) ? "detection" : "video";
+}
+
+/** A frame is shown only when the API says it is fresh. Unknown yet is "checking", never an old picture. */
+export type DetectionState = "checking" | "showing" | "cantSee";
+
+export function detectionState(status: { fresh: boolean } | undefined, failed: boolean): DetectionState {
+  if (failed) return "cantSee";
+  if (!status) return "checking";
+  return status.fresh ? "showing" : "cantSee";
+}
