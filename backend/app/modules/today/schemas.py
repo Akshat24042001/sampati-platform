@@ -30,6 +30,8 @@ class ZoneStateOut(BaseModel):
     polygon: list[PointOut]
     camera_id: uuid.UUID | None
     state: StateName
+    # People in the zone, smoothed, as vision last saved it. Null when the state is Unknown (never 0).
+    count: int | None = None
     # Null when the state is Unknown and nothing was ever recorded.
     since: datetime | None
     periods: list[StatePeriodOut]

@@ -37,9 +37,21 @@ BOX_COLOUR = (255, 255, 255)
 BAR_COLOUR = (20, 20, 20)
 TEXT_COLOUR = (255, 255, 255)
 ZONE_FILL_ALPHA = 0.22
-BAR_HEIGHT = 26
+STATE_WORDS: dict[ZoneState, str] = {
+    ZoneState.COVERED: "Covered",
+    ZoneState.SHORT: "Short",
+    ZoneState.EMPTY: "Empty",
+    ZoneState.OVER_LIMIT: "Too many",
+    ZoneState.UNKNOWN: "Can't see",
+    ZoneState.OFF: "Off",
+}
 FONT = cv2.FONT_HERSHEY_SIMPLEX
-FONT_SCALE = 0.5
+# Sizes are for a frame this wide; text and lines grow with the frame so they read at tile size.
+REFERENCE_WIDTH = 640
+BAR_HEIGHT = 40
+BAR_FONT = 0.9
+LABEL_FONT = 0.8
+LINE_WIDTH = 3
 
 
 def detection_path(directory: Path, camera_id: object) -> Path:
@@ -50,10 +62,29 @@ def _px(points: Sequence[tuple[float, float]], width: int, height: int) -> NDArr
     return np.array([(round(x * width), round(y * height)) for x, y in points], dtype=np.int32)
 
 
-def _count_text(zone: ZoneDef, count: ZoneCount | None) -> str:
+def _label(zone: ZoneDef, count: ZoneCount | None) -> str:
     if count is None or count.count is None:
-        return f"{zone.name}: can't see"
-    return f"{zone.name}: {count.count}"
+        return f"{zone.name}: {STATE_WORDS[ZoneState.UNKNOWN]}"
+    people = "1 person" if count.count == 1 else f"{count.count} people"
+    return f"{zone.name}: {people}, {STATE_WORDS[count.state]}"
+
+
+def _tag(
+    img: NDArray[np.uint8],
+    text: str,
+    origin: tuple[int, int],
+    size: float,
+    colour: tuple[int, int, int],
+    line: int,
+) -> None:
+    """White text on a dark box, with a dot in the state colour, so it reads on any tint."""
+    (w, h), _ = cv2.getTextSize(text, FONT, size, line)
+    pad = max(4, round(h * 0.4))
+    dot = h // 2 + 1
+    x, y = origin
+    cv2.rectangle(img, (x - pad, y - h - pad), (x + dot * 2 + pad * 2 + w, y + pad), BAR_COLOUR, -1)
+    cv2.circle(img, (x + dot, y - h // 2), dot, colour, -1, cv2.LINE_AA)
+    cv2.putText(img, text, (x + dot * 2 + pad, y), FONT, size, TEXT_COLOUR, line, cv2.LINE_AA)
 
 
 def render(
@@ -72,29 +103,53 @@ def render(
         height = max(1, round(height * max_width / width))
         width = max_width
         image = np.asarray(cv2.resize(image, (width, height), interpolation=cv2.INTER_AREA), dtype=np.uint8)
+    scale = max(1.0, width / REFERENCE_WIDTH)
+    line = max(1, round(LINE_WIDTH * scale))
+    bar = round(BAR_HEIGHT * scale)
     boxes: list[Box] = [t.box for t in tracks]
     out = blur_heads(image, boxes) if blur else image.copy()
     by_zone = {c.zone_id: c for c in counts}
+
+    def state_of(zone: ZoneDef) -> ZoneState:
+        return by_zone[zone.zone_id].state if zone.zone_id in by_zone else ZoneState.UNKNOWN
+
+    polys = [_px([(p.x, p.y) for p in z.polygon], width, height) for z in zones]
     layer = out.copy()
-    for zone in zones:
-        state = by_zone[zone.zone_id].state if zone.zone_id in by_zone else ZoneState.UNKNOWN
-        cv2.fillPoly(layer, [_px([(p.x, p.y) for p in zone.polygon], width, height)], STATE_COLOURS[state])
+    for zone, poly in zip(zones, polys, strict=True):
+        cv2.fillPoly(layer, [poly], STATE_COLOURS[state_of(zone)])
     out = np.asarray(cv2.addWeighted(layer, ZONE_FILL_ALPHA, out, 1 - ZONE_FILL_ALPHA, 0), dtype=np.uint8)
-    for zone in zones:
-        state = by_zone[zone.zone_id].state if zone.zone_id in by_zone else ZoneState.UNKNOWN
-        poly = _px([(p.x, p.y) for p in zone.polygon], width, height)
-        cv2.polylines(out, [poly], True, STATE_COLOURS[state], 2)
+    for zone, poly in zip(zones, polys, strict=True):
+        cv2.polylines(out, [poly], True, STATE_COLOURS[state_of(zone)], line)
     for box in boxes:
-        cv2.rectangle(
-            out,
+        corners = (
             (round(box.x1 * width), round(box.y1 * height)),
             (round(box.x2 * width), round(box.y2 * height)),
-            BOX_COLOUR,
-            2,
         )
-    cv2.rectangle(out, (0, 0), (width, BAR_HEIGHT), BAR_COLOUR, -1)
-    parts = [camera_name, when.strftime("%H:%M:%S"), *(_count_text(z, by_zone.get(z.zone_id)) for z in zones)]
-    cv2.putText(out, "   ".join(parts), (6, BAR_HEIGHT - 8), FONT, FONT_SCALE, TEXT_COLOUR, 1, cv2.LINE_AA)
+        cv2.rectangle(out, corners[0], corners[1], BOX_COLOUR, line)
+    for zone, poly in zip(zones, polys, strict=True):
+        x = int(min(max(poly[:, 0].min() + 6 * scale, 4), width * 0.4))
+        y = int(min(max(poly[:, 1].min() + 28 * scale, bar + 24 * scale), height - 6))
+        _tag(
+            out,
+            _label(zone, by_zone.get(zone.zone_id)),
+            (x, y),
+            LABEL_FONT * scale * 0.6,
+            STATE_COLOURS[state_of(zone)],
+            max(1, line - 1),
+        )
+    cv2.rectangle(out, (0, 0), (width, bar), BAR_COLOUR, -1)
+    people = "   ".join(_label(z, by_zone.get(z.zone_id)) for z in zones)
+    head = f"{camera_name}   {when.strftime('%H:%M:%S')}   {people}"
+    cv2.putText(
+        out,
+        head,
+        (8, bar - round(11 * scale)),
+        FONT,
+        BAR_FONT * scale * 0.6,
+        TEXT_COLOUR,
+        max(1, line - 1),
+        cv2.LINE_AA,
+    )
     return out
 
 

@@ -18,7 +18,12 @@ from backend.app.modules.today.service import day_start
 from backend.app.modules.zones import service as zones
 from backend.tests.appclient import Env, run
 from backend.tests.incident_helpers import vision_url
-from contracts.db.tables import camera_health_periods, vision_watermarks, zone_state_periods
+from contracts.db.tables import (
+    camera_health_periods,
+    vision_watermarks,
+    zone_samples,
+    zone_state_periods,
+)
 from contracts.vision import ZoneDef
 from tools.seed_demo import ACTOR, FULL_VIEW, ZONE_KEY, ensure_site, seed
 
@@ -162,6 +167,34 @@ def test_healthy_camera_without_watermark_is_unknown(fresh_db: str) -> None:
             seen_seconds_ago=None,
         )
         assert _only_zone(await _get(env))["state"] == "unknown"
+
+    run(fresh_db, scenario)
+
+
+def test_zone_shows_the_latest_count_and_unknown_has_none(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        ids = await seed(fresh_db)
+        site, camera = uuid.UUID(ids["site"]), uuid.UUID(ids["camera"])
+        await _write(fresh_db, site, camera, healthy=True, state="covered")
+        engine = create_async_engine(vision_url(fresh_db))
+        async with engine.begin() as conn:
+            for minutes, count in ((3, 1), (1, 2)):
+                ts = datetime.now(UTC) - timedelta(minutes=minutes)
+                await conn.execute(
+                    insert(zone_samples).values(
+                        site_id=site, zone_key=ZONE_KEY, ts=ts, count=count, state="covered"
+                    )
+                )
+        await engine.dispose()
+        assert _only_zone(await _get(env))["count"] == 2
+
+    run(fresh_db, scenario)
+
+
+def test_unknown_zone_has_no_count(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        await seed(fresh_db)
+        assert _only_zone(await _get(env))["count"] is None
 
     run(fresh_db, scenario)
 

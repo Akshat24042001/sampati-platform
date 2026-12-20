@@ -87,6 +87,7 @@ class CameraRunner:
             )
         )
         self._last_save: datetime | None = None
+        self._last_counts: dict[str, int | None] = {}
         self.last_ts: datetime | None = None
         self.frames = 0
 
@@ -161,7 +162,9 @@ class CameraRunner:
             zc = zone_counts[zone.zone_id]
             key = uuid.UUID(zone.zone_id)
             await self._store.zone_state(key, ts, zc.state.value)
-            if save:
+            changed = self._last_counts.get(zone.zone_id, -1) != zc.count
+            self._last_counts[zone.zone_id] = zc.count
+            if save or changed:  # a change is saved at once, so screens show the count as it moves
                 await self._store.zone_sample(key, ts, zc.count, zc.state.value)
         if save:
             self._last_save = ts

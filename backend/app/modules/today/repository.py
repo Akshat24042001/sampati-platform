@@ -10,7 +10,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.site_models import Site
-from contracts.db.tables import camera_health_periods, vision_watermarks, zone_state_periods
+from contracts.db.tables import camera_health_periods, vision_watermarks, zone_samples, zone_state_periods
 
 
 async def state_periods(
@@ -42,3 +42,17 @@ async def last_seen(session: AsyncSession, site_id: uuid.UUID) -> dict[uuid.UUID
 
 async def site_timezone(session: AsyncSession, site_id: uuid.UUID) -> str | None:
     return await session.scalar(select(Site.timezone).where(Site.id == site_id))
+
+
+async def latest_counts(
+    session: AsyncSession, site_id: uuid.UUID, since: datetime
+) -> dict[uuid.UUID, int | None]:
+    """The newest saved count per zone since `since` (vision saves one when the count changes)."""
+    t = zone_samples.c
+    query = (
+        select(t.zone_key, t.count)
+        .where(t.site_id == site_id, t.ts >= since)
+        .distinct(t.zone_key)
+        .order_by(t.zone_key, t.ts.desc())
+    )
+    return dict((await session.execute(query)).tuples().all())

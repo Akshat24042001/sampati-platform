@@ -2,9 +2,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import en from "@/lang/en.json";
 import type { ZoneState } from "@/features/today/types";
-import { columnsFor, defaultMode, detectionState, GRID_SIZES, h265Blocked, pageCount, pageOf } from "./layout";
+import { columnsFor, defaultMode, detectionState, GRID_CHOICES, GRID_SIZES, h265Blocked, pageCount, pageOf, resolveGrid } from "./layout";
 import { DetectionTileView } from "./detection-tile";
-import { addLines, FEED_LIMIT, incidentLines, zoneLines } from "./feed";
+import { addLines, FEED_LIMIT, incidentLines, ruleSeconds, secondsLeft, zoneLines, type Rule } from "./feed";
+import { ActivityFeed, NowCards } from "./activity-feed";
+import { renderToString } from "react-dom/server";
 import type { Incident } from "@/features/today/types";
 import { ZoneOverlay } from "./zone-overlay";
 
@@ -77,18 +79,61 @@ describe("detection tile", () => {
   });
 });
 
-describe("activity feed", () => {
-  const now = new Date(2026, 11, 20, 10, 2);
-  it("writes plain lines for new and changed zones only", () => {
-    expect(zoneLines(undefined, [zone("covered")], now)).toEqual(["10:02 Office floor: covered"]);
-    expect(zoneLines([zone("covered")], [zone("covered")], now)).toEqual([]);
-    expect(zoneLines([zone("covered")], [zone("empty")], now)).toEqual(["10:02 Office floor: empty"]);
-    expect(zoneLines([zone("empty")], [zone("unknown")], now)).toEqual(["10:02 Office floor: can't see"]);
+const RULE = {
+  rule_key: "r1", name: "Nobody on the office floor", measure: "people_in_zone", zone_ids: ["z1"],
+  compare: "lt", value: 1, for_seconds: 28, severity: "high",
+} as Rule;
+
+describe("auto layout", () => {
+  it("is the default choice and sizes itself from the camera count", () => {
+    expect(GRID_CHOICES[0]).toBe("auto");
+    expect([0, 1, 2, 4, 5, 9].map((n) => resolveGrid("auto", n))).toEqual([1, 1, 4, 4, 9, 9]);
+    expect(resolveGrid(4, 1)).toBe(4);
   });
-  it("writes a line for a new incident once", () => {
-    const incident = { id: "i1", subject_id: "z1", opened_at: new Date(2026, 11, 20, 10, 6).toISOString() } as Incident;
-    expect(incidentLines(new Set(), [incident], [zone("empty")])).toEqual(["10:06 Incident opened: Office floor."]);
-    expect(incidentLines(new Set(["i1"]), [incident], [zone("empty")])).toEqual([]);
+});
+
+describe("countdown", () => {
+  const since = new Date(2026, 11, 20, 12, 32, 0).toISOString();
+  const empty = { ...zone("empty"), since } as ZoneState;
+  it("uses the rule seconds only while the zone is not fine", () => {
+    expect(ruleSeconds([RULE], empty)).toBe(28);
+    expect(ruleSeconds([RULE], zone("covered"))).toBeNull();
+    expect(ruleSeconds([], empty)).toBeNull();
+  });
+  it("ticks down and stops at zero", () => {
+    const start = new Date(since).getTime();
+    expect(secondsLeft(28, since, start)).toBe(28);
+    expect(secondsLeft(28, since, start + 10_000)).toBe(18);
+    expect(secondsLeft(28, since, start + 60_000)).toBe(0);
+  });
+  it("shows the countdown in the Now card", () => {
+    const html = renderToStaticMarkup(<NowCards zones={[empty]} rules={[RULE]} />);
+    expect(html).toContain("Now");
+    expect(html).toContain("Office floor");
+    expect(html).toMatch(/Alert (in \d+ s|is due)/);
+  });
+});
+
+describe("selected buttons", () => {
+  it("the feed renders and the grid choices are named", () => {
+    expect(en.live.gridAuto).toBe("Auto");
+    expect(renderToStaticMarkup(<ActivityFeed lines={[{ id: 1, text: "10:02 Office floor: covered" }]} zones={[]} rules={[]} />)).toContain("10:02 Office floor: covered");
+  });
+});
+
+describe("activity feed", () => {
+  const now = new Date(2026, 11, 20, 12, 31);
+  const two = { ...zone("covered"), count: 2 } as ZoneState;
+  it("writes people count, state and the alert countdown", () => {
+    expect(zoneLines(undefined, [two], [RULE], now)).toEqual(["12:31 Office floor: 2 people, covered"]);
+    expect(zoneLines([two], [zone("empty")], [RULE], now)).toEqual(["12:31 Office floor: empty, alert in 28 s"]);
+    expect(zoneLines([two], [two], [RULE], now)).toEqual([]);
+    expect(zoneLines([zone("empty")], [zone("unknown")], [], now)).toEqual(["12:31 Office floor: can't see"]);
+  });
+  it("writes a line for a new incident once, named after its rule", () => {
+    const incident = { id: "i1", rule_key: "r1", subject_id: "z1", opened_at: new Date(2026, 11, 20, 12, 33).toISOString() } as Incident;
+    expect(incidentLines(new Set(), [incident], [RULE], [zone("empty")])).toEqual(["12:33 Alert: Nobody on the office floor"]);
+    expect(incidentLines(new Set(["i1"]), [incident], [RULE], [zone("empty")])).toEqual([]);
   });
   it("keeps the newest on top and only the last 50", () => {
     const texts = Array.from({ length: FEED_LIMIT + 5 }, (_, i) => `line ${i}`);
@@ -98,8 +143,23 @@ describe("activity feed", () => {
     expect(addLines(lines, ["newest"], 100)[0]?.text).toBe("newest");
   });
   it("uses no em dashes in screen text", () => {
-    for (const text of [en.live.feedZone, en.live.feedIncident, en.live.detectionStale, en.live.checkedAgo]) {
+    for (const text of [en.live.feedZone, en.live.feedIncident, en.live.detectionStale, en.live.checkedAgo, en.live.alertCountdown]) {
       expect(text).not.toContain("\u2014");
     }
+  });
+});
+
+describe("open alerts", () => {
+  const opened = new Date(2026, 11, 20, 12, 30).toISOString();
+  const incident = { id: "i1", rule_key: "r1", subject_id: "z1", status: "open", opened_at: opened } as Incident;
+  const empty = { ...zone("empty"), since: opened } as ZoneState;
+  it("the Now card says the alert is open instead of counting down", () => {
+    const html = renderToString(<NowCards zones={[empty]} rules={[RULE]} incidents={[incident]} />);
+    expect(html).toContain("Alert open since 12:30");
+    expect(html).not.toContain("Alert is due");
+    expect(html).not.toMatch(/Alert in \d+ s/);
+  });
+  it("on load an open incident becomes a feed line with its real time", () => {
+    expect(incidentLines(new Set(), [incident], [RULE], [empty])).toEqual(["12:30 Alert: Nobody on the office floor"]);
   });
 });

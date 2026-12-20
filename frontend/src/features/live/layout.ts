@@ -1,7 +1,18 @@
 /** Grid sizes the Live screen offers, and the pure helpers behind them. */
 export const GRID_SIZES = [1, 4, 9] as const;
 export type GridSize = (typeof GRID_SIZES)[number];
-export const DEFAULT_GRID: GridSize = 4;
+export type GridChoice = "auto" | GridSize;
+export const GRID_CHOICES: readonly GridChoice[] = ["auto", ...GRID_SIZES];
+export const DEFAULT_GRID: GridChoice = "auto";
+
+const AUTO_SMALL = 4;
+
+/** Auto: 1 camera fills the width, 2 to 4 make 2x2, more make 3x3. */
+export function resolveGrid(choice: GridChoice, cameras: number): GridSize {
+  if (choice !== "auto") return choice;
+  if (cameras <= 1) return 1;
+  return cameras <= AUTO_SMALL ? 4 : 9;
+}
 
 /** Columns for a grid: 1 -> 1, 4 -> 2, 9 -> 3. */
 export function columnsFor(size: GridSize): number {

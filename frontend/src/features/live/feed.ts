@@ -1,8 +1,14 @@
-import { tf } from "@/lib/i18n";
+import { t, tf } from "@/lib/i18n";
 import { stateLabel } from "@/features/today/format";
 import type { Incident, ZoneState } from "@/features/today/types";
+import type { components } from "@/lib/api-types";
+
+export type Rule = components["schemas"]["RuleOut"];
 
 export const FEED_LIMIT = 50;
+const PEOPLE_MEASURE = "people_in_zone";
+const COUNTING_DOWN = new Set(["short", "empty", "over_limit"]);
+const MS_PER_SECOND = 1000;
 
 export interface FeedLine {
   id: number;
@@ -15,22 +21,49 @@ function hhmm(date: Date): string {
   return `${String(date.getHours()).padStart(TWO_DIGITS, "0")}:${String(date.getMinutes()).padStart(TWO_DIGITS, "0")}`;
 }
 
-/** One line for each zone whose state is new or changed since the last look. */
-export function zoneLines(prev: ZoneState[] | undefined, next: ZoneState[], now: Date): string[] {
-  const before = new Map((prev ?? []).map((z) => [z.zone_key, z.state]));
-  return next
-    .filter((z) => before.get(z.zone_key) !== z.state)
-    .map((z) => tf("live.feedZone", { time: hhmm(now), name: z.name, state: stateLabel(z.state).toLowerCase() }));
+/** "1 person" or "2 people"; nothing when the count is not known. */
+export function peopleText(count: number | null | undefined): string | null {
+  if (count === null || count === undefined) return null;
+  return count === 1 ? t("live.onePerson") : tf("live.people", { count });
 }
 
-/** One line for each incident not seen before. */
-export function incidentLines(known: Set<string>, incidents: Incident[], zones: ZoneState[]): string[] {
-  const names = new Map(zones.map((z) => [z.zone_key, z.name]));
+/** Seconds the rule waits before it alerts for this zone, or null when no rule watches it or it is fine. */
+export function ruleSeconds(rules: Rule[], zone: ZoneState): number | null {
+  if (!COUNTING_DOWN.has(zone.state)) return null;
+  const rule = rules.find((r) => r.measure === PEOPLE_MEASURE && r.zone_ids.includes(zone.zone_key));
+  return rule ? rule.for_seconds : null;
+}
+
+/** Seconds left before the alert, counted from when the zone entered its state. Never below 0. */
+export function secondsLeft(forSeconds: number, since: string | null, nowMs: number): number {
+  const started = since ? new Date(since).getTime() : nowMs;
+  return Math.max(0, Math.ceil(forSeconds - (nowMs - started) / MS_PER_SECOND));
+}
+
+function what(zone: ZoneState, rules: Rule[]): string {
+  const people = zone.state === "empty" ? null : peopleText(zone.count);
+  const seconds = ruleSeconds(rules, zone);
+  const parts = [people, stateLabel(zone.state).toLowerCase(), seconds === null ? null : tf("live.alertIn", { seconds })];
+  return parts.filter((p): p is string => p !== null).join(", ");
+}
+
+/** One line for each zone whose state or people count is new or changed since the last look. */
+export function zoneLines(prev: ZoneState[] | undefined, next: ZoneState[], rules: Rule[], now: Date): string[] {
+  const before = new Map((prev ?? []).map((z) => [z.zone_key, `${z.state}/${z.count ?? ""}`]));
+  return next
+    .filter((z) => before.get(z.zone_key) !== `${z.state}/${z.count ?? ""}`)
+    .map((z) => tf("live.feedZone", { time: hhmm(now), name: z.name, what: what(z, rules) }));
+}
+
+/** One line for each incident not seen before, named after its rule. */
+export function incidentLines(known: Set<string>, incidents: Incident[], rules: Rule[], zones: ZoneState[]): string[] {
   return incidents
     .filter((i) => !known.has(i.id))
-    .map((i) =>
-      tf("live.feedIncident", { time: hhmm(new Date(i.opened_at)), name: names.get(i.subject_id) ?? "" }).replace(": .", "."),
-    );
+    .map((i) => {
+      const name =
+        rules.find((r) => r.rule_key === i.rule_key)?.name ?? zones.find((z) => z.zone_key === i.subject_id)?.name ?? "";
+      return tf("live.feedIncident", { time: hhmm(new Date(i.opened_at)), name });
+    });
 }
 
 /** New lines go on top; only the newest FEED_LIMIT stay. */

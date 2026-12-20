@@ -72,6 +72,7 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
         by_zone.setdefault(zone_key, []).append(
             StatePeriodOut(state=state, started_at=started, ended_at=ended)  # type: ignore[arg-type]
         )
+    counts = await repository.latest_counts(session, site_id, start)
     out: list[ZoneStateOut] = []
     for zone in await zones.list_for_version(session, version.id):
         periods = by_zone.get(zone.zone_key, [])
@@ -79,6 +80,7 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
         owner = await zones.owner_camera_id(session, zone.id)
         seen = owner is not None and owner in healthy
         trusted = open_period is not None and seen
+        state = open_period.state if trusted and open_period else UNKNOWN
         out.append(
             ZoneStateOut(
                 zone_key=zone.zone_key,
@@ -87,7 +89,8 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
                 max_people=zone.max_people,
                 polygon=[PointOut(x=p["x"], y=p["y"]) for p in zone.polygon],
                 camera_id=owner,
-                state=open_period.state if trusted and open_period else UNKNOWN,
+                state=state,
+                count=None if state == UNKNOWN else counts.get(zone.zone_key),
                 since=open_period.started_at if open_period else None,
                 periods=periods,
             )

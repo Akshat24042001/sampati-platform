@@ -22,6 +22,7 @@ from backend.app.modules.live.hub import make_hub
 from backend.app.modules.live.router import router as live_router
 from backend.app.modules.live_video.router import router as live_video_router
 from backend.app.modules.logs.router import router as logs_router
+from backend.app.modules.rules.router import router as rules_router
 from backend.app.modules.settings.router import router as settings_router
 from backend.app.modules.today.router import router as today_router
 from backend.app.modules.zones.router import router as zones_router
@@ -66,6 +67,7 @@ def create_app(live_database: str | None = None) -> FastAPI:
     app.include_router(detection_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(live_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(live_video_router, prefix=API_PREFIX)
+    app.include_router(rules_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(today_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(zones_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     if get_settings().serve_ui:

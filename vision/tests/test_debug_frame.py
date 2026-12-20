@@ -38,7 +38,7 @@ def test_head_pixels_differ_from_the_source_and_the_bar_is_drawn() -> None:
     out = render(image, [_track()], [_zone()], [_count(ZoneState.COVERED, 1)], "Gate", NOW, max_width=400)
     assert out.shape == image.shape
     # inside the head area, away from the box outline and the top bar
-    head = (slice(45, 52), slice(110, 190))
+    head = (slice(45, 52), slice(110, 150))
     assert not np.array_equal(out[head], image[head])
     assert len({tuple(p) for p in out[head].reshape(-1, 3)}) <= 16
     assert not np.array_equal(out[:20], image[:20])  # the top bar
@@ -58,7 +58,7 @@ def test_written_file_has_a_blurred_head(tmp_path: Path) -> None:
     bgr = cv2.imdecode(np.fromfile(path, dtype=np.uint8), cv2.IMREAD_COLOR)
     assert bgr is not None
     decoded = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-    head = (slice(45, 52), slice(110, 190))
+    head = (slice(45, 52), slice(110, 150))
     assert decoded.shape == image.shape
     assert not np.array_equal(decoded[head], image[head])
     # Blocks are flat: the head area is far smoother than the noisy source.
