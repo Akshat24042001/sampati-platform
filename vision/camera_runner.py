@@ -109,8 +109,8 @@ class CameraRunner:
         self._open |= await self._store.open_incidents()
 
     async def process(self, frame: Frame) -> None:
-        """Live: one frame from a source the caller reads."""
-        await self._handle(self._pipeline.step(frame))
+        """Live: one frame. The check runs in a thread so other cameras keep going."""
+        await self._handle(await asyncio.to_thread(self._pipeline.step, frame))
 
     async def tick(self, now: datetime) -> None:
         """Live: no frame arrived. The camera goes Unknown, its zones Unknown; the watermark stays put."""

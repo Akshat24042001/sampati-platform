@@ -30,6 +30,7 @@ from vision.config import ROOT_DIR, VisionConfig, load_config
 from vision.detect.base import Detector
 from vision.live_loop import go2rtc_url, run_live
 from vision.setup_reader import Setup, SetupReader
+from vision.sources.latest import LatestFrameSource
 from vision.sources.pyav_source import PyAVSource
 from vision.store import Store
 
@@ -63,13 +64,16 @@ async def play_live(runner: CameraRunner, config: VisionConfig) -> None:
     cam = runner.camera
     url = go2rtc_url(config.go2rtc_host, config.go2rtc_rtsp_port, str(cam.camera_id))
 
-    def factory() -> PyAVSource:
-        return PyAVSource(
-            url,
-            str(cam.camera_id),
-            cam.checks_per_second,
-            open_timeout_s=cam.connect_timeout_seconds,
-            read_timeout_s=cam.read_timeout_seconds,
+    def factory() -> LatestFrameSource:
+        # Drained by its own thread so slow checks skip frames instead of losing the connection.
+        return LatestFrameSource(
+            PyAVSource(
+                url,
+                str(cam.camera_id),
+                cam.checks_per_second,
+                open_timeout_s=cam.connect_timeout_seconds,
+                read_timeout_s=cam.read_timeout_seconds,
+            )
         )
 
     await run_live(runner, factory, SystemClock())
