@@ -24,6 +24,8 @@ second window (it asks for the password):
 .venv/Scripts/python -m backend.app.modules.access.cli create-owner --username YOURNAME
 ```
 
+Local buffer: `python -m buffer.service` (also started by `tools/start.py`) copies each enabled camera from go2rtc into one-minute `.mkv` files in `local/buffer/<camera id>/`, keeps `buffer.keep_hours` and frees the oldest when disk is under `buffer.min_free_disk_gb`. Runs apart from vision.
+
 Options: `--port N`, `--build` (rebuild the screens after a code change), `--no-demo`, `--no-vision`.
 The detection model `models/rfdetr-nano.onnx` must be present (see "Re-exporting the detection model").
 

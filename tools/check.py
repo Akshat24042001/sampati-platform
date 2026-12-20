@@ -17,7 +17,7 @@ TAIL_LINES = 25
 CHECKS: list[tuple[str, list[str]]] = [
     ("ruff check", [PY, "-m", "ruff", "check", "."]),
     ("ruff format", [PY, "-m", "ruff", "format", "--check", "."]),
-    ("mypy", [PY, "-m", "mypy", "contracts", "vision", "backend", "tools", "tests"]),
+    ("mypy", [PY, "-m", "mypy", "contracts", "buffer", "vision", "backend", "tools", "tests"]),
     (
         "import-linter",
         [PY, "-c", "import sys; from importlinter.cli import lint_imports_command as m; sys.exit(m())"],

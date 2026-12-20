@@ -1,8 +1,8 @@
 """Start the whole platform on this PC with one command. Never prints passwords.
 
 Steps: make local/dev.env if missing, start the database (Docker), run migrations, add the demo data,
-build the screens if needed, then run the API (serving the screens) and the vision service together.
-Ctrl+C stops both.
+build the screens if needed, then run the API (serving the screens), go2rtc, the vision service and
+the local buffer together. Ctrl+C stops them all.
 Usage: .venv/Scripts/python tools/start.py [--port 8000] [--build] [--no-demo] [--no-vision]
 """
 
@@ -117,6 +117,7 @@ def run_services(port: int, with_vision: bool) -> int:
         children.append(go2rtc)
     if with_vision:
         children.append(subprocess.Popen([PY, "-m", "vision.service"], cwd=ROOT, env=env))
+    children.append(subprocess.Popen([PY, "-m", "buffer.service"], cwd=ROOT, env=env))
     logger.info("Sampati is starting at http://127.0.0.1:%d  (Ctrl+C stops it)", port)
     logger.info(
         "First time? Make your login in another window: "

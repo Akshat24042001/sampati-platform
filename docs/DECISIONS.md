@@ -271,3 +271,10 @@ Rule `schedule` accepts only `always` and `every_shift` for now, and the engine 
 - Relay: `WS /api/v1/cameras/{id}/live?token=` checks login and `cameras.view` before accepting, then passes go2rtc's MSE messages through unchanged. New package `websockets` 17.4 (BSD-3-Clause) is the WebSocket client and server layer. The browser plays H.265 only if it supports it; otherwise the tile asks for H.264 on the sub stream and no camera setting is changed.
 - `GET /zones/states` now also returns each zone's `polygon` (0 to 1 fractions) and `camera_id`, so the Live screen can draw outlines.
 - Not yet checked: one camera connection while vision, buffer and two browsers watch (needs real cameras; checked by hand later).
+
+## D32. Local buffer (P3-08, 2026-12-19)
+- `buffer/` is its own process (`python -m buffer.service`, fourth child of `tools/start.py`, also with `--no-vision`). It reads each enabled rtsp camera from go2rtc (no login), stream copy through PyAV, and uses the vision database role to read cameras (not passwords) and settings. It never imports `vision` or `backend` (import-linter contract); shared types are in `contracts/buffer.py`.
+- Files are Matroska (`.mkv`), not MP4: a plain MP4 has no index until it is closed, so a crash or power cut leaves an unplayable file; MKV stays playable. Cut on the first key frame at or after 60 s.
+- Settings (`buffer.enabled`, `buffer.keep_hours`, `buffer.min_free_disk_gb`) are added to the registry; reconnect waits and timeouts reuse the `camera.*` keys. The service re-reads settings every 30 s for pruning and the camera list; a running camera keeps the timeouts it started with.
+- Pruning: age first, then oldest first while free disk is under the limit. The newest file of each camera is always kept (it may be open).
+- Not verified with a real go2rtc stream yet.

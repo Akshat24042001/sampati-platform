@@ -239,7 +239,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: draw, move a corner, delete, save to draft; a shape with crossing lines is refused with a plain reason; Vitest for the editor; vision picks up the published shape after a restart (hot reload is P4-05).
 - Who: Sonnet
 
-### P3-08 [ ] Local buffer
+### P3-08 [x] Local buffer
 - Goal: a separate `buffer` process copies each sub stream (from go2rtc) into one-minute files with no re-encode, keeps a set number of hours (registry), and deletes the oldest first when free disk falls under a registry limit.
 - Files: `buffer/*`, `contracts/buffer.py`, `tools/start.py`, tests
 - B: 3.5. R: R54

@@ -4,6 +4,7 @@ root_packages =
     contracts
     vision
     backend
+    buffer
 include_external_packages = True
 
 [importlinter:contract:vision-not-backend]
@@ -32,4 +33,14 @@ source_modules =
     backend
 forbidden_modules =
     vision
+allow_indirect_imports = False
+
+[importlinter:contract:buffer-isolated]
+name = buffer must not import vision or backend
+type = forbidden
+source_modules =
+    buffer
+forbidden_modules =
+    vision
+    backend
 allow_indirect_imports = False

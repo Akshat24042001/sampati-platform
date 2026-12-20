@@ -91,6 +91,10 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("health.moved_seconds", "int", 60, "SC", lo=10, hi=1800, kind=_D),
     _d("health.recover_seconds", "int", 5, "SC", lo=1, hi=120, kind=_D),
     _d("health.alert_after_seconds", "int", 60, "SC", lo=10, hi=3600),
+    # 10. Local buffer (blueprint 3.5)
+    _d("buffer.enabled", "bool", True, "SC"),
+    _d("buffer.keep_hours", "int", 24, "S", lo=1, hi=168),
+    _d("buffer.min_free_disk_gb", "int", 20, "S", lo=5, hi=500),
     # 12. Access (Owner only)
     _d("access.session_minutes", "int", 30, "S", lo=5, hi=480, perm="owner"),
     _d("access.token_minutes", "int", 15, "S", lo=5, hi=60, perm="owner"),

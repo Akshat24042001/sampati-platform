@@ -44,6 +44,7 @@ vision = [
 packages = [
     "contracts",
     "contracts.db",
+    "buffer",
     "vision",
     "vision.sources",
     "vision.track",
@@ -86,5 +87,5 @@ module = ["asyncpg", "asyncpg.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-testpaths = ["contracts", "vision", "backend", "tools", "tests"]
+testpaths = ["contracts", "buffer", "vision", "backend", "tools", "tests"]
 pythonpath = ["."]
