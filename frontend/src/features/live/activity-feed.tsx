@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { t, tf } from "@/lib/i18n";
 import { clock, stateLabel } from "@/features/today/format";
 import type { Incident, ZoneState } from "@/features/today/types";
-import { addLines, incidentLines, peopleText, ruleSeconds, secondsLeft, zoneLines, type FeedLine, type Rule } from "./feed";
+import { addLines, incidentEntries, peopleText, ruleSeconds, secondsLeft, zoneLines, type FeedEntry, type FeedLine, type Rule } from "./feed";
 
 const TICK_MS = 1000;
 
@@ -35,17 +35,18 @@ export function useActivityFeed(
 
   useEffect(() => {
     if (!zones) return;
-    const texts = zoneLines(prevZones.current, zones, rules, new Date());
+    const now = new Date();
+    const entries: FeedEntry[] = zoneLines(prevZones.current, zones, rules, now).map((text) => ({ text, at: now.getTime() }));
     prevZones.current = zones;
     if (incidents) {
-      // First load: every open alert becomes a line with its real time, oldest first so the newest ends on top.
+      // Every alert not seen yet becomes a line at its real time; addLines puts all lines in time order.
       const seen = known.current ?? new Set<string>();
-      texts.unshift(...incidentLines(seen, [...incidents].reverse(), rules, zones));
+      entries.push(...incidentEntries(seen, incidents, rules, zones));
       known.current = new Set(incidents.map((i) => i.id));
     }
-    if (texts.length === 0) return;
-    setLines((old) => addLines(old, texts, nextId.current));
-    nextId.current += texts.length;
+    if (entries.length === 0) return;
+    setLines((old) => addLines(old, entries, nextId.current));
+    nextId.current += entries.length;
   }, [zones, incidents, rules]);
 
   return lines;

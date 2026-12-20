@@ -117,7 +117,7 @@ describe("countdown", () => {
 describe("selected buttons", () => {
   it("the feed renders and the grid choices are named", () => {
     expect(en.live.gridAuto).toBe("Auto");
-    expect(renderToStaticMarkup(<ActivityFeed lines={[{ id: 1, text: "10:02 Office floor: covered" }]} zones={[]} rules={[]} />)).toContain("10:02 Office floor: covered");
+    expect(renderToStaticMarkup(<ActivityFeed lines={[{ id: 1, text: "10:02 Office floor: covered", at: 0 }]} zones={[]} rules={[]} />)).toContain("10:02 Office floor: covered");
   });
 });
 
@@ -136,11 +136,19 @@ describe("activity feed", () => {
     expect(incidentLines(new Set(["i1"]), [incident], [RULE], [zone("empty")])).toEqual([]);
   });
   it("keeps the newest on top and only the last 50", () => {
-    const texts = Array.from({ length: FEED_LIMIT + 5 }, (_, i) => `line ${i}`);
-    const lines = addLines([], texts, 0);
+    const entries = Array.from({ length: FEED_LIMIT + 5 }, (_, i) => ({ text: `line ${i}`, at: i }));
+    const lines = addLines([], entries, 0);
     expect(lines).toHaveLength(FEED_LIMIT);
     expect(lines[0]?.text).toBe(`line ${FEED_LIMIT + 4}`);
-    expect(addLines(lines, ["newest"], 100)[0]?.text).toBe("newest");
+    expect(addLines(lines, [{ text: "newest", at: 1000 }], 100)[0]?.text).toBe("newest");
+  });
+  it("puts an older alert below a newer zone line, in time order", () => {
+    const alertAt = new Date("2026-12-20T07:00:00Z").getTime();
+    const zoneAt = new Date("2026-12-20T07:21:00Z").getTime();
+    const lines = addLines([], [{ text: "12:51 zone", at: zoneAt }, { text: "12:30 alert", at: alertAt }], 0);
+    expect(lines.map((l) => l.text)).toEqual(["12:51 zone", "12:30 alert"]);
+    const later = addLines(lines, [{ text: "12:52 covered", at: zoneAt + 60_000 }], 2);
+    expect(later.map((l) => l.text)).toEqual(["12:52 covered", "12:51 zone", "12:30 alert"]);
   });
   it("uses no em dashes in screen text", () => {
     for (const text of [en.live.feedZone, en.live.feedIncident, en.live.detectionStale, en.live.checkedAgo, en.live.alertCountdown]) {

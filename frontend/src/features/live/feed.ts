@@ -13,6 +13,13 @@ const MS_PER_SECOND = 1000;
 export interface FeedLine {
   id: number;
   text: string;
+  /** When it happened (ms), so lines show in time order, newest on top. */
+  at: number;
+}
+
+export interface FeedEntry {
+  text: string;
+  at: number;
 }
 
 const TWO_DIGITS = 2;
@@ -55,19 +62,26 @@ export function zoneLines(prev: ZoneState[] | undefined, next: ZoneState[], rule
     .map((z) => tf("live.feedZone", { time: hhmm(now), name: z.name, what: what(z, rules) }));
 }
 
-/** One line for each incident not seen before, named after its rule. */
-export function incidentLines(known: Set<string>, incidents: Incident[], rules: Rule[], zones: ZoneState[]): string[] {
+/** One entry for each incident not seen before, named after its rule, at the time it opened. */
+export function incidentEntries(known: Set<string>, incidents: Incident[], rules: Rule[], zones: ZoneState[]): FeedEntry[] {
   return incidents
     .filter((i) => !known.has(i.id))
     .map((i) => {
       const name =
         rules.find((r) => r.rule_key === i.rule_key)?.name ?? zones.find((z) => z.zone_key === i.subject_id)?.name ?? "";
-      return tf("live.feedIncident", { time: hhmm(new Date(i.opened_at)), name });
+      const opened = new Date(i.opened_at);
+      return { text: tf("live.feedIncident", { time: hhmm(opened), name }), at: opened.getTime() };
     });
 }
 
+/** The text of `incidentEntries`. */
+export function incidentLines(known: Set<string>, incidents: Incident[], rules: Rule[], zones: ZoneState[]): string[] {
+  return incidentEntries(known, incidents, rules, zones).map((e) => e.text);
+}
+
 /** New lines go on top; only the newest FEED_LIMIT stay. */
-export function addLines(lines: FeedLine[], texts: string[], nextId: number): FeedLine[] {
-  const added = texts.map((text, i) => ({ id: nextId + i, text })).reverse();
-  return [...added, ...lines].slice(0, FEED_LIMIT);
+export function addLines(lines: FeedLine[], entries: FeedEntry[], nextId: number): FeedLine[] {
+  const added = entries.map((e, i) => ({ id: nextId + i, text: e.text, at: e.at })).reverse();
+  // Sorted by time, newest first; lines with the same time keep their arrival order (newest first).
+  return [...added, ...lines].sort((a, b) => b.at - a.at).slice(0, FEED_LIMIT);
 }
