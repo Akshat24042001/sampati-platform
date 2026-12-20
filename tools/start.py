@@ -12,6 +12,7 @@ import argparse
 import logging
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -98,7 +99,22 @@ def start_go2rtc() -> subprocess.Popen[bytes] | None:
     )
 
 
-def run_services(port: int, with_vision: bool) -> int:
+LOCAL_HOST = "127.0.0.1"
+# Only with --lan, for phones on the same office network. Never forward this port on the router.
+LAN_HOST = "0.0.0.0"
+
+
+def lan_address() -> str | None:
+    """This PC's address on the local network (the one used to reach other machines), or None."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))  # documentation address: no packet is sent for UDP connect
+            return str(probe.getsockname()[0])
+        except OSError:
+            return None
+
+
+def run_services(port: int, with_vision: bool, lan: bool = False) -> int:
     env = {**os.environ, "SAMPATI_SERVE_UI": "1"}
     api = [
         PY,
@@ -106,7 +122,7 @@ def run_services(port: int, with_vision: bool) -> int:
         "uvicorn",
         "backend.app.main:app",
         "--host",
-        "127.0.0.1",
+        LAN_HOST if lan else LOCAL_HOST,
         "--port",
         str(port),
         "--no-access-log",
@@ -119,6 +135,9 @@ def run_services(port: int, with_vision: bool) -> int:
         children.append(subprocess.Popen([PY, "-m", "vision.service"], cwd=ROOT, env=env))
     children.append(subprocess.Popen([PY, "-m", "buffer.service"], cwd=ROOT, env=env))
     logger.info("Sampati is starting at http://127.0.0.1:%d  (Ctrl+C stops it)", port)
+    address = lan_address() if lan else None
+    if address:
+        logger.info("Phones on the same network: http://%s:%d  (Windows may ask to allow it)", address, port)
     logger.info(
         "First time? Make your login in another window: "
         "%s -m backend.app.modules.access.cli create-owner --username YOURNAME",
@@ -154,6 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--build", action="store_true", help="rebuild the screens even if they exist")
     parser.add_argument("--no-demo", action="store_true", help="do not add the demo camera, zone and rule")
     parser.add_argument("--no-vision", action="store_true", help="start the screens and API only")
+    parser.add_argument("--lan", action="store_true", help="also answer devices on the office network")
     args = parser.parse_args(argv)
     try:
         if ensure_dev_env():
@@ -166,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
     except StartError as exc:
         logger.error("%s", exc)
         return 1
-    return run_services(args.port, not args.no_vision)
+    return run_services(args.port, not args.no_vision, lan=args.lan)
 
 
 if __name__ == "__main__":
