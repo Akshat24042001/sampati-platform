@@ -246,13 +246,6 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: files are one minute (plus or minus one key frame gap) and play; pruning by age and by disk tested with a fake disk; killing `vision` leaves the buffer writing.
 - Who: Sonnet
 
-### P3-09 [ ] Picture preparation on the graphics card
-- Goal: resize and normalise on the GPU so more 1080p H.265 sub streams fit per box; re-run the benchmark and record cameras per box.
-- Files: `vision/detect/*`, `docs/benchmarks/`
-- B: 2.4. R: R17, D23
-- Pass: same detections as the CPU path on the reference clip (within tolerance); benchmark file with before and after numbers.
-- Who: Sonnet, Opus checks the numbers
-
 ### P3-07 [ ] Phase 3 gate: unplug test
 - Goal: with real cameras through go2rtc, unplug (or Akshat blocks) one camera: its zones show Can't see within 15 s, no Empty alert; plug back: Healthy again. Automated version with a stalling source in CI. Run `reviewer`, tag `phase-3`.
 - Files: `tests/test_unplug.py`, `docs/benchmarks/phase3-unplug.md`, `docs/PROGRESS.md`
@@ -261,6 +254,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Who: Opus (gate), Akshat pulls the cable
 
 ## Later phases (one line each; detail written before the phase starts)
+- P3-09 (moved from Phase 3 on 2026-12-20, one camera at 5 checks/s runs fine) Picture preparation on the graphics card; re-run the benchmark. R17, D23
 - P4-01 Sentence rule builder. R23
 - P4-02 Remaining measures: longest stay, time since last person, line crossings. R24
 - P4-03 Schedules, shifts, holidays, midnight crossing. R40
