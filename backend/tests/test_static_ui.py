@@ -15,7 +15,7 @@ from backend.app.main import create_app
 def client(tmp_path: Path) -> TestClient:
     (tmp_path / "index.html").write_text("home", encoding="utf-8")
     (tmp_path / "404.html").write_text("lost", encoding="utf-8")
-    for page in ("login", "today", "incidents", "settings"):
+    for page in ("login", "today", "incidents", "settings", "live", "brand-new-screen"):
         (tmp_path / page).mkdir()
         (tmp_path / page / "index.html").write_text(page, encoding="utf-8")
     (tmp_path / "_next").mkdir()
@@ -34,6 +34,8 @@ def client(tmp_path: Path) -> TestClient:
         ("/today", "today"),
         ("/incidents/", "incidents"),
         ("/settings", "settings"),
+        ("/live/", "live"),
+        ("/brand-new-screen", "brand-new-screen"),  # any built page is served, no list to keep
         ("/_next/app.js", "js"),
     ],
 )
@@ -59,3 +61,15 @@ def test_unknown_page_is_404_and_cannot_leave_folder(client: TestClient) -> None
 
 def test_ui_off_by_default() -> None:
     assert TestClient(create_app()).get("/today").status_code == 404
+
+
+def test_every_built_screen_is_served() -> None:
+    """Guards against a screen that builds but cannot be opened by its address."""
+    from backend.app.core.static_ui import DEFAULT_UI_DIR, resolve
+
+    if not (DEFAULT_UI_DIR / "index.html").is_file():
+        pytest.skip("frontend/out is not built")
+    pages = [d.name for d in DEFAULT_UI_DIR.iterdir() if (d / "index.html").is_file()]
+    assert "live" in pages
+    for page in pages:
+        assert resolve(DEFAULT_UI_DIR, f"/{page}/") == (DEFAULT_UI_DIR / page / "index.html").resolve()

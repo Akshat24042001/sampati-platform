@@ -14,17 +14,16 @@ from backend.app.core.config import ROOT_DIR
 
 DEFAULT_UI_DIR = ROOT_DIR / "frontend" / "out"
 API_PREFIX = "api/"
-# Exported pages. Anything else that is not a file gets the 404 page.
-PAGES = {"", "login", "today", "incidents", "settings", "cameras"}
+# Every exported page is a folder with index.html; a new screen needs no change here.
+# Anything else that is not a file gets the 404 page.
+PAGE_FILE = "index.html"
 
 
 def resolve(ui_dir: Path, request_path: str) -> Path | None:
     """The file for a request path, or None. Never leaves `ui_dir`."""
     rel = request_path.strip("/")
     root = ui_dir.resolve()
-    candidates = [root / rel] if rel else []
-    if rel in PAGES:
-        candidates.insert(0, root / rel / "index.html" if rel else root / "index.html")
+    candidates = [root / rel / PAGE_FILE, root / rel] if rel else [root / PAGE_FILE]
     for item in candidates:
         resolved = item.resolve()
         if resolved.is_file() and resolved.is_relative_to(root):
