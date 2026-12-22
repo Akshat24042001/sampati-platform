@@ -48,6 +48,7 @@ class Config:
     timeout: float
     retry_wait: int
     photo_wait: timedelta
+    send_cleared: bool = False
 
 
 async def _config(session: AsyncSession, site_id: uuid.UUID) -> Config:
@@ -63,6 +64,7 @@ async def _config(session: AsyncSession, site_id: uuid.UUID) -> Config:
         timeout=float(number("alert.telegram_timeout_seconds")),
         retry_wait=number("alert.telegram_retry_wait_seconds"),
         photo_wait=timedelta(seconds=number("alert.telegram_photo_wait_seconds")),
+        send_cleared=bool(values["alert.telegram_send_cleared"]),
     )
 
 
@@ -96,6 +98,8 @@ async def create_jobs(session: AsyncSession, site_id: uuid.UUID, config: Config,
     for incident in await repository.new_incidents(session, site_id, since):
         ready = now if await _photo(session, incident.id) else incident.opened_at + config.photo_wait
         await _queue(session, site_id, incident, "opened", ready)
+    if not config.send_cleared:
+        return
     for incident in await repository.newly_resolved(session, site_id, since):
         await _queue(session, site_id, incident, "closed", now)
 

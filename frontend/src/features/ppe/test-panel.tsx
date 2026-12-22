@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Badge, IconBox, Section } from "@/components/ui/section";
 import { useCameras } from "@/features/cameras/queries";
 import { t, tf } from "@/lib/i18n";
@@ -14,7 +15,6 @@ import { gaveUp, startTest, usePicture, useTest, type PpeItem, type PpeTest } fr
 
 const TICK_MS = 1000;
 
-const SELECT = "min-h-11 rounded-control border border-line bg-card px-2 text-sm font-semibold";
 
 /** One card per person, each item with an icon and Wearing or Missing. People are numbers in this picture only. */
 export function TestResult({ test, items }: { test: PpeTest; items: PpeItem[] }) {
@@ -86,12 +86,12 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
   return (
     <Section title={<>{t("ppe.test")} <Info text={t("ppe.testHelp")} /></>} sub={t("ppe.testSub")}>
       <div className="flex flex-col gap-4">
-        <select aria-label={t("ppe.camera")} className={SELECT} value={cameraId} onChange={(e) => setCameraId(e.target.value)}>
+        <Select aria-label={t("ppe.camera")} className="w-full sm:max-w-sm" value={cameraId} onChange={(e) => setCameraId(e.target.value)}>
           <option value="">{t("ppe.pickCamera")}</option>
           {onCameras.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
-        </select>
+        </Select>
         <fieldset className="flex flex-wrap gap-2">
           <legend className="mb-2 text-sm text-soft">{t("ppe.testItems")}</legend>
           {choices.map((i) => {

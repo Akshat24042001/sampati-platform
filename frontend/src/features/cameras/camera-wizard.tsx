@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { t, type TextKey } from "@/lib/i18n";
+import { Check } from "lucide-react";
+import { Section } from "@/components/ui/section";
+import { t, tf, type TextKey } from "@/lib/i18n";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { AddressStep } from "./address-step";
 import { addressComplete, createBody, emptyForm, formOf, testRequest, updateBody } from "./form";
@@ -21,18 +23,22 @@ const NETWORK_REASON = "network";
 const UNKNOWN_REASON = "other";
 
 export function Stepper({ current }: { current: WizardStep }) {
+  const at = STEPS.findIndex((s) => s.id === current);
   return (
-    <ol aria-label={t("cameras.steps.label")} className="mb-4 flex flex-wrap gap-2 text-sm">
+    <ol aria-label={t("cameras.steps.label")} className="mb-5 flex flex-wrap gap-2 text-sm">
       {STEPS.map((s, i) => (
         <li
           key={s.id}
           aria-current={s.id === current ? "step" : undefined}
           className={cn(
-            "rounded-control border border-line px-2.5 py-1.5",
-            s.id === current ? "bg-forest font-semibold text-white" : "bg-card text-soft",
+            "flex items-center gap-1.5 rounded-control border px-3 py-1.5",
+            s.id === current && "border-forest bg-forest font-semibold text-white",
+            i < at && "border-line bg-okbg font-semibold text-ok-text",
+            i > at && "border-line bg-card text-soft",
           )}
         >
-          {i + 1}. {t(s.label)}
+          {i < at && <Check aria-hidden className="size-4" />}
+          <span>{i + 1}. {t(s.label)}</span>
         </li>
       ))}
     </ol>
@@ -70,7 +76,13 @@ export function CameraWizard({ camera, onDone, onCancel }: Props) {
   function onSave(): void {
     save.mutate(
       { id: camera?.id ?? null, create: createBody(form, privacy), update: updateBody(form) },
-      { onSuccess: onDone },
+      {
+        onSuccess: () => {
+          notify(tf(editing ? "cameras.savedCamera" : "cameras.addedCamera", { name: form.name.trim() }));
+          onDone();
+        },
+        onError: () => notify(t("common.failed"), "error"),
+      },
     );
   }
 
@@ -83,17 +95,17 @@ export function CameraWizard({ camera, onDone, onCancel }: Props) {
   const last = index === STEPS.length - 1;
 
   return (
-    <Card>
+    <Section title={t(editing ? "cameras.editTitle" : "cameras.add")} sub={tf("cameras.stepOf", { n: index + 1, total: STEPS.length })}>
       <Stepper current={step} />
       {step === "address" && <AddressStep form={form} editing={editing} onChange={onChange} />}
       {step === "test" && <TestStep state={test} onTest={() => void onTest()} />}
       {step === "privacy" && <PrivacyStep checked={privacy} failed={save.isError} onChange={setPrivacy} />}
-      <div className="mt-4 flex gap-2.5">
+      <div className="mt-5 flex gap-2.5 border-t border-line pt-4">
         <Button onClick={index === 0 ? onCancel : () => setStep(STEPS[index - 1].id)}>
           {index === 0 ? t("cameras.cancel") : t("cameras.back")}
         </Button>
         {last ? (
-          <Button variant="primary" disabled={!ready[step] || save.isPending} onClick={onSave}>
+          <Button variant="primary" disabled={!ready[step] || save.isPending} onClick={() => !save.isPending && onSave()}>
             {save.isPending ? t("cameras.privacy.saving") : t("cameras.privacy.save")}
           </Button>
         ) : (
@@ -102,6 +114,6 @@ export function CameraWizard({ camera, onDone, onCancel }: Props) {
           </Button>
         )}
       </div>
-    </Card>
+    </Section>
   );
 }

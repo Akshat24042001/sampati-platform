@@ -21,7 +21,7 @@ from contracts.vision import Box, Track, ZoneDef
 from vision.ppe.hub import PpeHub
 from vision.ppe.items import PpeItem
 from vision.ppe.judge import KitMemory, person_crop, present_items
-from vision.zones.geometry import point_in_polygon
+from vision.zones.geometry import person_in_zone
 
 log = logging.getLogger(__name__)
 
@@ -39,10 +39,10 @@ class Person:
 
 
 def people_in(tracks: Sequence[Track], zones: Sequence[ZoneDef], cap: int) -> list[Person]:
-    """People whose feet are in one of `zones`, biggest first (they are the clearest), at most `cap`."""
+    """People inside one of `zones`, biggest first (they are the clearest), at most `cap`."""
     found: list[Person] = []
     for track in tracks:
-        inside = tuple(z.zone_id for z in zones if point_in_polygon(track.box.foot, z.polygon))
+        inside = tuple(z.zone_id for z in zones if person_in_zone(track.box, z))
         if inside:
             found.append(Person(track.track_id, track.box, inside))
     found.sort(key=lambda p: (p.box.y2 - p.box.y1) * (p.box.x2 - p.box.x1), reverse=True)

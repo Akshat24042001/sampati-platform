@@ -79,7 +79,7 @@ the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (ne
 `docker compose -f infra/compose.dev.yml --env-file local/dev.env down -v`.
 
 Telegram alerts: put `SAMPATI_TELEGRAM_BOT_TOKEN` and `SAMPATI_TELEGRAM_CHAT_ID` in `local/dev.env` (never in git);
-`SAMPATI_PUBLIC_URL` sets the base of the links in messages (default `http://127.0.0.1:8000`). Switch off with the
+`SAMPATI_PUBLIC_URL` sets the base of the links in messages (default `http://127.0.0.1:8000`; `tools/start.py --lan` uses this PC's network address). Cleared messages are off unless `alert.telegram_send_cleared` is on. Switch off with the
 setting `alert.telegram_enabled`. See DECISIONS D39.
 
 Demo data (one site, one file camera, one zone, one rule as published version 1; safe to run again):

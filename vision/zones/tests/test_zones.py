@@ -1,6 +1,8 @@
 import time
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from contracts.vision import Box, Point, ZoneDef, ZoneState
 from vision.clock import FakeClock
 from vision.zones.counter import (
@@ -247,3 +249,43 @@ def test_hold_zero_keeps_the_old_behaviour() -> None:
     zc = ZoneCounter(zone(), 1.0, hold_seconds=0.0)
     _feed(zc, clock, 3, 1)
     assert _feed(zc, clock, 2, 0)[-1] is ZoneState.EMPTY
+
+
+def _body_zone(by: str = "body", overlap: float = 0.3) -> ZoneDef:
+    return zone().model_copy(update={"count_by": by, "body_overlap": overlap})
+
+
+def test_clip_area_cases() -> None:
+    from vision.zones.geometry import clip_area
+
+    poly = sq(0.2, 0.2, 0.8, 0.8)
+    assert clip_area(poly, Box(x1=0.4, y1=0.4, x2=0.5, y2=0.5)) == pytest.approx(0.01)  # inside
+    assert clip_area(poly, Box(x1=0.85, y1=0.1, x2=0.95, y2=0.15)) == 0.0  # outside
+    assert clip_area(poly, Box(x1=0.7, y1=0.4, x2=0.9, y2=0.5)) == pytest.approx(0.01)  # half
+    notch = [
+        Point(x=0.0, y=0.0),
+        Point(x=1.0, y=0.0),
+        Point(x=1.0, y=1.0),
+        Point(x=0.5, y=0.2),
+        Point(x=0.0, y=1.0),
+    ]
+    # box over the notch tip: the box minus the notch triangle (base 0.125, height 0.1)
+    assert clip_area(notch, Box(x1=0.4, y1=0.1, x2=0.6, y2=0.3)) == pytest.approx(0.04 - 0.00625)
+    assert clip_area(notch, Box(x1=0.4, y1=0.5, x2=0.6, y2=0.7)) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_body_mode_counts_upper_body_with_feet_outside() -> None:
+    low = Box(x1=0.4, y1=0.5, x2=0.5, y2=0.9)  # feet below the zone, 75 percent of the box inside
+    assert raw_count([low], zone()) == 0  # feet mode unchanged
+    assert raw_count([low], _body_zone()) == 1
+
+
+def test_body_mode_small_overlap_does_not_count() -> None:
+    edge = Box(x1=0.4, y1=0.75, x2=0.5, y2=1.0)  # 20 percent inside
+    assert raw_count([edge], _body_zone()) == 0
+    assert raw_count([edge], _body_zone(overlap=0.2)) == 1
+
+
+def test_default_is_feet() -> None:
+    z = zone()
+    assert z.count_by == "feet" and z.body_overlap == 0.3

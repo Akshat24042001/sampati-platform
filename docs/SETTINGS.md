@@ -72,6 +72,8 @@ Shown under "Advanced". Used for stay time and line crossings.
 | `zone.max_people` | People allowed (0 for a danger zone) | Z | none | 0 to 200 | A | D |
 | `zone.working_hours` | When the zone is watched | Z | every shift | shifts or custom times | A | D |
 | `zone.min_checks_per_second` | Faster checking this zone needs | Z | 0 (use camera) | 0 to 10 | A | D |
+| `zone.count_by` | How a person counts as inside a zone: `feet` (feet point inside) or `body` (enough of the person box inside, for desks and machines that hide the feet) | S, C, Z | feet | feet, body | A | D |
+| `zone.body_overlap` | With `body`: share of the person box that must lie inside the zone | S, C, Z | 0.3 | 0.05 to 1 | A | D |
 | `zone.colour`, `zone.name` | Display | Z | | | A | I |
 | `zone.feet_dots_kept` | Recent foot dots kept per camera (positions only) | S | 200 | 10 to 2000 | A | I |
 | `count.state_hold_seconds` | A zone changes state only after the new state lasts this long; Can't see shows at once | S, C, Z | 4 | 0 to 60 | A | D |
@@ -126,11 +128,12 @@ Shifts, breaks and holidays are edited on People and shifts. A shift crossing mi
 | Key | Plain meaning | Levels | Default | Limits | Who | Kind |
 |---|---|---|---|---|---|---|
 | `alert.channels_enabled` | Screen, sound, Telegram, WhatsApp, email; later SMS, call | S | screen, sound | | A | I |
-| `alert.telegram_enabled` | Send every incident and its clearing to Telegram (D39) | S | on | | A | I |
+| `alert.telegram_enabled` | Send every new incident to Telegram; Cleared messages only with `alert.telegram_send_cleared` (D39) | S | on | | A | I |
 | `alert.telegram_poll_seconds` | How often new incidents are looked for | S | 5 | 2 to 60 | A | I |
 | `alert.telegram_max_age_minutes` | Older incidents are never sent; failed sends are given up at this age | S | 30 | 1 to 1440 | A | I |
 | `alert.telegram_timeout_seconds` | Wait for Telegram to answer | S | 10 | 2 to 60 | A | I |
 | `alert.telegram_retry_wait_seconds` | First wait after a failed send, doubles each time | S | 10 | 2 to 600 | A | I |
+| `alert.telegram_send_cleared` | Also send a short Cleared message when an alert ends. Off: only new alerts are sent | S | off | | A | I |
 | `alert.telegram_photo_wait_seconds` | Wait for the blurred picture before sending without it | S | 5 | 0 to 60 | A | I |
 | `alert.sound` | Sound on screen alerts | S | on | | A | I |
 | `alert.quiet_hours` | No messages in these hours (high severity still goes) | S, per person | none | | A | I |

@@ -116,6 +116,10 @@ def lan_address() -> str | None:
 
 def run_services(port: int, with_vision: bool, lan: bool = False) -> int:
     env = {**os.environ, "SAMPATI_SERVE_UI": "1"}
+    address = lan_address() if lan else None
+    if address and "SAMPATI_PUBLIC_URL" not in os.environ:
+        # Links in Telegram messages must open on a phone, so they use this PC's network address.
+        env["SAMPATI_PUBLIC_URL"] = f"http://{address}:{port}"
     api = [
         PY,
         "-m",

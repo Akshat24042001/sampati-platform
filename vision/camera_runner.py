@@ -214,7 +214,7 @@ class CameraRunner:
         elif res is not None:
             meta = res.frame.meta
             self._still.observe(meta.ts, res.tracks, meta.width, meta.height)
-        return {z.zone_id: self._still.count_in(z.polygon) for z in self._zones}
+        return {z.zone_id: self._still.count_in(z.polygon, z.count_by, z.body_overlap) for z in self._zones}
 
     def _kit_counts(self, ts: datetime, health: CameraHealth, res: FrameResult | None) -> KitCounts:
         """Safety kit (D38): start a check when due; per watched zone and item, people missing it."""

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { t } from "@/lib/i18n";
+import { t, tf } from "@/lib/i18n";
+import { confirmAction, notify } from "@/lib/notify";
 import { useZoneStates } from "@/features/today/queries";
 import { useAuth } from "@/stores/auth";
 import { CameraList } from "./camera-list";
@@ -26,13 +27,42 @@ export function CamerasScreen() {
   const [editing, setEditing] = useState<Editing>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
-  function switchTo(id: string, on: boolean): void {
+  function switchTo(id: string, on: boolean, undoable = true): void {
+    const camera = cameras.data?.find((c) => c.id === id);
+    if (!camera || switcher.isPending) return;
     setConfirmingId(null);
-    switcher.mutate({ id, on });
+    switcher.mutate(
+      { id, on },
+      {
+        onSuccess: () => {
+          // Undo of "off" switches it back on, so only offer it when the privacy tick was given before.
+          const canUndo = undoable && (on || camera.privacy_confirmed_at != null);
+          notify(
+            tf(on ? "cameras.switchedOn" : "cameras.switchedOff", { name: camera.name }),
+            "ok",
+            canUndo ? { label: t("common.undo"), run: () => switchTo(id, !on, false) } : undefined,
+          );
+        },
+        onError: () => notify(t("common.failed"), "error"),
+      },
+    );
+  }
+
+  async function askOff(id: string): Promise<void> {
+    const camera = cameras.data?.find((c) => c.id === id);
+    if (!camera) return;
+    const yes = await confirmAction({
+      title: tf("cameras.switchOffTitle", { name: camera.name }),
+      body: t("cameras.switchOffBody"),
+      confirm: t("cameras.switchOffConfirm"),
+    });
+    if (yes) switchTo(id, false);
   }
 
   const zoneList = zones.data?.zones ?? [];
   const health = Object.fromEntries((cameras.data ?? []).map((c) => [c.id, cameraHealth(c, zoneList)]));
+  const zoneCounts: Record<string, number> = {};
+  for (const z of zoneList) if (z.camera_id) zoneCounts[z.camera_id] = (zoneCounts[z.camera_id] ?? 0) + 1;
   const status = cameras.isPending ? "loading" : cameras.isError ? "error" : "ready";
   return (
     <>
@@ -55,12 +85,14 @@ export function CamerasScreen() {
           status={status}
           cameras={cameras.data ?? []}
           health={health}
+          zoneCounts={zoneCounts}
+          busyId={switcher.isPending ? switcher.variables?.id : null}
           canEdit={canEdit}
           confirmingId={confirmingId}
-          failed={switcher.isError}
+          failed={false}
           onAdd={() => setEditing({ camera: null })}
           onEdit={(camera) => setEditing({ camera })}
-          onSwitchOff={(id) => switchTo(id, false)}
+          onSwitchOff={(id) => void askOff(id)}
           onAskOn={setConfirmingId}
           onConfirmOn={(id) => switchTo(id, true)}
           onCancelOn={() => setConfirmingId(null)}

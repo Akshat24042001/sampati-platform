@@ -41,7 +41,7 @@ export function TestStep({ state, onTest }: Props) {
   const running = state.kind === "running";
   return (
     <div className="flex flex-col gap-3.5">
-      <h2 className="text-[15px] font-semibold">{t("cameras.test.title")}</h2>
+      <h3 className="text-[15px] font-semibold">{t("cameras.test.title")}</h3>
       <p className="text-sm text-soft">{t("cameras.test.intro")}</p>
       <div>
         <Button variant="primary" disabled={running} onClick={onTest}>

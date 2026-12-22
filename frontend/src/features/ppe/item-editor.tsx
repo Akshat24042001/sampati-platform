@@ -2,6 +2,7 @@
 
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n";
 import { canSave, type ItemForm } from "./form";
@@ -16,7 +17,6 @@ interface Props {
   onCancel: () => void;
 }
 
-const SELECT = "min-h-11 rounded-control border border-line bg-card px-2 text-sm font-semibold";
 
 /** Add or change one item: name, words for the model, where on the body. */
 export function ItemEditor({ form, saving, error, onChange, onSave, onCancel }: Props) {
@@ -43,11 +43,11 @@ export function ItemEditor({ form, saving, error, onChange, onSave, onCancel }: 
         <span className="flex items-center gap-2">
           {t("ppe.area")} <Info text={t("ppe.areaHelp")} />
         </span>
-        <select className={SELECT} value={form.area} onChange={(e) => set({ area: e.target.value as BodyArea })}>
+        <Select value={form.area} onChange={(e) => set({ area: e.target.value as BodyArea })}>
           {BODY_AREAS.map((a) => (
             <option key={a} value={a}>{t(`ppe.areas.${a}`)}</option>
           ))}
-        </select>
+        </Select>
       </label>
       {error ? <p role="alert" className="text-sm text-bad">{error}</p> : null}
       <div className="flex flex-wrap gap-2">

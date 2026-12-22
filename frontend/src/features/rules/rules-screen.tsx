@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
 import { Info } from "@/components/info";
 import { PageHeader } from "@/components/page-header";
@@ -10,12 +11,14 @@ import { useCameras } from "@/features/cameras/queries";
 import { enabledItems } from "@/features/ppe/form";
 import { usePpeItems } from "@/features/ppe/queries";
 import { t, tf, type TextKey } from "@/lib/i18n";
+import { confirmAction } from "@/lib/notify";
 import { useAuth } from "@/stores/auth";
-import { DraftBar } from "./draft-bar";
-import { useAllZones, useDeleteRule, useRules, useSaveRule } from "./queries";
+import { notifyApplied, useApply } from "@/features/versions/apply";
+import { PendingBanner, usePending } from "@/features/versions/pending-banner";
+import { deleteRule, saveRule, useAllZones, useRules } from "./queries";
 import { RuleBuilder } from "./rule-builder";
 import { ruleIcon } from "./rule-icon";
-import { bodyOf, emptyForm, formOf, sentence, type RuleForm } from "./sentence";
+import { bodyOf, emptyForm, formOf, sentence, type RuleBody, type RuleForm } from "./sentence";
 import { VersionsList } from "./versions-list";
 
 const MANAGE_PERMISSION = "rules.manage";
@@ -33,8 +36,13 @@ export function RulesScreen() {
   const rules = useRules();
   const kit = usePpeItems(canManage);
   const kitItems = enabledItems(kit.data ?? []).map((i) => ({ id: i.id, name: i.name }));
-  const save = useSaveRule();
-  const remove = useDeleteRule();
+  const client = useQueryClient();
+  const pending = usePending();
+  const save = useApply(
+    (a: { id: string | null; body: RuleBody }) => saveRule(a.id, a.body),
+    (a) => tf("rules.saved", { name: a.body.name }),
+  );
+  const remove = useApply((a: { id: string; name: string }) => deleteRule(a.id), (a) => tf("rules.deleted", { name: a.name }));
   const [form, setForm] = useState<RuleForm | null>(null);
   const zoneName = (id: string): string => zones.find((z) => z.id === id)?.name ?? "";
   const list = rules.data?.rules ?? [];
@@ -44,6 +52,28 @@ export function RulesScreen() {
     save.reset();
     remove.reset();
     setForm(next);
+  }
+
+  function onSave(f: RuleForm): void {
+    const body = bodyOf(f, zoneName(f.zoneId));
+    save.mutate({ id: f.id, body }, {
+      onSuccess: (out) => {
+        edit(null);
+        notifyApplied(client, tf("rules.saved", { name: body.name }), out.undoTo);
+      },
+    });
+  }
+
+  async function onDelete(f: RuleForm): Promise<void> {
+    if (f.id === null) return;
+    const yes = await confirmAction({ title: tf("rules.deleteSure", { name: f.name }), body: t("rules.deleteBody"), confirm: t("common.delete") });
+    if (!yes) return;
+    remove.mutate({ id: f.id, name: f.name }, {
+      onSuccess: (out) => {
+        edit(null);
+        notifyApplied(client, tf("rules.deleted", { name: f.name }), out.undoTo);
+      },
+    });
   }
 
   return (
@@ -60,19 +90,19 @@ export function RulesScreen() {
           ) : null
         }
       />
-      <DraftBar />
+      <PendingBanner busy={save.isPending || remove.isPending} />
       {rules.isError ? <p role="alert" className="text-bad-text">{rules.error.message}</p> : null}
-      {rules.data?.is_draft ? <p className="text-sm text-soft">{tf("rules.inDraft", { n: rules.data.version ?? 0 })}</p> : null}
       {form ? (
         <RuleBuilder
           form={form}
           zones={zones}
           kitItems={kitItems}
-          saving={save.isPending}
+          saving={save.isPending || remove.isPending}
+          blocked={pending}
           error={save.error?.message ?? remove.error?.message ?? null}
           onChange={setForm}
-          onSave={() => save.mutate({ id: form.id, body: bodyOf(form, zoneName(form.zoneId)) }, { onSuccess: () => edit(null) })}
-          onDelete={() => form.id && remove.mutate(form.id, { onSuccess: () => edit(null) })}
+          onSave={() => onSave(form)}
+          onDelete={() => void onDelete(form)}
           onCancel={() => edit(null)}
         />
       ) : null}
@@ -109,7 +139,7 @@ export function RulesScreen() {
           )}
         </Section>
       ) : null}
-      {canManage ? <VersionsList hasDraft={rules.data?.is_draft ?? false} /> : null}
+      {canManage ? <VersionsList hasDraft={pending} /> : null}
     </div>
   );
 }

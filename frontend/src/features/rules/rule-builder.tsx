@@ -2,6 +2,7 @@
 
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n";
 import { TEMPLATE_ICONS } from "./rule-icon";
@@ -18,6 +19,8 @@ interface Props {
   /** Safety kit items a rule may name (switched on only). */
   kitItems?: ZoneChoice[];
   saving: boolean;
+  /** Old unsaved changes are waiting, so saving is not possible yet. */
+  blocked?: boolean;
   error: string | null;
   onChange: (form: RuleForm) => void;
   onSave: () => void;
@@ -25,11 +28,10 @@ interface Props {
   onCancel: () => void;
 }
 
-const SELECT = "min-h-11 rounded-control border border-line bg-card px-2 text-sm font-semibold";
 const NUMBER = "w-20 min-h-11 text-center font-semibold";
 
 /** "When [people in] [zone] is [fewer than] [1] for [3] minutes, alert with [high]" as dropdowns. */
-export function RuleBuilder({ form, zones, kitItems = [], saving, error, onChange, onSave, onDelete, onCancel }: Props) {
+export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiting = false, error, onChange, onSave, onDelete, onCancel }: Props) {
   const set = (patch: Partial<RuleForm>): void => onChange({ ...form, ...patch });
   const zoneName = zones.find((z) => z.id === form.zoneId)?.name ?? "";
   const blocked = problem(form);
@@ -38,7 +40,7 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, error, onChang
       className="flex flex-col gap-3 rounded-card border border-line bg-card p-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (blocked === null) onSave();
+        if (blocked === null && !saving && !waiting) onSave();
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -62,37 +64,37 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, error, onChang
       </div>
       <p className="flex flex-wrap items-center gap-2 text-base">
         <span>{t("rules.when")}</span>
-        <select aria-label={t("rules.measureLabel")} className={SELECT} value={form.measure} onChange={(e) => set({ measure: e.target.value as ZoneMeasure })}>
+        <Select aria-label={t("rules.measureLabel")} value={form.measure} onChange={(e) => set({ measure: e.target.value as ZoneMeasure })}>
           {MEASURES.map((m) => (
             <option key={m} value={m}>{t(`rules.measure.${m}`)}</option>
           ))}
-        </select>
-        <select aria-label={t("rules.zone")} className={SELECT} value={form.zoneId} onChange={(e) => set({ zoneId: e.target.value })}>
+        </Select>
+        <Select aria-label={t("rules.zone")} value={form.zoneId} onChange={(e) => set({ zoneId: e.target.value })}>
           <option value="">{t("rules.pickZone")}</option>
           {zones.map((z) => (
             <option key={z.id} value={z.id}>{z.name}</option>
           ))}
-        </select>
+        </Select>
         <span>{t("rules.is")}</span>
-        <select aria-label={t("rules.compareLabel")} className={SELECT} value={form.compare} onChange={(e) => set({ compare: e.target.value as Compare })}>
+        <Select aria-label={t("rules.compareLabel")} value={form.compare} onChange={(e) => set({ compare: e.target.value as Compare })}>
           {COMPARES.map((c) => (
             <option key={c} value={c}>{t(`rules.compare.${c}`)}</option>
           ))}
-        </select>
+        </Select>
         <Input aria-label={t("rules.valueLabel")} inputMode="numeric" className={NUMBER} value={form.value} onChange={(e) => set({ value: e.target.value })} />
         <span>{t("rules.peopleFor")}</span>
         <Input aria-label={t("rules.minutesLabel")} inputMode="decimal" className={NUMBER} value={form.duration} onChange={(e) => set({ duration: e.target.value })} />
-        <select aria-label={t("rules.unitLabel")} className={SELECT} value={form.unit} onChange={(e) => set({ unit: e.target.value as Unit })}>
+        <Select aria-label={t("rules.unitLabel")} value={form.unit} onChange={(e) => set({ unit: e.target.value as Unit })}>
           {UNITS.map((u) => (
             <option key={u} value={u}>{t(`rules.unit.${u}`)}</option>
           ))}
-        </select>
+        </Select>
         <span>{t("rules.then")}</span>
-        <select aria-label={t("rules.severityLabel")} className={SELECT} value={form.severity} onChange={(e) => set({ severity: e.target.value as Severity })}>
+        <Select aria-label={t("rules.severityLabel")} value={form.severity} onChange={(e) => set({ severity: e.target.value as Severity })}>
           {SEVERITIES.map((s) => (
             <option key={s} value={s}>{t(`rules.severity.${s}`)}</option>
           ))}
-        </select>
+        </Select>
         <Info text={t("rules.sentenceHelp")} />
       </p>
       {form.measure === PPE_MEASURE ? (
@@ -100,10 +102,11 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, error, onChang
       ) : null}
       <Input aria-label={t("rules.name")} placeholder={t("rules.name")} value={form.name} onChange={(e) => set({ name: e.target.value })} />
       {blocked ? <p className="text-sm text-soft">{t(blocked)}</p> : null}
-      {error ? <p role="alert" className="text-sm text-bad">{error}</p> : null}
+      {waiting ? <p className="text-sm text-short-text">{t("versions.pendingFirst")}</p> : null}
+      {error ? <p role="alert" className="text-sm text-bad-text">{error}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={saving || blocked !== null}>{t("rules.save")}</Button>
-        {form.id ? <Button type="button" onClick={onDelete}>{t("rules.delete")}</Button> : null}
+        <Button type="submit" variant="primary" disabled={saving || waiting || blocked !== null}>{saving ? t("common.saving") : t("rules.save")}</Button>
+        {form.id ? <Button type="button" disabled={saving || waiting} onClick={onDelete}>{t("rules.delete")}</Button> : null}
         <Button type="button" onClick={onCancel}>{t("rules.cancel")}</Button>
       </div>
     </form>

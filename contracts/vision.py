@@ -8,13 +8,14 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 # vision saves a zone sample and the camera watermark at least this often (frame time). Readers treat a
 # camera whose watermark is older than this plus its read timeout as not seen now (blueprint 1.2 rule 1).
 VISION_HEARTBEAT_SECONDS = 10.0
+DEFAULT_BODY_OVERLAP = 0.3  # zone.body_overlap
 
 Unit = Annotated[float, Field(ge=0.0, le=1.0)]
 
@@ -114,6 +115,8 @@ class ZoneDef(_Frozen):
     camera_ids: tuple[str, ...] = Field(min_length=1)
     min_people: int = Field(ge=0)
     max_people: int | None = Field(default=None, ge=0)
+    count_by: Literal["feet", "body"] = "feet"
+    body_overlap: float = Field(default=DEFAULT_BODY_OVERLAP, gt=0, le=1)
 
     @model_validator(mode="after")
     def _valid(self) -> Self:

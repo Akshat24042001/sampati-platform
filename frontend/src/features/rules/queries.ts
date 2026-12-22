@@ -44,7 +44,7 @@ export const restoreVersion = async (n: number, note: string): Promise<Version> 
 
 export const useRules = () => useQuery({ queryKey: RULES_KEY, queryFn: fetchRules });
 export const useVersions = () => useQuery({ queryKey: VERSIONS_KEY, queryFn: fetchVersions });
-export const useChanges = () => useQuery({ queryKey: CHANGES_KEY, queryFn: fetchChanges });
+export const useChanges = (enabled = true) => useQuery({ queryKey: CHANGES_KEY, queryFn: fetchChanges, enabled });
 
 /** Zones of every camera (draft if there is one), for the zone dropdown. */
 export function useAllZones(cameraIds: string[]) {
@@ -76,8 +76,4 @@ function useChanged<A, R>(fn: (arg: A) => Promise<R>) {
   });
 }
 
-export const useSaveRule = () => useChanged((a: { id: string | null; body: RuleBody }) => saveRule(a.id, a.body));
-export const useDeleteRule = () => useChanged(deleteRule);
-export const usePublish = () => useChanged(publishDraft);
-export const useDiscard = () => useChanged(discardDraft);
 export const useRestore = () => useChanged((a: { number: number; note: string }) => restoreVersion(a.number, a.note));

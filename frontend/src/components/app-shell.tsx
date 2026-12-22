@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { AuthGuard } from "@/components/auth-guard";
+import { ConfirmBox, Notices } from "@/components/notices";
 import { CameraSync } from "@/features/versions/camera-sync";
 import { AlertToasts, useOpenCount } from "@/features/alerts/alert-toasts";
 import { useLive } from "@/features/today/queries";
@@ -182,6 +183,8 @@ function Shell({ children }: { children: ReactNode }) {
           </>
         )}
         <AlertToasts />
+        <Notices />
+        <ConfirmBox />
       </div>
     </>
   );

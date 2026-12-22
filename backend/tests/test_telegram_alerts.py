@@ -94,7 +94,7 @@ def test_new_incident_is_sent_once_with_its_photo(
     run(fresh_db, scenario)
 
 
-def test_failure_then_success_is_retried_and_clearing_is_sent(
+def test_failure_then_success_is_retried_and_clearing_is_sent_only_when_on(
     fresh_db: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     fake = FakeTelegram()
@@ -122,6 +122,14 @@ def test_failure_then_success_is_retried_and_clearing_is_sent(
             )
         await engine.dispose()
         await service.run_cycle(env.factory, transport=fake.transport, now=start + timedelta(seconds=160))
+        assert fake.methods() == ["sendMessage"]  # Cleared messages are off by default
+        async with env.factory() as session:
+            actor = settings_service.Actor(uuid.uuid4(), "test", True)
+            await settings_service.set_value(
+                session, actor, "alert.telegram_send_cleared", "site", None, True, None
+            )
+            await session.commit()
+        await service.run_cycle(env.factory, transport=fake.transport, now=start + timedelta(seconds=170))
         assert fake.methods() == ["sendMessage", "sendMessage"]
         assert b"Cleared" in fake.requests[1].content
         assert [j.status for j in await _jobs(env)] == ["sent", "sent"]

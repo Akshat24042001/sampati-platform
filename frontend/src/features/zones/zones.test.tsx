@@ -1,8 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addCorner, canSave, draftOf, limits, moveCorner, newDraft, removeCorner, toFraction, type Draft, type Zone } from "./editor";
-import { deleteZone, saveZone } from "./queries";
+import {
+  addCorner, canSave, closesShape, draftOf, finishShape, labelSpot, limits, moveCorner, newDraft, overlapShare, removeCorner,
+  rulesUsingZone, summary, toFraction, zoneChanged, zoneTone, type Draft, type Zone,
+} from "./editor";
+import { COUNTING_FALLBACK, deleteZone, fetchCounting, saveCounting, saveZone } from "./queries";
 import { ZoneCanvas } from "./zone-canvas";
+import { ZoneForm } from "./zone-form";
+import { ZoneList } from "./zone-list";
 
 const HTTP_OK = 200;
 const HTTP_REFUSED = 422;
@@ -35,14 +40,14 @@ describe("drawing", () => {
   });
   it("shows a handle for each corner and the feet count in words", () => {
     const html = renderToStaticMarkup(
-      <ZoneCanvas pictureUrl="blob:x" polygon={SQUARE} others={[]} feet={[{ x: 0.5, y: 0.5 }]} onChange={noop} />,
+      <ZoneCanvas pictureUrl="blob:x" zones={[]} selectedId={null} polygon={SQUARE} tone="normal" drawing={false} feet={[{ x: 0.5, y: 0.5 }]} onChange={noop} />,
     );
     expect(html.match(/aria-label="Corner \d/g)).toHaveLength(SQUARE.length);
     expect(html).toContain("<circle");
   });
 });
 
-describe("save to draft", () => {
+describe("save a zone", () => {
   const fetchMock = vi.fn<typeof fetch>();
   beforeEach(() => {
     fetchMock.mockReset();
@@ -83,5 +88,99 @@ describe("save to draft", () => {
     await deleteZone("z1");
     expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/zones/z1");
     expect(fetchMock.mock.calls[0][1]?.method).toBe("DELETE");
+  });
+});
+
+describe("zone editor on the picture", () => {
+  const OTHER: Zone = { id: "z2", name: "Store", polygon: [{ x: 0.5, y: 0.6 }, { x: 0.7, y: 0.4 }, { x: 0.6, y: 0.9 }], min_people: 0, max_people: 0 };
+  it("puts the name chip at the top-left of the shape", () => {
+    expect(labelSpot(OTHER.polygon)).toEqual({ x: 0.5, y: 0.4 });
+    expect(labelSpot([])).toEqual({ x: 0, y: 0 });
+  });
+  it("colours by zone type", () => {
+    expect(zoneTone(OTHER)).toBe("restricted");
+    expect(zoneTone(zone)).toBe("staffed");
+    expect(zoneTone({ min_people: 0, max_people: null })).toBe("normal");
+  });
+  it("closes the shape on the first corner only once it has three corners", () => {
+    expect(closesShape(SQUARE, { x: 0.11, y: 0.1 })).toBe(true);
+    expect(closesShape(SQUARE.slice(0, 2), { x: 0.1, y: 0.1 })).toBe(false);
+    expect(closesShape(SQUARE, { x: 0.5, y: 0.5 })).toBe(false);
+  });
+  it("drops the extra corners a double-click adds", () => {
+    expect(finishShape([...SQUARE, { x: 0.9, y: 0.9 }, { x: 0.9005, y: 0.9 }])).toEqual(SQUARE);
+  });
+  it("says the people rule in a few words", () => {
+    expect(summary(OTHER)).toEqual({ key: "none", vars: {} });
+    expect(summary(zone)).toEqual({ key: "atLeast", vars: { n: 1 } });
+    expect(summary({ min_people: 0, max_people: 4 })).toEqual({ key: "atMost", vars: { n: 4 } });
+    expect(summary({ min_people: 2, max_people: 4 })).toEqual({ key: "range", vars: { min: 2, max: 4 } });
+    expect(summary({ min_people: 0, max_people: null })).toEqual({ key: "free", vars: {} });
+  });
+  it("finds the rules that use a zone", () => {
+    const rules = [{ name: "A", zone_ids: ["z1"] }, { name: "B", zone_ids: ["z2"] }];
+    expect(rulesUsingZone(rules, "z2").map((r) => r.name)).toEqual(["B"]);
+    expect(rulesUsingZone(rules, "z9")).toEqual([]);
+  });
+  it("knows when only the counting mode changed", () => {
+    expect(zoneChanged({ ...draftOf(zone), countBy: "body" }, zone)).toBe(false);
+    expect(zoneChanged({ ...draftOf(zone), name: "Bay" }, zone)).toBe(true);
+    expect(zoneChanged(newDraft(), undefined)).toBe(true);
+  });
+  it("turns the percent typed into a share in range", () => {
+    expect(overlapShare("30", 0.05, 1)).toBe(0.3);
+    expect(overlapShare("2", 0.05, 1)).toBeNull();
+    expect(overlapShare("", 0.05, 1)).toBeNull();
+  });
+  it("draws every saved zone with its name and dims them while one is open", () => {
+    const html = renderToStaticMarkup(
+      <ZoneCanvas pictureUrl={null} zones={[zone, OTHER]} selectedId="z1" polygon={SQUARE} tone="staffed" drawing={false} feet={[]} onChange={noop} />,
+    );
+    expect(html).toContain("Store");
+    expect(html).toContain("fill-bad/20");
+    expect(html).toContain("opacity-40");
+    expect(html.match(/<polygon/g)).toHaveLength(2);
+  });
+  it("lists zones with type and people rule, or says there are none", () => {
+    const html = renderToStaticMarkup(<ZoneList zones={[OTHER]} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
+    for (const text of ["Store", "Restricted", "Nobody allowed", "Delete Store"]) expect(html).toContain(text);
+    expect(renderToStaticMarkup(<ZoneList zones={[]} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />)).toContain("No zones on this camera yet");
+  });
+});
+
+describe("how a person counts as inside", () => {
+  const fetchMock = vi.fn<typeof fetch>();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  const now = { countBy: "feet" as const, overlap: 0.3, min: 0.05, max: 1 };
+  it("saves only what changed, at zone level", async () => {
+    fetchMock.mockImplementation(async () => reply({}));
+    await saveCounting("z1", { ...draftOf(zone), countBy: "body", overlap: "50" }, now);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/v1/settings/zone.count_by", "/api/v1/settings/zone.body_overlap"]);
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ level: "zone", target_id: "z1", value: "body" });
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ level: "zone", target_id: "z1", value: 0.5 });
+  });
+  it("sends nothing when nothing was touched", async () => {
+    await saveCounting("z1", draftOf(zone), now);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("falls back to feet when the setting is not known yet", async () => {
+    fetchMock.mockImplementation(async () => reply("Unknown setting.", 404));
+    expect(await fetchCounting("z1")).toEqual(COUNTING_FALLBACK);
+  });
+  it("shows the counting choice and the share box only for the body", () => {
+    const html = renderToStaticMarkup(
+      <ZoneForm draft={{ ...draftOf(zone), countBy: "body" }} counting={now} drawing={false} saving={false} blocked={false} error={null}
+        onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} onFinish={noop} />,
+    );
+    for (const text of ["How a person counts as inside", "Feet inside", "Any part of the body", "How much of the person must be inside"]) expect(html).toContain(text);
+    const feet = renderToStaticMarkup(
+      <ZoneForm draft={draftOf(zone)} counting={now} drawing={false} saving={true} blocked={false} error={null}
+        onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} onFinish={noop} />,
+    );
+    expect(feet).not.toContain("How much of the person");
+    expect(feet).toContain("Saving");
   });
 });

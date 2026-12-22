@@ -1,9 +1,10 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import type { components } from "@/lib/api-types";
 import { API_BASE, api, type ApiResult } from "@/lib/api";
 import { useAuth } from "@/stores/auth";
-import { limits, type Draft, type Point, type Zone, type ZonesReply } from "./editor";
+import { COUNT_BY, limits, overlapShare, type CountBy, type Draft, type Point, type Zone, type ZonesReply } from "./editor";
 
 export class ApiFailure extends Error {}
 
@@ -62,18 +63,50 @@ export const usePicture = (cameraId: string | null) =>
     retry: false,
   });
 
-export function useSaveZone(cameraId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (draft: Draft) => saveZone(cameraId, draft),
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: zonesKey(cameraId) }), client.invalidateQueries({ queryKey: ["versions"] })]),
-  });
+type Setting = components["schemas"]["SettingOut"];
+export const COUNT_BY_KEY = "zone.count_by";
+export const OVERLAP_KEY = "zone.body_overlap";
+
+/** How people count as inside one zone, with the allowed range for the body share. */
+export interface Counting {
+  countBy: CountBy;
+  overlap: number;
+  min: number;
+  max: number;
 }
 
-export function useDeleteZone(cameraId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => deleteZone(id),
-    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: zonesKey(cameraId) }), client.invalidateQueries({ queryKey: ["versions"] })]),
-  });
+/** Used only while the settings registry does not know these keys yet (same values as the registry). */
+export const COUNTING_FALLBACK: Counting = { countBy: "feet", overlap: 0.3, min: 0.05, max: 1 };
+
+async function fetchSetting(key: string, zoneId: string | null): Promise<Setting | null> {
+  const result = await api<Setting>(`/settings/${key}${zoneId ? `?zone_id=${zoneId}` : ""}`);
+  return result.ok ? result.data : null;
+}
+
+const isCountBy = (v: unknown): v is CountBy => (COUNT_BY as readonly unknown[]).includes(v);
+
+/** The counting mode in force for a zone, or the site default for a new zone. */
+export async function fetchCounting(zoneId: string | null): Promise<Counting> {
+  const [by, share] = await Promise.all([fetchSetting(COUNT_BY_KEY, zoneId), fetchSetting(OVERLAP_KEY, zoneId)]);
+  const f = COUNTING_FALLBACK;
+  return {
+    countBy: isCountBy(by?.value) ? by.value : f.countBy,
+    overlap: typeof share?.value === "number" ? share.value : f.overlap,
+    min: share?.minimum ?? f.min,
+    max: share?.maximum ?? f.max,
+  };
+}
+
+export const useCounting = (zoneId: string | null) =>
+  useQuery({ queryKey: ["settings", "zone-counting", zoneId], queryFn: () => fetchCounting(zoneId) });
+
+async function putZoneSetting(key: string, zoneId: string, value: string | number): Promise<void> {
+  need(await api<unknown>(`/settings/${key}`, { method: "PUT", body: { level: "zone", target_id: zoneId, value } }));
+}
+
+/** Save only what was changed in the form, at zone level. */
+export async function saveCounting(zoneId: string, draft: Draft, now: Counting): Promise<void> {
+  if (draft.countBy !== null && draft.countBy !== now.countBy) await putZoneSetting(COUNT_BY_KEY, zoneId, draft.countBy);
+  const share = draft.overlap === null ? null : overlapShare(draft.overlap, now.min, now.max);
+  if (share !== null && share !== now.overlap) await putZoneSetting(OVERLAP_KEY, zoneId, share);
 }

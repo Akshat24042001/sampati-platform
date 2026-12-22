@@ -19,14 +19,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from contracts.vision import Point, Track
-from vision.zones.geometry import point_in_polygon
+from contracts.vision import DEFAULT_BODY_OVERLAP, Box, Point, Track
+from vision.zones.geometry import person_in_polygon, point_in_polygon
 
 
 @dataclass
 class _History:
     born: datetime
     last_seen: datetime
+    box: Box | None = None
     points: deque[tuple[datetime, float, float]] = field(default_factory=deque)
 
 
@@ -72,6 +73,7 @@ class StillWatcher:
                 hist = _History(born=ts, last_seen=ts)
                 self._tracks[track.track_id] = hist
             hist.last_seen = ts
+            hist.box = track.box
             hist.points.append((ts, foot.x, foot.y))
             while hist.points and hist.points[0][0] < start:
                 hist.points.popleft()
@@ -89,9 +91,22 @@ class StillWatcher:
                 return None
         return Point(x=mx, y=my)
 
-    def count_in(self, polygon: Sequence[Point]) -> int | None:
-        """Still people standing in the polygon now; None while warming up or unable to see."""
+    def count_in(
+        self, polygon: Sequence[Point], count_by: str = "feet", overlap: float = DEFAULT_BODY_OVERLAP
+    ) -> int | None:
+        """Still people inside the polygon now; None while warming up or unable to see.
+
+        Feet mode uses the steady foot point; body mode uses the person's latest box (same rule as counting).
+        """
         if self._now is None or self._seeing_since is None or self._now - self._seeing_since < self._window:
             return None
-        points = (self._still_point(h) for h in self._tracks.values())
-        return sum(1 for p in points if p is not None and point_in_polygon(p, polygon))
+        total = 0
+        for hist in self._tracks.values():
+            point = self._still_point(hist)
+            if point is None or hist.box is None:
+                continue
+            if count_by == "body":
+                total += person_in_polygon(hist.box, polygon, "body", overlap)
+            else:  # the steady point, not the latest jittery box
+                total += point_in_polygon(point, polygon)
+        return total

@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
+import { useAuth } from "@/stores/auth";
+import { greetingLine } from "./greeting";
 import { t, tf } from "@/lib/i18n";
+import { notify } from "@/lib/notify";
 import { useCameras } from "@/features/cameras/queries";
 import { useRulesQuery } from "@/features/live/activity-feed";
 import { ProblemsList } from "./problems-list";
@@ -24,6 +27,7 @@ function status(q: { isPending: boolean; isError: boolean }): "loading" | "error
 }
 
 export function TodayScreen() {
+  const user = useAuth((st) => st.user);
   const problems = useProblems();
   const zones = useZoneStates();
   const cameras = useCameras();
@@ -34,12 +38,16 @@ export function TodayScreen() {
 
   function onAcknowledge(id: string): void {
     setPendingId(id);
-    ack.mutate(id, { onSettled: () => setPendingId(null) });
+    ack.mutate(id, {
+      onSuccess: () => notify(t("incidents.doneAcknowledge")),
+      onError: () => notify(t("common.failed"), "error"),
+      onSettled: () => setPendingId(null),
+    });
   }
 
   return (
     <>
-      <PageHeader title={problems.isSuccess ? headline(incidents.length) : t("today.title")} sub={t("today.sub")} />
+      <PageHeader title={problems.isSuccess ? headline(incidents.length) : t("today.title")} sub={greetingLine(user?.username, new Date().getHours())} />
       <StatTiles incidents={problems.data} zones={zones.data} cameras={cameras.data} updatedAt={zones.dataUpdatedAt} />
       {cameras.isSuccess && zones.isSuccess && rules.isSuccess && (
         <SetupCard steps={setupSteps(cameras.data, zones.data.zones, rules.data.length)} />

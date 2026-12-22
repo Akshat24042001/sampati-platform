@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Camera, CameraOff, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Badge, Empty, IconBox, Row, Section } from "@/components/ui/section";
+import { DataTable, type Column } from "@/components/ui/data-table";
+import { Badge, Empty, IconBox, Section } from "@/components/ui/section";
 import { Switch } from "@/components/ui/switch";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -63,61 +64,19 @@ export function HealthBadge({ health }: { health: Health }) {
   );
 }
 
-interface RowProps {
-  camera: CameraRecord;
-  health: Health;
-  canEdit: boolean;
-  confirming: boolean;
-  onEdit: () => void;
-  onSwitchOff: () => void;
-  onAskOn: () => void;
-  onConfirmOn: () => void;
-  onCancelOn: () => void;
-}
-
-function CameraRow({ camera, health, canEdit, confirming, onEdit, onSwitchOff, onAskOn, onConfirmOn, onCancelOn }: RowProps) {
-  const isRtsp = camera.source_kind === "rtsp" && canEdit;
-  const stream = t(camera.source_kind === "rtsp" ? "cameras.stream.rtsp" : "cameras.stream.file");
-  const Icon = camera.enabled ? Camera : CameraOff;
-  return (
-    <li className="border-t border-line first:border-t-0">
-      <Row
-        className="border-t-0"
-        icon={<IconBox tone={camera.enabled ? "ok" : "muted"}><Icon className="size-5" aria-hidden /></IconBox>}
-        title={<span className="text-[15px]">{camera.name}</span>}
-        sub={`${t(`cameras.health.${health}`)} · ${stream}`}
-      >
-        <HealthBadge health={health} />
-        {isRtsp && (
-          <Button onClick={onEdit}>
-            <Pencil className="mr-1.5 size-4" aria-hidden />
-            {t("cameras.edit")}
-          </Button>
-        )}
-        {isRtsp && (
-          <Switch
-            checked={camera.enabled}
-            label={tf("cameras.switchLabel", { name: camera.name })}
-            onChange={() => (camera.enabled ? onSwitchOff() : onAskOn())}
-          />
-        )}
-      </Row>
-      {confirming && (
-        <div className="px-4 pb-4 sm:px-5">
-          <EnableConfirm onConfirm={onConfirmOn} onCancel={onCancelOn} />
-        </div>
-      )}
-    </li>
-  );
-}
+const HEALTH_ORDER: Record<Health, number> = { cantSee: 0, healthy: 1, off: 2, none: 3 };
 
 interface Props {
   status: Status;
   cameras: CameraRecord[];
   /** Camera id to health. A camera missing here shows no dot. */
   health?: Record<string, Health>;
+  /** Camera id to number of zones. The Zones column shows only when this is given. */
+  zoneCounts?: Record<string, number>;
   canEdit: boolean;
   confirmingId: string | null;
+  /** The camera whose switch is being saved. Its controls wait. */
+  busyId?: string | null;
   failed: boolean;
   onAdd: () => void;
   onEdit: (camera: CameraRecord) => void;
@@ -128,7 +87,70 @@ interface Props {
   onRetry: () => void;
 }
 
-/** The camera list with loading, error and empty states. */
+function columns(p: Props): Column<CameraRecord>[] {
+  const healthOf = (c: CameraRecord): Health => p.health?.[c.id] ?? "none";
+  const cols: Column<CameraRecord>[] = [
+    {
+      key: "name",
+      header: t("cameras.col.camera"),
+      sortValue: (c) => c.name,
+      cell: (c) => (
+        <span className="flex items-center gap-3">
+          <IconBox tone={c.enabled ? "ok" : "muted"}>
+            {c.enabled ? <Camera className="size-5" aria-hidden /> : <CameraOff className="size-5" aria-hidden />}
+          </IconBox>
+          <span className="font-semibold">{c.name}</span>
+        </span>
+      ),
+    },
+    {
+      key: "health",
+      header: t("cameras.col.health"),
+      sortValue: (c) => HEALTH_ORDER[healthOf(c)],
+      cell: (c) => <HealthBadge health={healthOf(c)} />,
+    },
+  ];
+  const counts = p.zoneCounts;
+  if (counts) {
+    cols.push({ key: "zones", header: t("cameras.col.zones"), sortValue: (c) => counts[c.id] ?? 0, cell: (c) => counts[c.id] ?? 0, hideOnPhone: true });
+  }
+  cols.push({
+    key: "stream",
+    header: t("cameras.col.stream"),
+    hideOnPhone: true,
+    cell: (c) => <span className="text-soft">{t(c.source_kind === "rtsp" ? "cameras.stream.rtsp" : "cameras.stream.file")}</span>,
+  });
+  if (p.canEdit) {
+    cols.push({
+      key: "on",
+      header: t("cameras.col.on"),
+      cell: (c) =>
+        c.source_kind === "rtsp" ? (
+          <Switch
+            checked={c.enabled}
+            disabled={p.busyId === c.id}
+            label={tf("cameras.switchLabel", { name: c.name })}
+            onChange={() => (c.enabled ? p.onSwitchOff(c.id) : p.onAskOn(c.id))}
+          />
+        ) : null,
+    });
+    cols.push({
+      key: "actions",
+      header: "",
+      className: "w-px whitespace-nowrap text-right",
+      cell: (c) =>
+        c.source_kind === "rtsp" ? (
+          <Button aria-label={t("cameras.edit")} onClick={() => p.onEdit(c)}>
+            <Pencil className="mr-1.5 size-4" aria-hidden />
+            {t("cameras.edit")}
+          </Button>
+        ) : null,
+    });
+  }
+  return cols;
+}
+
+/** The camera table with loading, error and empty states. */
 export function CameraList(p: Props) {
   if (p.status === "loading") return <Card role="status">{t("cameras.loading")}</Card>;
   if (p.status === "error") {
@@ -139,6 +161,7 @@ export function CameraList(p: Props) {
       </Card>
     );
   }
+  const confirming = p.cameras.find((c) => c.id === p.confirmingId);
   return (
     <div className="flex flex-col gap-3">
       {p.failed && (
@@ -146,33 +169,31 @@ export function CameraList(p: Props) {
           {t("cameras.actionFailed")}
         </p>
       )}
-      <Section flush title={<><Camera className="size-4" aria-hidden />{t("cameras.title")}</>}>
-        {p.cameras.length === 0 ? (
+      {confirming && (
+        <Section title={tf("cameras.confirmOnTitle", { name: confirming.name })}>
+          <EnableConfirm onConfirm={() => p.onConfirmOn(confirming.id)} onCancel={p.onCancelOn} />
+        </Section>
+      )}
+      {p.cameras.length === 0 ? (
+        <Section flush title={<><Camera className="size-4" aria-hidden />{t("cameras.title")}</>}>
           <Empty
             icon={<CameraOff className="size-8" aria-hidden />}
             title={t("cameras.emptyTitle")}
             sub={t("cameras.emptyNext")}
             action={p.canEdit ? <Button variant="primary" onClick={p.onAdd}>{t("cameras.add")}</Button> : undefined}
           />
-        ) : (
-          <ul>
-            {p.cameras.map((c) => (
-              <CameraRow
-                key={c.id}
-                camera={c}
-                health={p.health?.[c.id] ?? "none"}
-                canEdit={p.canEdit}
-                confirming={p.confirmingId === c.id}
-                onEdit={() => p.onEdit(c)}
-                onSwitchOff={() => p.onSwitchOff(c.id)}
-                onAskOn={() => p.onAskOn(c.id)}
-                onConfirmOn={() => p.onConfirmOn(c.id)}
-                onCancelOn={p.onCancelOn}
-              />
-            ))}
-          </ul>
-        )}
-      </Section>
+        </Section>
+      ) : (
+        <DataTable
+          label={t("cameras.title")}
+          title={<><Camera className="size-4" aria-hidden />{t("cameras.title")}</>}
+          columns={columns(p)}
+          rows={p.cameras}
+          rowKey={(c) => c.id}
+          search={(c, q) => c.name.toLowerCase().includes(q)}
+          defaultSort={{ key: "name", dir: "asc" }}
+        />
+      )}
     </div>
   );
 }

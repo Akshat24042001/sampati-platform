@@ -4,11 +4,12 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
-import { Camera, Gauge } from "lucide-react";
-import { Badge, IconBox, Row, Section } from "@/components/ui/section";
+import { Camera, Check, Gauge } from "lucide-react";
+import { Section } from "@/components/ui/section";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { t, tf } from "@/lib/i18n";
+import { notify } from "@/lib/notify";
 import type { components } from "@/lib/api-types";
 import { useCameras } from "@/features/cameras/queries";
 import { useAuth } from "@/stores/auth";
@@ -38,36 +39,41 @@ function CameraRow({ id, name }: { id: string; name: string }) {
   const [text, setText] = useState<string | null>(null);
   const save = useMutation({
     mutationFn: (value: number) => saveSetting(id, value),
-    onSuccess: () => client.invalidateQueries({ queryKey: key }),
+    onSuccess: () => {
+      notify(tf("common.savedNamed", { name }));
+      return client.invalidateQueries({ queryKey: key });
+    },
+    onError: () => notify(t("common.failed"), "error"),
   });
-  if (setting.isError) return <li role="alert" className="px-4 py-3 sm:px-5">{t("settings.loadFailed")}</li>;
-  if (!setting.data) return <li className="px-4 py-3 sm:px-5">{name}</li>;
+  if (setting.isError) return <li role="alert" className="p-2.5 text-sm">{t("settings.loadFailed")}</li>;
+  if (!setting.data) return <li className="p-2.5 text-sm text-soft">{name}</li>;
   const s = setting.data;
   const shown = text ?? String(s.value ?? "");
   const value = Number(shown);
   const valid = shown !== "" && Number.isFinite(value) && value >= (s.minimum ?? 0) && value <= (s.maximum ?? Infinity);
   const changed = value !== s.value;
   return (
-    <li>
-      <Row
-        icon={<span className="hidden sm:flex"><IconBox><Camera className="size-5" aria-hidden /></IconBox></span>}
-        title={<>{name} <Info text={s.help} /></>}
-        sub={s.minimum !== null && s.maximum !== null ? tf("settings.range", { min: s.minimum, max: s.maximum }) : undefined}
-      >
+    <li className="flex flex-col gap-1.5 rounded-control border border-line p-2.5">
+      <div className="flex items-center gap-1.5 text-sm font-medium">
+        <Camera className="size-4 shrink-0 text-soft" aria-hidden />
+        <span className="min-w-0 truncate">{name}</span>
+        {save.isSuccess && !changed && <span role="status" aria-label={t("settings.saved")} className="ml-auto text-ok"><Check className="size-4" aria-hidden /></span>}
+      </div>
+      <div className="flex items-center gap-1.5">
         <Input
           aria-label={`${name}: ${s.label}`}
-          className="w-24"
+          title={s.minimum !== null && s.maximum !== null ? tf("settings.range", { min: s.minimum, max: s.maximum }) : undefined}
+          className="h-9 min-h-9 w-16 text-right font-mono"
           inputMode="decimal"
           value={shown}
           onChange={(e) => { setText(e.target.value); save.reset(); }}
         />
-        <span className="text-sm text-soft">{t("settings.perSecond")}</span>
+        <span className="text-xs text-soft">{t("settings.perSecond")}</span>
         {changed && (
-          <Button variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate(value)}>{t("settings.save")}</Button>
+          <Button variant="primary" className="ml-auto min-h-9 px-3" disabled={!valid || save.isPending} onClick={() => save.mutate(value)}>{t("settings.save")}</Button>
         )}
-        {save.isSuccess && <span role="status"><Badge tone="ok">{t("settings.saved")}</Badge></span>}
-        {save.isError && <span role="alert" className="text-sm text-bad-text">{t("settings.saveFailed")}</span>}
-      </Row>
+      </div>
+      {save.isError && <span role="alert" className="text-xs text-bad-text">{t("settings.saveFailed")}</span>}
     </li>
   );
 }
@@ -80,7 +86,7 @@ export function CameraChecks() {
   const on = (cameras.data ?? []).filter((c) => c.enabled);
   return (
     <Section flush title={<><Gauge className="size-4" aria-hidden />{t("settings.cameraChecks")} <Info text={t("settings.cameraChecksIntro")} /></>}>
-      <ul>{on.map((c) => <CameraRow key={c.id} id={c.id} name={c.name} />)}</ul>
+      <ul className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 lg:grid-cols-5">{on.map((c) => <CameraRow key={c.id} id={c.id} name={c.name} />)}</ul>
     </Section>
   );
 }

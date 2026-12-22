@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 
 from contracts.vision import Box, Point, ZoneCount, ZoneDef, ZoneState
-from vision.zones.geometry import in_any, point_in_polygon
+from vision.zones.geometry import in_any, person_in_zone
 
 
 def drop_ignored(boxes: Sequence[Box], ignore_areas: Sequence[Sequence[Point]]) -> list[Box]:
@@ -17,8 +17,8 @@ def drop_ignored(boxes: Sequence[Box], ignore_areas: Sequence[Sequence[Point]]) 
 
 
 def raw_count(boxes: Sequence[Box], zone: ZoneDef) -> int:
-    """Number of foot points inside the zone polygon."""
-    return sum(1 for b in boxes if point_in_polygon(b.foot, zone.polygon))
+    """People inside the zone: feet point (default) or enough of the body box (zone.count_by)."""
+    return sum(1 for b in boxes if person_in_zone(b, zone))
 
 
 class MedianSmoother:

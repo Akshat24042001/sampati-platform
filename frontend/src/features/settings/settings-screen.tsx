@@ -6,10 +6,12 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Empty, Section } from "@/components/ui/section";
-import { t, type TextKey } from "@/lib/i18n";
+import { Switch } from "@/components/ui/switch";
+import { t, tf, type TextKey } from "@/lib/i18n";
+import { notify } from "@/lib/notify";
 import { useAuth } from "@/stores/auth";
 import { CameraChecks, SETTINGS_EDIT } from "./camera-checks";
-import { sectionGroups, type SectionId } from "./logic";
+import { isChanged, sectionGroups, type SectionId } from "./logic";
 import { SettingRow } from "./setting-row";
 import { useChangeSetting, useSettings } from "./queries";
 
@@ -41,46 +43,68 @@ export function SettingsScreen() {
   const list = useSettings();
   const change = useChangeSetting();
   const [query, setQuery] = useState("");
+  const [onlyChanged, setOnlyChanged] = useState(false);
   const [savedKey, setSavedKey] = useState<string | null>(null);
   useEffect(() => {
     if (!savedKey) return;
     const timer = setTimeout(() => setSavedKey(null), SAVED_MS);
     return () => clearTimeout(timer);
   }, [savedKey]);
-  const groups = sectionGroups(list.data ?? [], query);
+  const all = list.data ?? [];
+  const groups = sectionGroups(onlyChanged ? all.filter(isChanged) : all, query);
   return (
     <>
       <PageHeader title={t("settings.title")} sub={t("settings.sub")} />
       {canEdit && (
-        <div className="relative mb-4 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-soft" aria-hidden />
-          <Input
-            type="search"
-            aria-label={t("settings.search")}
-            placeholder={t("settings.searchPlaceholder")}
-            className="pl-9"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+        <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-col gap-2 border-b border-line bg-paper/95 px-4 py-2.5 backdrop-blur md:top-0 md:-mx-8 md:px-8">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-soft" aria-hidden />
+              <Input
+                type="search"
+                aria-label={t("settings.search")}
+                placeholder={t("settings.searchPlaceholder")}
+                className="h-10 min-h-10 pl-9"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <Switch label={t("settings.onlyChanged")} checked={onlyChanged} onChange={setOnlyChanged} />
+              {t("settings.onlyChanged")}
+            </label>
+          </div>
+          <nav aria-label={t("settings.jumpTo")} className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+            {groups.map((g) => {
+              const Icon = ICON[g.section];
+              return (
+                <a key={g.section} href={`#set-${g.section}`} className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-xs font-medium text-soft hover:border-line-strong hover:text-ink">
+                  <Icon className="size-3.5" aria-hidden />
+                  {t(`settings.sections.${g.section}` as TextKey)}
+                  <span className="text-soft/70">{g.items.length}</span>
+                </a>
+              );
+            })}
+          </nav>
         </div>
       )}
-      <div className="flex flex-col gap-4">
-        <CameraChecks />
-        {canEdit && list.isPending && <p role="status">{t("settings.loading")}</p>}
-        {canEdit && list.isError && (
-          <p role="alert">
-            {t("settings.loadFailed")} <Button onClick={() => void list.refetch()}>{t("settings.retry")}</Button>
-          </p>
-        )}
-        {canEdit && list.isSuccess && groups.length === 0 && (
-          <Section title={t("settings.title")}>
-            <Empty icon={<Search className="size-8" aria-hidden />} title={t("settings.noMatch")} />
-          </Section>
-        )}
-        {canEdit &&
-          groups.map((g) => (
-            <Section key={g.section} flush title={<SectionTitle id={g.section} />}>
-              <div>
+      <CameraChecks />
+      {canEdit && list.isPending && <p role="status">{t("settings.loading")}</p>}
+      {canEdit && list.isError && (
+        <p role="alert">
+          {t("settings.loadFailed")} <Button onClick={() => void list.refetch()}>{t("settings.retry")}</Button>
+        </p>
+      )}
+      {canEdit && list.isSuccess && groups.length === 0 && (
+        <Section title={t("settings.title")}>
+          <Empty icon={<Search className="size-8" aria-hidden />} title={t("settings.noMatch")} />
+        </Section>
+      )}
+      {canEdit && (
+        <div className="mt-4 gap-4 xl:columns-2">
+          {groups.map((g) => (
+            <div key={g.section} id={`set-${g.section}`} className="mb-4 break-inside-avoid scroll-mt-32">
+              <Section flush title={<SectionTitle id={g.section} />} action={<span className="text-xs text-soft">{tf("settings.count", { count: g.items.length })}</span>}>
                 {g.items.map((s) => (
                   <SettingRow
                     key={`${s.key}:${String(s.value)}:${s.source}`}
@@ -90,15 +114,22 @@ export function SettingsScreen() {
                     failed={change.isError && change.variables?.key === s.key}
                     saved={savedKey === s.key}
                     onSave={(value, reason) =>
-                      change.mutate({ key: s.key, value, reason }, { onSuccess: () => setSavedKey(s.key) })
+                      change.mutate({ key: s.key, value, reason }, {
+                        onSuccess: () => { setSavedKey(s.key); notify(tf("common.savedNamed", { name: s.label })); },
+                        onError: () => notify(t("common.failed"), "error"),
+                      })
                     }
-                    onReset={(reason) => change.mutate({ key: s.key, reset: true, reason })}
+                    onReset={(reason) => change.mutate({ key: s.key, reset: true, reason }, {
+                      onSuccess: () => notify(tf("common.resetNamed", { name: s.label })),
+                      onError: () => notify(t("common.failed"), "error"),
+                    })}
                   />
                 ))}
-              </div>
-            </Section>
+              </Section>
+            </div>
           ))}
-      </div>
+        </div>
+      )}
     </>
   );
 }

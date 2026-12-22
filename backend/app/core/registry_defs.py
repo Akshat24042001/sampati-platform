@@ -79,6 +79,8 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("zone.min_people", "int", 1, "Z", lo=0, hi=200, kind=_D),
     _d("zone.max_people", "int", None, "Z", lo=0, hi=200, kind=_D),
     _d("zone.min_checks_per_second", "float", 0.0, "Z", lo=0, hi=10, kind=_D),
+    _d("zone.count_by", "enum", "feet", "SCZ", choices=("feet", "body"), kind=_D),
+    _d("zone.body_overlap", "float", 0.3, "SCZ", lo=0.05, hi=1.0, kind=_D),
     _d("zone.feet_dots_kept", "int", 200, "S", lo=10, hi=2000),
     _d("count.smoothing_seconds", "float", 3.0, "SCZ", lo=1, hi=30, kind=_D),
     _d("count.state_hold_seconds", "float", 4.0, "SCZ", lo=0, hi=60, kind=_D),
@@ -112,6 +114,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("alert.telegram_timeout_seconds", "int", 10, "S", lo=2, hi=60),
     _d("alert.telegram_retry_wait_seconds", "int", 10, "S", lo=2, hi=600),
     _d("alert.telegram_photo_wait_seconds", "int", 5, "S", lo=0, hi=60),
+    _d("alert.telegram_send_cleared", "bool", False, "S"),
     # 13. System
     _d("vision.config_poll_seconds", "int", 5, "S", lo=1, hi=60),
     # 12. Access (Owner only)

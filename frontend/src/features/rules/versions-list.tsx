@@ -5,16 +5,27 @@ import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Badge, IconBox, Row } from "@/components/ui/section";
 import { t, tf } from "@/lib/i18n";
+import { confirmAction, notify } from "@/lib/notify";
 import { useRestore, useVersions } from "./queries";
 
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
-/** Published versions, newest first, with Undo to this version. */
+/** Every saved change, newest first, with Go back to this. Collapsed by default. */
 export function VersionsList({ hasDraft }: { hasDraft: boolean }) {
   const versions = useVersions();
   const restore = useRestore();
   const published = (versions.data ?? []).filter((v) => v.status === "published");
   if (published.length === 0) return null;
+
+  async function goBack(n: number, label: string): Promise<void> {
+    const yes = await confirmAction({ title: t("rules.undoSure"), body: label, confirm: t("rules.undo"), danger: false });
+    if (!yes) return;
+    restore.mutate(
+      { number: n, note: tf("rules.undoNote", { note: label }) },
+      { onSuccess: () => notify(t("versions.undone"), "ok"), onError: (err) => notify(err.message, "error") },
+    );
+  }
+
   return (
     <details className="group overflow-hidden rounded-card border border-line bg-card shadow-card">
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
@@ -27,31 +38,30 @@ export function VersionsList({ hasDraft }: { hasDraft: boolean }) {
         <ChevronDown className="size-5 shrink-0 text-soft transition-transform group-open:rotate-180" aria-hidden />
       </summary>
       <div className="border-t border-line">
-        {restore.error ? <p role="alert" className="px-4 pt-3 text-sm text-bad-text sm:px-5">{restore.error.message}</p> : null}
-        {published.map((v) => (
-          <Row
-            key={v.number}
-            icon={<IconBox><Clock className="size-5" aria-hidden /></IconBox>}
-            title={<span>{tf("rules.versionN", { n: v.number })}</span>}
-            sub={[v.published_at ? DATE.format(new Date(v.published_at)) : "", v.published_by ?? "", v.note ?? ""].filter(Boolean).join(" · ")}
-          >
-            {v.in_use ? (
-              <Badge tone="ok">{t("rules.inUse")}</Badge>
-            ) : (
-              <Button
-                disabled={hasDraft || restore.isPending}
-                title={hasDraft ? t("rules.undoBlocked") : undefined}
-                onClick={() =>
-                  window.confirm(tf("rules.undoSure", { n: v.number })) &&
-                  restore.mutate({ number: v.number, note: tf("rules.undoNote", { n: v.number }) })
-                }
-              >
-                <Undo2 className="mr-1.5 size-4" aria-hidden />
-                {t("rules.undo")}
-              </Button>
-            )}
-          </Row>
-        ))}
+        {published.map((v) => {
+          const label = v.note ?? tf("rules.versionN", { n: v.number });
+          return (
+            <Row
+              key={v.number}
+              icon={<IconBox><Clock className="size-5" aria-hidden /></IconBox>}
+              title={<span>{label}</span>}
+              sub={[v.published_at ? DATE.format(new Date(v.published_at)) : "", v.published_by ?? ""].filter(Boolean).join(" · ")}
+            >
+              {v.in_use ? (
+                <Badge tone="ok">{t("rules.inUse")}</Badge>
+              ) : (
+                <Button
+                  disabled={hasDraft || restore.isPending}
+                  title={hasDraft ? t("rules.undoBlocked") : undefined}
+                  onClick={() => void goBack(v.number, label)}
+                >
+                  <Undo2 className="mr-1.5 size-4" aria-hidden />
+                  {restore.isPending && restore.variables?.number === v.number ? t("common.saving") : t("rules.undo")}
+                </Button>
+              )}
+            </Row>
+          );
+        })}
       </div>
     </details>
   );

@@ -17,6 +17,8 @@ interface Field {
   autoComplete?: string;
 }
 
+const WIDE: (keyof AddressForm)[] = ["name", "host", "subPath"];
+
 const FIELDS: Field[] = [
   { key: "name", label: "cameras.address.name" },
   { key: "host", label: "cameras.address.host", help: "cameras.address.hostHelp", autoComplete: "off" },
@@ -31,9 +33,10 @@ const FIELDS: Field[] = [
 export function AddressStep({ form, editing, onChange }: Props) {
   return (
     <div className="flex flex-col gap-3.5">
-      <h2 className="text-[15px] font-semibold">{t("cameras.address.title")}</h2>
+      <h3 className="text-[15px] font-semibold">{t("cameras.address.title")}</h3>
+      <div className="grid gap-3.5 sm:grid-cols-2">
       {FIELDS.map((f) => (
-        <div key={f.key} className="flex flex-col gap-1.5">
+        <div key={f.key} className={`flex flex-col gap-1.5 ${WIDE.includes(f.key) ? "sm:col-span-2" : ""}`}>
           <Label htmlFor={`cam-${f.key}`}>{t(f.label)}</Label>
           <Input
             id={`cam-${f.key}`}
@@ -46,6 +49,7 @@ export function AddressStep({ form, editing, onChange }: Props) {
           {f.help && <p className="text-sm text-soft">{t(f.help)}</p>}
         </div>
       ))}
+      </div>
     </div>
   );
 }

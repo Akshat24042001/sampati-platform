@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Empty, IconBox } from "@/components/ui/section";
 import { Switch } from "@/components/ui/switch";
 import { t, tf } from "@/lib/i18n";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/stores/auth";
 import { bodyOfItem, emptyItem, formOfItem, type ItemForm } from "./form";
@@ -94,7 +95,10 @@ export function PpeScreen() {
               item={item}
               busy={save.isPending}
               onEdit={() => edit(formOfItem(item))}
-              onSwitch={() => save.mutate({ id: item.id, body: { enabled: !item.enabled } })}
+              onSwitch={() => save.mutate({ id: item.id, body: { enabled: !item.enabled } }, {
+                onSuccess: () => notify(tf(item.enabled ? "common.switchedOffNamed" : "common.switchedOnNamed", { name: item.name })),
+                onError: () => notify(t("common.failed"), "error"),
+              })}
             />
           ))}
           {allowed && form === null ? (
@@ -117,7 +121,7 @@ export function PpeScreen() {
           saving={save.isPending}
           error={save.error?.message ?? null}
           onChange={setForm}
-          onSave={() => save.mutate({ id: form.id, body: form.id ? { ...bodyOfItem(form), enabled: undefined } : bodyOfItem(form) }, { onSuccess: () => edit(null) })}
+          onSave={() => save.mutate({ id: form.id, body: form.id ? { ...bodyOfItem(form), enabled: undefined } : bodyOfItem(form) }, { onSuccess: () => { notify(tf("common.savedNamed", { name: form.name })); edit(null); } })}
           onCancel={() => edit(null)}
         />
       ) : null}

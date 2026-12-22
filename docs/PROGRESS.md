@@ -48,3 +48,5 @@ P3-05 detection view for Admins (`docs/TASKS.md` Phase 3). P3-04 one-connection 
 - First login: `python -m backend.app.modules.access.cli create-owner --username NAME`.
 - Camera logins: encrypted in `secrets/cameras.enc`, key in `~/.sampati/secret.key` on this PC only. On another PC run `tools/import_cameras.py` again.
 - Rule: cam-era is used only for camera addresses and logins (DECISIONS D14).
+- 2026-12-22: D40 count by feet or body per zone (`zone.count_by`, `zone.body_overlap`); set from the zone form on Zones ("How a person counts as inside").
+- 2026-12-22: Zones and Rules save and go live at once with an Undo message (no Draft or Publish words; an old draft shows a banner to apply or throw away). Zone editor draws every zone on the picture and edits it in place. Cameras and Incidents are tables with search, sorting and pages. Messages and a confirm box for every action. Compact Settings, one styled dropdown, tooltips no longer cut off. Today greets by name. Telegram sends only new alerts (`alert.telegram_send_cleared` off) and links use the network address with `--lan`.

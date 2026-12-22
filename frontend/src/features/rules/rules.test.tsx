@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { valueText } from "./changes";
-import { ChangeList } from "./draft-bar";
+import { ChangeList } from "./change-list";
 import { RuleBuilder } from "./rule-builder";
 import { applyTemplate, bodyOf, durationText, emptyForm, formOf, problem, sentence, type Rule } from "./sentence";
 import { typeLimits, zoneType, newDraft } from "@/features/zones/editor";

@@ -39,6 +39,10 @@ DEFAULT_WIDTH = 960  # detection.max_width
 KEY_CHECKS = "camera.checks_per_second"
 KEY_SMOOTHING = "count.smoothing_seconds"
 KEY_HOLD = "count.state_hold_seconds"
+KEY_COUNT_BY = "zone.count_by"
+KEY_BODY_OVERLAP = "zone.body_overlap"
+DEFAULT_COUNT_BY = "feet"  # zone.count_by
+DEFAULT_BODY_OVERLAP = 0.3  # zone.body_overlap
 KEY_MODEL = "detect.model"
 KEY_HEAD_BLUR = "privacy.head_blur"
 KEY_CONNECT = "camera.connect_timeout_seconds"
@@ -74,6 +78,9 @@ SETTING_KEYS = (
     KEY_QUALITY,
     KEY_WIDTH,
     KEY_SMOOTHING,
+    KEY_HOLD,
+    KEY_COUNT_BY,
+    KEY_BODY_OVERLAP,
     KEY_MODEL,
     KEY_HEAD_BLUR,
     KEY_CONNECT,
@@ -322,8 +329,13 @@ def build_setup(
             log.warning("zone %s has no enabled camera, skipped", row.zone_key)
             continue
         zone = zone_def(row, cam_ids)
-        zones.append(zone)
         owner = uuid.UUID(zone.camera_ids[0])
+        by = str(pick_setting(settings, KEY_COUNT_BY, DEFAULT_COUNT_BY, owner, row.zone_key))
+        overlap = float(pick_setting(settings, KEY_BODY_OVERLAP, DEFAULT_BODY_OVERLAP, owner, row.zone_key))
+        zone = zone.model_copy(
+            update={"count_by": "body" if by == "body" else "feet", "body_overlap": overlap}
+        )
+        zones.append(zone)
         smoothing[zone.zone_id] = float(
             pick_setting(settings, KEY_SMOOTHING, DEFAULT_SMOOTHING_SECONDS, owner, row.zone_key)
         )
