@@ -74,11 +74,15 @@
         "high": "High"
       },
       "title": {
-        "people_in_zone": "{zone}: people count is off",
-        "people_still_in_zone": "{zone}: someone is not moving",
-        "camera_health": "{zone}: camera problem",
+        "people_in_zone": "{zone}: people count needs a look",
+        "people_still_in_zone": "Someone has not moved in {zone}",
+        "camera_health": "Camera cannot see {zone}",
         "other": "{zone} needs a look",
-        "people_missing_ppe": "{zone}: safety kit missing"
+        "people_missing_ppe": "Safety kit missing in {zone}",
+        "someoneIn": "Someone entered {zone}",
+        "nobodyThere": "Nobody in {zone}",
+        "tooMany": "Too many people in {zone}",
+        "tooFew": "Too few people in {zone}"
       },
       "detail": {
         "lt": "Needs at least {limit}. {value} seen.",
@@ -86,6 +90,15 @@
         "gt": "Allowed up to {limit}. {value} seen.",
         "gte": "Allowed fewer than {limit}. {value} seen.",
         "eq": "Should not be exactly {limit}. {value} seen."
+      },
+      "people": {
+        "one": "1 person",
+        "many": "{count} people",
+        "none": "Nobody",
+        "someoneIn": "{seen} seen inside. Nobody is allowed here.",
+        "nobodyThere": "Nobody seen. At least {min} should be here.",
+        "tooMany": "{seen} seen. Allowed up to {max}.",
+        "tooFew": "{seen} seen. Needs at least {min}."
       }
     },
     "strip": {

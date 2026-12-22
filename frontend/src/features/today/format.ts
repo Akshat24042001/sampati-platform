@@ -52,15 +52,44 @@ export interface ProblemText {
   since: string;
 }
 
+/** People rules in the same words as the Telegram message: "Someone entered", "Nobody in", "Too many", "Too few". */
+function peopleTitle(incident: Incident): TextKey | null {
+  if (incident.measure !== "people_in_zone") return null;
+  const { compare, threshold } = incident;
+  if ((compare === "gt" && threshold === 0) || (compare === "gte" && threshold === 1)) return "today.problems.title.someoneIn";
+  if ((compare === "lt" && threshold === 1) || (compare === "lte" && threshold === 0)) return "today.problems.title.nobodyThere";
+  if (compare === "gt" || compare === "gte") return "today.problems.title.tooMany";
+  if (compare === "lt" || compare === "lte") return "today.problems.title.tooFew";
+  return null;
+}
+
+function seen(count: number): string {
+  if (count <= 0) return t("today.problems.people.none");
+  return count === 1 ? t("today.problems.people.one") : tf("today.problems.people.many", { count });
+}
+
+/** One plain line: how many were seen and what the rule allows, e.g. "1 person seen inside. Nobody is allowed here." */
+function peopleDetail(incident: Incident): string | null {
+  const key = peopleTitle(incident);
+  if (!key) return null;
+  const { compare, threshold, value } = incident;
+  const lower = compare === "lt" ? threshold : threshold + 1;
+  const upper = compare === "gt" ? threshold : threshold - 1;
+  if (key === "today.problems.title.someoneIn") return tf("today.problems.people.someoneIn", { seen: seen(value) });
+  if (key === "today.problems.title.nobodyThere") return tf("today.problems.people.nobodyThere", { min: lower });
+  if (key === "today.problems.title.tooMany") return tf("today.problems.people.tooMany", { seen: seen(value), max: upper });
+  return tf("today.problems.people.tooFew", { seen: seen(value), min: lower });
+}
+
 /** Plain words for one incident: zone, what was seen against the limit, and since when. */
 export function explain(incident: Incident, zones: ZoneState[]): ProblemText {
   const zone = zones.find((z) => z.zone_key === incident.subject_id)?.name ?? t("today.problems.unknownZone");
-  const titleKey = MEASURE_TITLES[incident.measure] ?? "today.problems.title.other";
+  const titleKey = peopleTitle(incident) ?? MEASURE_TITLES[incident.measure] ?? "today.problems.title.other";
   const detailKey = COMPARE_TEXT[incident.compare];
   const vars = { limit: incident.threshold, value: incident.value };
   return {
     title: tf(titleKey, { zone }),
-    detail: detailKey ? tf(detailKey, vars) : "",
+    detail: peopleDetail(incident) ?? (detailKey ? tf(detailKey, vars) : ""),
     since: tf("today.problems.since", { time: clockOn(incident.condition_since) }),
   };
 }

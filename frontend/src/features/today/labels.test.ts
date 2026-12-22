@@ -24,7 +24,7 @@ describe("alert titles", () => {
   it("names a no-movement alert in plain words", () => {
     const incident = { subject_id: "z1", measure: "people_still_in_zone", compare: "gt", threshold: 0, value: 1 } as unknown as Incident;
     const zones = [{ zone_key: "z1", name: "Packing line" }] as unknown as ZoneState[];
-    expect(explain(incident, zones).title).toBe("Packing line: someone is not moving");
+    expect(explain(incident, zones).title).toBe("Someone has not moved in Packing line");
   });
 });
 
@@ -32,6 +32,6 @@ describe("safety kit alert title", () => {
   it("says safety kit missing", () => {
     const incident = { subject_id: "z1", measure: "people_missing_ppe", compare: "gt", threshold: 0, value: 1 } as unknown as Incident;
     const zones = [{ zone_key: "z1", name: "Line 2" }] as unknown as ZoneState[];
-    expect(explain(incident, zones).title).toBe("Line 2: safety kit missing");
+    expect(explain(incident, zones).title).toBe("Safety kit missing in Line 2");
   });
 });

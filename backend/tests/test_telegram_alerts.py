@@ -88,7 +88,7 @@ def test_new_incident_is_sent_once_with_its_photo(
             await service.run_cycle(env.factory, transport=fake.transport)
         assert fake.methods() == ["sendPhoto"]
         body = fake.requests[0].content
-        assert JPEG in body and b"someone inside" in body and b"HIGH" in body
+        assert JPEG in body and b"Someone entered" in body and b"HIGH" in body
         assert [(j.kind, j.status) for j in await _jobs(env)] == [("opened", "sent")]
 
     run(fresh_db, scenario)
@@ -183,12 +183,17 @@ def _facts(**over: object) -> messages.Facts:
 
 def test_message_text() -> None:
     text = messages.opened_text(_facts(), "Asia/Kolkata", "http://x/incidents/")
-    assert "🔴 HIGH" in text and "Window &lt;side&gt;: someone inside" in text
+    assert "🔴 HIGH" in text
+    assert "Someone entered Window &lt;side&gt;\n1 person seen inside. Nobody is allowed here." in text
     assert "10:00:05" in text and "http://x/incidents/" in text
     still = messages.meaning(_facts(measure="people_still_in_zone"))
-    assert still == "Window &lt;side&gt;: someone is not moving"
-    assert messages.meaning(_facts(measure="camera_health")).startswith("Camera offline")
+    assert still == "Someone has not moved in Window &lt;side&gt;"
+    assert messages.meaning(_facts(measure="camera_health")).startswith("Camera cannot see")
     kit = messages.meaning(_facts(measure="people_missing_ppe", items=("Helmet",)))
-    assert kit.startswith("Safety kit missing: Helmet")
+    assert kit == "Safety kit missing in Window &lt;side&gt;: Helmet"
+    many = messages.meaning(_facts(threshold=3.0, value=5.0))
+    assert many == "Too many people in Window &lt;side&gt;\n5 people seen. Allowed up to 3."
+    nobody = messages.meaning(_facts(compare="lt", threshold=1.0, value=0.0))
+    assert nobody == "Nobody in Window &lt;side&gt;\nNobody seen. At least 1 should be here."
     done = messages.closed_text(_facts(resolved_at=datetime(2026, 12, 22, 4, 35, 8, tzinfo=UTC)))
     assert done == "✅ Cleared: Keep out (5 min 3 s)"

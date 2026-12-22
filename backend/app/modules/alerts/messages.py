@@ -39,19 +39,34 @@ def meaning(facts: Facts) -> str:
     """One plain line, in the same words as the Today screen."""
     subject = _name(facts.subject)
     if facts.measure == "camera_health":
-        return f"Camera offline: {subject}"
+        return f"Camera cannot see {subject}"
     if facts.measure == "people_still_in_zone":
-        return f"{subject}: someone is not moving"
+        return f"Someone has not moved in {subject}"
     if facts.measure == "people_missing_ppe":
         kit = f": {_name(', '.join(facts.items))}" if facts.items else ""
-        return f"Safety kit missing{kit} ({subject})"
+        return f"Safety kit missing in {subject}{kit}"
     if facts.measure == "people_in_zone":
-        if SOMEONE_IN.get(facts.compare) == facts.threshold:
-            return f"{subject}: someone inside"
-        if NOBODY_IN.get(facts.compare) == facts.threshold:
-            return f"{subject}: nobody there"
-        return f"{subject}: people count is off ({facts.value:g} seen)"
+        return _people(facts, subject)
     return f"{subject} needs a look"
+
+
+def _seen(count: float) -> str:
+    if count <= 0:
+        return "Nobody"
+    return "1 person" if count == 1 else f"{count:g} people"
+
+
+def _people(facts: Facts, subject: str) -> str:
+    """A headline, then one line with what was seen and what the rule allows."""
+    lower = facts.threshold if facts.compare == Compare.LT.value else facts.threshold + 1
+    upper = facts.threshold if facts.compare == Compare.GT.value else facts.threshold - 1
+    if SOMEONE_IN.get(facts.compare) == facts.threshold:
+        return f"Someone entered {subject}\n{_seen(facts.value)} seen inside. Nobody is allowed here."
+    if NOBODY_IN.get(facts.compare) == facts.threshold:
+        return f"Nobody in {subject}\nNobody seen. At least {lower:g} should be here."
+    if facts.compare in (Compare.GT.value, Compare.GTE.value):
+        return f"Too many people in {subject}\n{_seen(facts.value)} seen. Allowed up to {upper:g}."
+    return f"Too few people in {subject}\n{_seen(facts.value)} seen. Needs at least {lower:g}."
 
 
 def local_time(moment: datetime, timezone: str) -> str:

@@ -44,7 +44,7 @@ describe("incident row and detail states", () => {
   it("shows time, zone, sentence and status", () => {
     const html = renderToStaticMarkup(<IncidentRow incident={incident()} zones={zones} onOpen={noop} />);
     expect(html).toContain("Boiler room");
-    expect(html).toContain("Needs at least 1. 0 seen.");
+    expect(html).toContain("Nobody seen. At least 1 should be here.");
     expect(html).toContain("Open");
   });
   it("shows the picture when ready, a short line while loading or when missing", () => {

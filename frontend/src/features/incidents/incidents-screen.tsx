@@ -94,11 +94,11 @@ function columns(zones: ZoneState[], canAct: boolean, busy: boolean, run: (id: s
         );
       },
     },
-    { key: "what", header: t("incidents.col.what"), cell: (i) => <span className="font-semibold">{explain(i, zones).title}</span> },
-    { key: "zone", header: t("incidents.col.zone"), hideOnPhone: true, cell: (i) => zoneName(i, zones) },
+    { key: "what", header: t("incidents.col.what"), className: "sm:min-w-64", cell: (i) => { const x = explain(i, zones); return <span className="flex flex-col"><span className="font-semibold">{x.title}</span><span className="text-xs text-soft">{x.detail}</span></span>; } },
+    { key: "zone", header: t("incidents.col.zone"), hideOnPhone: true, className: "max-xl:hidden", cell: (i) => zoneName(i, zones) },
     { key: "opened", header: t("incidents.col.opened"), sortValue: (i) => Date.parse(i.opened_at), cell: (i) => clockOn(i.opened_at) },
     {
-      key: "status",
+      key: "status", className: "max-lg:hidden",
       header: t("incidents.col.status"),
       sortValue: (i) => i.status,
       cell: (i) => <Badge tone={STATUS_TONE[i.status as Status] ?? "muted"} dot>{t(`incidents.status.${i.status as Status}`)}</Badge>,

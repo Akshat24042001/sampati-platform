@@ -50,7 +50,7 @@ describe("problems list", () => {
   it("explains an incident and offers Acknowledge", () => {
     const html = list("ready", [incident()]);
     expect(html).toContain("Boiler room");
-    expect(html).toContain("Needs at least 1. 0 seen.");
+    expect(html).toContain("Nobody seen. At least 1 should be here.");
     expect(html).toContain("Acknowledge");
   });
   it("shows an acknowledged incident without the button", () => {
