@@ -17,9 +17,9 @@ import { ItemEditor } from "./item-editor";
 import { MANAGE_PERMISSION, usePpeItems, useSaveItem, type PpeItem } from "./queries";
 import { TestPanel } from "./test-panel";
 
-export function ItemRow({ item, busy, onEdit, onSwitch }: { item: PpeItem; busy: boolean; onEdit: () => void; onSwitch: () => void }) {
+export function ItemRow({ item, busy, editing = false, onEdit, onSwitch }: { item: PpeItem; busy: boolean; editing?: boolean; onEdit: () => void; onSwitch: () => void }) {
   return (
-    <li className={cn("flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-card", item.enabled ? "" : "opacity-80")}>
+    <li className={cn("flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-card", item.enabled ? "" : "opacity-80", editing && "border-forest ring-2 ring-forest/30")}>
       <div className="flex items-start gap-3">
         <IconBox size="lg" tone={item.enabled ? "ok" : "muted"}>
           <ItemIcon name={item.name} words={item.words} className="size-7" />
@@ -52,6 +52,8 @@ export function PpeScreen() {
   const save = useSaveItem();
   const [form, setForm] = useState<ItemForm | null>(null);
   const list = items.data ?? [];
+  const original = form?.id ? list.find((i) => i.id === form.id) : undefined;
+  const isDirty = form !== null && JSON.stringify(form) !== JSON.stringify(original ? formOfItem(original) : emptyItem());
 
   function edit(next: ItemForm | null): void {
     save.reset();
@@ -94,6 +96,7 @@ export function PpeScreen() {
               key={item.id}
               item={item}
               busy={save.isPending}
+              editing={form?.id === item.id}
               onEdit={() => edit(formOfItem(item))}
               onSwitch={() => save.mutate({ id: item.id, body: { enabled: !item.enabled } }, {
                 onSuccess: () => notify(tf(item.enabled ? "common.switchedOffNamed" : "common.switchedOnNamed", { name: item.name })),
@@ -119,6 +122,7 @@ export function PpeScreen() {
         <ItemEditor
           form={form}
           saving={save.isPending}
+          dirty={isDirty}
           error={save.error?.message ?? null}
           onChange={setForm}
           onSave={() => save.mutate({ id: form.id, body: form.id ? { ...bodyOfItem(form), enabled: undefined } : bodyOfItem(form) }, { onSuccess: () => { notify(tf("common.savedNamed", { name: form.name })); edit(null); } })}

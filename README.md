@@ -118,6 +118,12 @@ plays the clip, starts the API with `SAMPATI_SERVE_UI=1` (serves `frontend/out` 
 git-ignored `local/e2e.json`, acknowledges the incident and saves `docs/benchmarks/phase2-today.png`.
 Not part of `tools/check.py` (slow).
 
+## Training pictures
+
+Owner only (D48). On Training, make a collection: a camera and how long to collect (from now, past footage is not available), or no camera to upload your own JPEG or PNG pictures. Mark each person Yes, No or Can't tell per safety kit item (keys 1, 2, 3, arrows, S), then Check now to see how good the safety kit check is and Use the best level. Pictures are not blurred, stay in `local/training/`, are deleted after `training.keep_days` (30) and every view and download is audited. Download gives a zip with `labels.json` and `coco.json`.
+
+Training trial (not used by live vision): make `local/train-venv` (`py -3.12 -m venv local/train-venv`, then PyTorch from the official index, see D48), then `local/train-venv/Scripts/python tools/train_kit.py --zip sampati-training.zip`; `.venv/Scripts/python tools/train_kit.py --zip ... --baseline` first measures the current model on the same pictures. `--smoke` checks the pipeline on made-up pictures.
+
 ## Checks
 
 ```

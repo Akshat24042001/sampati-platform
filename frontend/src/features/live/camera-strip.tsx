@@ -75,7 +75,7 @@ export function CameraStrip({
             aria-selected={on}
             onClick={() => onSelect(c.id)}
             className={cn(
-              "flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold",
+              "flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold",
               on ? "border-forest bg-forest text-white" : "border-line bg-card text-ink",
             )}
           >
@@ -91,7 +91,7 @@ export function CameraStrip({
 /** Previous and next arrows over the big phone tile. */
 export function StepButtons({ index, total, onStep }: { index: number; total: number; onStep: (next: number) => void }) {
   if (total < 2) return null;
-  const btn = "absolute top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm";
+  const btn = "absolute top-1/2 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm";
   return (
     <>
       <button type="button" aria-label={t("live.prevCamera")} className={cn(btn, "left-2")} onClick={() => onStep((index - 1 + total) % total)}>

@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import type { components } from "@/lib/api-types";
 import { API_BASE, api, type ApiResult } from "@/lib/api";
 import { useAuth } from "@/stores/auth";
-import { COUNT_BY, limits, overlapShare, type CountBy, type Draft, type Point, type Zone, type ZonesReply } from "./editor";
+import { saveRule } from "@/features/rules/queries";
+import { COUNT_BY, overlapShare, peopleNumber, zoneBody, type CountBy, type Draft, type Point, type Zone, type ZonesReply } from "./editor";
+import { alertRule, type Typical } from "./purposes";
 
 export class ApiFailure extends Error {}
 
@@ -25,10 +27,30 @@ export async function fetchFeet(cameraId: string): Promise<Point[]> {
 
 /** Create or change one zone in the draft. Delete is separate. */
 export async function saveZone(cameraId: string, draft: Draft): Promise<Zone> {
-  const body = { name: draft.name.trim(), polygon: draft.polygon, ...limits(draft) };
+  const body = zoneBody(draft);
   if (draft.id === null) return need(await api<Zone>("/zones", { method: "POST", body: { camera_id: cameraId, ...body } }));
   return need(await api<Zone>(`/zones/${draft.id}`, { method: "PATCH", body }));
 }
+
+/**
+ * Save the zone and, when asked, its starting alert in the same draft, so one publish (and one
+ * Undo) covers both.
+ */
+export async function saveZoneWithAlert(cameraId: string, draft: Draft, alert: boolean): Promise<Zone> {
+  const zone = await saveZone(cameraId, draft);
+  const people = zone.purpose === "staffed" ? zone.min_people : (zone.max_people ?? peopleNumber(draft.people) ?? 1);
+  const rule = alert ? alertRule(zone.purpose, zone.id, zone.name, people) : null;
+  if (rule !== null) await saveRule(null, rule);
+  return zone;
+}
+
+export async function fetchTypical(zoneId: string): Promise<Typical> {
+  return need(await api<Typical>(`/zones/${zoneId}/typical?days=${TYPICAL_DAYS}`));
+}
+export const TYPICAL_DAYS = 7;
+
+export const useTypical = (zoneId: string | null) =>
+  useQuery({ queryKey: ["zones", "typical", zoneId], queryFn: () => fetchTypical(zoneId ?? ""), enabled: zoneId !== null, retry: false });
 
 export async function deleteZone(id: string): Promise<void> {
   const result = await api<null>(`/zones/${id}`, { method: "DELETE" });

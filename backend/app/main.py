@@ -29,6 +29,8 @@ from backend.app.modules.ppe.router import router as ppe_router
 from backend.app.modules.rules.router import router as rules_router
 from backend.app.modules.settings.router import router as settings_router
 from backend.app.modules.today.router import router as today_router
+from backend.app.modules.training.router import router as training_router
+from backend.app.modules.training.worker import TrainingCleanup
 from backend.app.modules.versions.router import router as versions_router
 from backend.app.modules.zones.router import router as zones_router
 
@@ -59,9 +61,14 @@ def create_app(live_database: str | None = None) -> FastAPI:
         alerts = AlertWorker() if live_database is None else None
         if alerts is not None:
             await alerts.start()
+        cleanup = TrainingCleanup() if live_database is None else None
+        if cleanup is not None:
+            await cleanup.start()
         try:
             yield
         finally:
+            if cleanup is not None:
+                await cleanup.stop()
             if alerts is not None:
                 await alerts.stop()
             await hub.stop()
@@ -85,6 +92,7 @@ def create_app(live_database: str | None = None) -> FastAPI:
     app.include_router(ppe_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(permits_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(insights_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(training_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     if get_settings().serve_ui:
         mount_ui(app)
     return app

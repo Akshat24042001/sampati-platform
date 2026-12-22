@@ -125,7 +125,7 @@ describe("activity feed", () => {
   const now = new Date(2026, 11, 20, 12, 31);
   const two = { ...zone("covered"), count: 2 } as ZoneState;
   it("writes people count, state and the alert countdown", () => {
-    expect(zoneLines(undefined, [two], [RULE], now)).toEqual(["12:31 Office floor: 2 people, covered"]);
+    expect(zoneLines(undefined, [two], [RULE], now)).toEqual(["12:31 Office floor: 2 people, staffed"]);
     expect(zoneLines([two], [zone("empty")], [RULE], now)).toEqual(["12:31 Office floor: empty, alert in 28 s"]);
     expect(zoneLines([two], [two], [RULE], now)).toEqual([]);
     expect(zoneLines([zone("empty")], [zone("unknown")], [], now)).toEqual(["12:31 Office floor: can't see"]);

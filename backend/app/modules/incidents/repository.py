@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.paging import PageParams
@@ -21,6 +21,8 @@ class IncidentFilter:
     subject_id: uuid.UUID | None = None
     date_from: datetime | None = None
     date_to: datetime | None = None
+    # Search (zone or rule name): the zones and rules whose name matched. None means no search.
+    matched: tuple[frozenset[uuid.UUID], frozenset[uuid.UUID]] | None = None
 
     def clauses(self, site_id: uuid.UUID) -> list[ColumnElement[bool]]:
         found: list[ColumnElement[bool]] = [Incident.site_id == site_id]
@@ -34,6 +36,12 @@ class IncidentFilter:
             found.append(Incident.opened_at >= self.date_from)
         if self.date_to:
             found.append(Incident.opened_at < self.date_to)
+        if self.matched is not None:
+            zones, rules = self.matched
+            if zones or rules:
+                found.append(or_(Incident.subject_id.in_(zones), Incident.rule_key.in_(rules)))
+            else:
+                found.append(false())
         return found
 
 

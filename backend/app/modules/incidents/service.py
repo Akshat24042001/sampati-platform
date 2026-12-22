@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -22,7 +23,9 @@ from backend.app.modules.incidents import repository
 from backend.app.modules.incidents.models import Incident
 from backend.app.modules.incidents.repository import IncidentFilter
 from backend.app.modules.logs import service as audit
+from backend.app.modules.rules import service as rules
 from backend.app.modules.settings import service as settings_service
+from backend.app.modules.zones import service as zones
 
 ENTITY = "incident"
 NOT_FOUND_MESSAGE = "That incident was not found."
@@ -37,9 +40,27 @@ async def _site(session: AsyncSession) -> uuid.UUID:
 
 
 async def list_incidents(
-    session: AsyncSession, params: PageParams, filters: IncidentFilter
+    session: AsyncSession, params: PageParams, filters: IncidentFilter, query: str | None = None
 ) -> tuple[Sequence[Incident], int]:
-    return await repository.list_incidents(session, await _site(session), params, filters)
+    """`query` searches the zone and rule names of the newest published version, any case."""
+    site_id = await _site(session)
+    text = (query or "").strip().lower()
+    if text:
+        filters = replace(filters, matched=await _matching(session, site_id, text))
+    return await repository.list_incidents(session, site_id, params, filters)
+
+
+async def _matching(
+    session: AsyncSession, site_id: uuid.UUID, text: str
+) -> tuple[frozenset[uuid.UUID], frozenset[uuid.UUID]]:
+    version = await rules.latest_published(session, site_id)
+    if version is None:
+        return frozenset(), frozenset()
+    zone_keys = {
+        z.zone_key for z in await zones.list_for_version(session, version.id) if text in z.name.lower()
+    }
+    rule_keys = {r.rule_key for r in await rules.list_rules(session, version.id) if text in r.name.lower()}
+    return frozenset(zone_keys), frozenset(rule_keys)
 
 
 async def get_incident(session: AsyncSession, incident_id: uuid.UUID) -> Incident:

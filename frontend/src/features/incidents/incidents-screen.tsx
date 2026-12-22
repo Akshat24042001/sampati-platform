@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { CircleCheck, Bell, Siren } from "lucide-react";
+import { CircleCheck, Bell, Search, Siren } from "lucide-react";
+import { Info } from "@/components/info";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/ui/segmented";
@@ -20,6 +21,20 @@ import { PAGE_SIZE, STATUSES, useAct, useIncidentPage, useSnapshot, type Action,
 
 const SEVERITY_TONE = { high: "bad", medium: "warn" } as const;
 const STATUS_TONE = { open: "warn", acknowledged: "muted", resolved: "ok" } as const;
+/** Wait this long after the last key before searching the server. */
+const SEARCH_WAIT_MS = 300;
+
+/** "x5" with a tip: the alert happened again inside the rule's quiet time or cap (D45). */
+export function Repeats({ incident }: { incident: Incident }) {
+  const n = incident.repeats ?? 0;
+  if (n <= 0) return null;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Badge tone="muted">{tf("incidents.repeats", { n })}</Badge>
+      <Info text={tf("incidents.repeatsHelp", { n })} />
+    </span>
+  );
+}
 
 interface RowProps {
   incident: Incident;
@@ -41,7 +56,7 @@ export function IncidentRow({ incident, zones, onOpen, canAct = false, busy = fa
       <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
         <IconBox tone={tone}><Icon className="size-5" aria-hidden /></IconBox>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">{text.title}</span>
+          <span className="flex items-center gap-2 font-semibold">{text.title} <Repeats incident={incident} /></span>
           <span className="block text-sm text-soft">{clockOn(incident.opened_at)} · {text.detail}</span>
         </span>
       </button>
@@ -72,10 +87,13 @@ function useActWithNotice() {
       onError: () => notify(t("common.failed"), "error"),
     });
   }
-  return { run, pending: act.isPending, isError: act.isError };
+  // Only the alert being saved says "Saving"; the others wait until it is done.
+  const savingId = act.isPending ? (act.variables?.id ?? null) : null;
+  return { run, pending: act.isPending, savingId, isError: act.isError };
 }
 
-function columns(zones: ZoneState[], canAct: boolean, busy: boolean, run: (id: string, a: Action) => void): Column<Incident>[] {
+function columns(zones: ZoneState[], canAct: boolean, act: ReturnType<typeof useActWithNotice>): Column<Incident>[] {
+  const { pending: busy, savingId, run } = act;
   const stop = (e: MouseEvent) => e.stopPropagation();
   return [
     {
@@ -94,7 +112,7 @@ function columns(zones: ZoneState[], canAct: boolean, busy: boolean, run: (id: s
         );
       },
     },
-    { key: "what", header: t("incidents.col.what"), className: "sm:min-w-64", cell: (i) => { const x = explain(i, zones); return <span className="flex flex-col"><span className="font-semibold">{x.title}</span><span className="text-xs text-soft">{x.detail}</span></span>; } },
+    { key: "what", header: t("incidents.col.what"), className: "sm:min-w-64", cell: (i) => { const x = explain(i, zones); return <span className="flex flex-col"><span className="flex items-center gap-2 font-semibold">{x.title} <Repeats incident={i} /></span><span className="text-xs text-soft">{x.detail}</span></span>; } },
     { key: "zone", header: t("incidents.col.zone"), hideOnPhone: true, className: "max-xl:hidden", cell: (i) => zoneName(i, zones) },
     { key: "opened", header: t("incidents.col.opened"), sortValue: (i) => Date.parse(i.opened_at), cell: (i) => clockOn(i.opened_at) },
     {
@@ -111,8 +129,8 @@ function columns(zones: ZoneState[], canAct: boolean, busy: boolean, run: (id: s
         const b = available(i, canAct);
         return (
           <span className="flex flex-wrap justify-end gap-2" onClick={stop}>
-            {b.acknowledge && <Button disabled={busy} onClick={() => run(i.id, "acknowledge")}>{busy ? t("common.saving") : t("incidents.acknowledge")}</Button>}
-            {b.resolve && <Button disabled={busy} onClick={() => run(i.id, "resolve")}>{busy ? t("common.saving") : t("incidents.resolve")}</Button>}
+            {b.acknowledge && <Button disabled={busy} onClick={() => run(i.id, "acknowledge")}>{savingId === i.id ? t("common.saving") : t("incidents.acknowledge")}</Button>}
+            {b.resolve && <Button disabled={busy} onClick={() => run(i.id, "resolve")}>{savingId === i.id ? t("common.saving") : t("incidents.resolve")}</Button>}
           </span>
         );
       },
@@ -124,8 +142,6 @@ function zoneName(i: Incident, zones: ZoneState[]): string {
   return zones.find((z) => z.zone_key === i.subject_id)?.name ?? t("today.problems.unknownZone");
 }
 
-const matches = (zones: ZoneState[]) => (i: Incident, q: string): boolean =>
-  `${explain(i, zones).title} ${zoneName(i, zones)}`.toLowerCase().includes(q);
 
 function Detail({ incident, zones, canAct, onClose, act }: { incident: Incident; zones: ZoneState[]; canAct: boolean; onClose: () => void; act: ReturnType<typeof useActWithNotice> }) {
   const snapshot = useSnapshot(incident.id);
@@ -136,7 +152,7 @@ function Detail({ incident, zones, canAct, onClose, act }: { incident: Incident;
       zones={zones}
       canAct={canAct}
       picture={{ status, url: snapshot.data ?? null }}
-      busy={act.pending}
+      busy={act.savingId === incident.id}
       failed={act.isError}
       onAct={(action) => act.run(incident.id, action)}
       onClose={onClose}
@@ -149,8 +165,14 @@ export function IncidentsScreen() {
   const [status, setStatus] = useState<Status>("open");
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => { setQuery(typed); setPage(1); }, SEARCH_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [typed]);
   const act = useActWithNotice();
-  const list = useIncidentPage(status, page);
+  const list = useIncidentPage(status, page, query);
   const zones = useZoneStates().data?.zones ?? [];
   const items = list.data?.items ?? [];
   const pages = pagesFor(list.data?.total ?? 0, PAGE_SIZE);
@@ -165,6 +187,17 @@ export function IncidentsScreen() {
         value={status}
         onChange={(s) => { setStatus(s); setPage(1); setOpenId(null); }}
       />
+      <label className="relative mb-4 flex w-full items-center sm:w-80">
+        <span className="sr-only">{t("incidents.searchLabel")}</span>
+        <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-soft" />
+        <input
+          type="search"
+          value={typed}
+          placeholder={t("incidents.search")}
+          onChange={(e) => setTyped(e.target.value)}
+          className="h-11 w-full rounded-control border border-line bg-card pl-8 pr-3 text-sm text-ink placeholder:text-soft hover:border-line-strong focus:border-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-short/60"
+        />
+      </label>
       {list.isPending && <Card role="status">{t("incidents.loading")}</Card>}
       {list.isError && (
         <Card role="alert" className="flex items-center gap-3">
@@ -184,11 +217,10 @@ export function IncidentsScreen() {
       {items.length > 0 && (
         <DataTable
           label={t(`incidents.status.${status}`)}
-          title={t(`incidents.status.${status}`)}
-          columns={columns(zones, canAct, act.pending, act.run)}
+          title={query.trim() ? <>{t(`incidents.status.${status}`)} <span className="text-sm font-normal text-soft">{tf("incidents.found", { count: list.data?.total ?? 0 })}</span></> : t(`incidents.status.${status}`)}
+          columns={columns(zones, canAct, act)}
           rows={items}
           rowKey={(i) => i.id}
-          search={matches(zones)}
           pageSize={PAGE_SIZE}
           defaultSort={{ key: "opened", dir: "desc" }}
           onRowClick={(i) => setOpenId(i.id)}

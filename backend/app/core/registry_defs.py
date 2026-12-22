@@ -7,6 +7,7 @@ Labels and help text live in `backend/app/modules/settings/lang/en.json`.
 from __future__ import annotations
 
 from backend.app.core.setting_def import Kind, Level, Permission, SettingDef, SettingType, Value
+from contracts.vision import ZONE_PURPOSES
 
 _LEVEL_LETTERS: dict[str, Level] = {"S": "site", "C": "camera", "Z": "zone", "R": "rule"}
 
@@ -75,7 +76,8 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("track.start_confidence", "float", 0.7, "SC", lo=0.1, hi=0.9, kind=_D),
     _d("track.match_overlap", "float", 0.1, "SC", lo=0.05, hi=0.9, kind=_D),
     # 4. Zones and counting
-    _d("zone.type", "enum", "headcount", "Z", choices=("headcount", "danger", "post", "line"), kind=_D),
+    _d("zone.type", "enum", "watch", "Z", choices=ZONE_PURPOSES, kind=_D),
+    _d("zone.typical_min_known_share", "float", 0.5, "S", lo=0.05, hi=1.0),
     _d("zone.min_people", "int", 1, "Z", lo=0, hi=200, kind=_D),
     _d("zone.max_people", "int", None, "Z", lo=0, hi=200, kind=_D),
     _d("zone.min_checks_per_second", "float", 0.0, "Z", lo=0, hi=10, kind=_D),
@@ -91,6 +93,12 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("ppe.check_seconds", "int", 5, "S", lo=2, hi=600),
     _d("ppe.min_score", "float", 0.30, "S", lo=0.05, hi=0.95),
     _d("ppe.max_people_per_check", "int", 4, "S", lo=1, hi=20),
+    # Training pictures (D48), Owner only: unblurred cut-outs on this PC, deleted after keep_days.
+    _d("training.keep_days", "int", 30, "S", lo=1, hi=90, perm="owner"),
+    _d("training.every_seconds", "int", 30, "S", lo=2, hi=3600, perm="owner"),
+    _d("training.max_pictures", "int", 500, "S", lo=10, hi=5000, perm="owner"),
+    _d("training.max_people_per_picture", "int", 4, "S", lo=1, hi=20, perm="owner"),
+    _d("training.upload_max_mb", "int", 10, "S", lo=1, hi=50, perm="owner"),
     _d("count.partly_seen", "enum", "use_other", "Z", choices=("use_other", "unknown"), kind=_D),
     # 5. Camera health ("Can't see")
     _d("health.no_frame_seconds", "int", 10, "SC", lo=3, hi=120, kind=_D),
@@ -115,8 +123,15 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("alert.telegram_retry_wait_seconds", "int", 10, "S", lo=2, hi=600),
     _d("alert.telegram_photo_wait_seconds", "int", 5, "S", lo=0, hi=60),
     _d("alert.telegram_send_cleared", "bool", False, "S"),
+    # Alert limits (D45): Telegram messages per hour, high priority always, one summary of the rest.
+    _d("alert.telegram_max_per_hour", "int", 10, "S", lo=1, hi=200),
+    _d("alert.telegram_high_always", "bool", True, "S"),
+    _d("alert.telegram_summary_minutes", "int", 60, "S", lo=15, hi=1440),
     # 6. Rules: permits to work (D43)
     _d("permits.max_hours", "int", 8, "S", lo=1, hi=72),
+    # Rules: defaults for a rule that leaves them empty (D45)
+    _d("rules.cooldown_minutes", "int", 30, "S", lo=0, hi=1440),
+    _d("rules.clear_after_seconds", "int", 60, "S", lo=0, hi=3600),
     # 13. System
     _d("vision.config_poll_seconds", "int", 5, "S", lo=1, hi=60),
     _d("reports.max_days", "int", 92, "S", lo=1, hi=366),

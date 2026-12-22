@@ -48,17 +48,32 @@ export const useChanges = (enabled = true) => useQuery({ queryKey: CHANGES_KEY, 
 
 /** Zones of every camera (draft if there is one), for the zone dropdown. */
 export function useAllZones(cameraIds: string[]) {
+  return useZoneChoices(cameraIds.map((id) => ({ id, name: "" })));
+}
+
+/** Every zone once, with the name of the first camera that sees it ("Zone · Camera" in pickers). */
+export function useZoneChoices(cameras: { id: string; name: string }[]) {
   return useQueries({
-    queries: cameraIds.map((id) => ({
-      queryKey: ["zones", id],
-      queryFn: async (): Promise<ZoneList> => need(await api<ZoneList>(`/zones?camera_id=${id}`)),
+    queries: cameras.map((c) => ({
+      queryKey: ["zones", c.id],
+      queryFn: async (): Promise<ZoneList> => need(await api<ZoneList>(`/zones?camera_id=${c.id}`)),
     })),
-    combine: (results) => {
-      const seen = new Map<string, string>();
-      for (const r of results) for (const z of r.data?.zones ?? []) seen.set(z.id, z.name);
-      return [...seen].map(([id, name]) => ({ id, name }));
-    },
+    combine: (results) => zoneChoices(results.map((r, i) => ({ camera: cameras[i]?.name ?? "", zones: r.data?.zones ?? [] }))),
   });
+}
+
+/** Ignore areas (D47) are not watched, so no rule can name them. */
+export const IGNORE_PURPOSE = "ignore";
+
+/** Each zone once, first camera wins; ignore areas left out. Pure, for the pickers. */
+export function zoneChoices(lists: { camera: string; zones: { id: string; name: string; purpose?: string | null }[] }[]): { id: string; name: string; camera: string }[] {
+  const seen = new Map<string, { id: string; name: string; camera: string }>();
+  for (const list of lists) {
+    for (const z of list.zones) {
+      if (z.purpose !== IGNORE_PURPOSE && !seen.has(z.id)) seen.set(z.id, { id: z.id, name: z.name, camera: list.camera });
+    }
+  }
+  return [...seen.values()];
 }
 
 /** After any change to the draft, every list that shows it is fetched again. */

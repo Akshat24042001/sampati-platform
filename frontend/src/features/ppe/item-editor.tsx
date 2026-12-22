@@ -3,6 +3,7 @@
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { Sheet } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n";
 import { canSave, type ItemForm } from "./form";
@@ -12,18 +13,22 @@ interface Props {
   form: ItemForm;
   saving: boolean;
   error: string | null;
+  dirty?: boolean;
   onChange: (form: ItemForm) => void;
   onSave: () => void;
   onCancel: () => void;
 }
 
 
-/** Add or change one item: name, words for the model, where on the body. */
-export function ItemEditor({ form, saving, error, onChange, onSave, onCancel }: Props) {
+const FORM_ID = "ppe-item-form";
+
+/** The fields of the editor. Kept apart from the panel so they can be shown and tested alone. */
+export function ItemFields({ form, error, onChange, onSave }: Pick<Props, "form" | "error" | "onChange" | "onSave">) {
   const set = (patch: Partial<ItemForm>): void => onChange({ ...form, ...patch });
   return (
     <form
-      className="flex flex-col gap-3 rounded-card border border-line bg-card p-3"
+      id={FORM_ID}
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (canSave(form)) onSave();
@@ -50,10 +55,26 @@ export function ItemEditor({ form, saving, error, onChange, onSave, onCancel }: 
         </Select>
       </label>
       {error ? <p role="alert" className="text-sm text-bad">{error}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={saving || !canSave(form)}>{t("ppe.save")}</Button>
-        <Button type="button" onClick={onCancel}>{t("ppe.cancel")}</Button>
-      </div>
     </form>
+  );
+}
+
+/** Add or change one item: name, words for the model, where on the body. Opens in a side panel. */
+export function ItemEditor({ form, saving, error, dirty = false, onChange, onSave, onCancel }: Props) {
+  return (
+    <Sheet
+      open
+      title={t(form.id ? "ppe.editTitle" : "ppe.add")}
+      dirty={dirty}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button type="button" onClick={onCancel}>{t("ppe.cancel")}</Button>
+          <Button type="submit" form={FORM_ID} variant="primary" disabled={saving || !canSave(form)}>{t("ppe.save")}</Button>
+        </>
+      }
+    >
+      <ItemFields form={form} error={error} onChange={onChange} onSave={onSave} />
+    </Sheet>
   );
 }

@@ -19,7 +19,8 @@ class PeopleStillInZone:
 
     def value(self, rule: RuleDef, subject_id: str, inp: MeasureInput) -> float | None:
         zc = inp.zone_counts.get(subject_id)
-        still = inp.still_counts.get(subject_id)
+        counts = inp.rule_still_counts.get(rule.rule_id, inp.still_counts)  # a rule's own values (D46)
+        still = counts.get(subject_id)
         if zc is None or zc.state == ZoneState.UNKNOWN or still is None:
             return None
         return float(still)

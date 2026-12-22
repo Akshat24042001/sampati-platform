@@ -38,6 +38,8 @@ from vision.setup_reader import Setup, SetupReader
 from vision.sources.latest import LatestFrameSource
 from vision.sources.pyav_source import PyAVSource
 from vision.store import Store
+from vision.training.collector import Collector
+from vision.training.poller import start_training
 
 log = logging.getLogger("vision.service")
 
@@ -204,6 +206,7 @@ def make_runners(
     detectors: DetectorFactory,
     detection_dir: Path | None = None,
     ppe: PpeHub | None = None,
+    collector: Collector | None = None,
 ) -> list[CameraRunner]:
     cache: dict[str, Detector] = {}
     runners: list[CameraRunner] = []
@@ -231,6 +234,7 @@ def make_runners(
                 setup.timezone,
             )
         )
+        runners[-1].collector = collector
     return runners
 
 
@@ -254,8 +258,16 @@ async def run_service(
             return 1
         store = Store(engine, site_id)
         ppe = await start_ppe(engine)
+        training = await start_training(engine)
+        collector = training.collector if training else None
         runners = make_runners(
-            setup, store, config.media_dir, detectors, config.detection_dir, ppe.hub if ppe else None
+            setup,
+            store,
+            config.media_dir,
+            detectors,
+            config.detection_dir,
+            ppe.hub if ppe else None,
+            collector,
         )
         log.info("version %d, %d camera(s)", setup.version_number, len(runners))
         await refresh_permits(reader, site_id, runners)
@@ -270,7 +282,13 @@ async def run_service(
         fleet = Fleet(
             runners,
             lambda s: make_runners(
-                s, store, config.media_dir, detectors, config.detection_dir, ppe.hub if ppe else None
+                s,
+                store,
+                config.media_dir,
+                detectors,
+                config.detection_dir,
+                ppe.hub if ppe else None,
+                collector,
             ),
             lambda r: play_live(r, config),
         )
@@ -283,6 +301,12 @@ async def run_service(
 
             kit = ppe.poll(site_id, person_detector, setup.poll_seconds, config.go2rtc_host)
             kit_poller = asyncio.create_task(kit)
+        training_poller = None
+        if training is not None:
+            seconds = setup.poll_seconds
+            training_poller = asyncio.create_task(
+                training.poll(site_id, ppe.hub if ppe else None, lambda: seconds)
+            )
         try:
             files = [r for r in runners if r.camera.source_kind == "file"]
             if not once_file:
@@ -298,6 +322,10 @@ async def run_service(
             poller.cancel()
             if kit_poller is not None:
                 kit_poller.cancel()
+            if training_poller is not None:
+                training_poller.cancel()
+            if training is not None:
+                training.collector.close()
             if ppe is not None:
                 ppe.hub.close()
             fleet.stop()

@@ -1,26 +1,32 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Check, Undo2, X } from "lucide-react";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { addCorner, closesShape, labelSpot, moveCorner, PERCENT, toFraction, zoneTone, type Point, type Zone, type ZoneType } from "./editor";
+import { addCorner, closesShape, labelSpot, MIN_CORNERS, moveCorner, PERCENT, toFraction, zoneTone, type Point, type Zone, type ZoneTone } from "./editor";
 
 const DOT_RADIUS = 0.6;
 const OUTLINE_PX = 2;
 const EDIT_OUTLINE_PX = 3;
 
-/** Type colours as theme classes: filled lightly, with a solid outline. */
-export const SHAPE_CLASS: Record<ZoneType, string> = {
+const HATCH_ID = "zone-ignore-hatch";
+const HATCH_SIZE = 2;
+
+/** Purpose colours as theme classes: filled lightly, with a solid outline. Ignore areas are hatched grey. */
+export const SHAPE_CLASS: Record<ZoneTone, string> = {
   normal: "fill-ok/20 stroke-ok",
   restricted: "fill-bad/20 stroke-bad",
   staffed: "fill-short/20 stroke-short",
+  ignore: `fill-[url(#${HATCH_ID})] stroke-soft`,
 };
-export const CHIP_CLASS: Record<ZoneType, string> = {
+export const CHIP_CLASS: Record<ZoneTone, string> = {
   normal: "bg-ok text-white",
   restricted: "bg-bad text-white",
   staffed: "bg-short text-on-short",
+  ignore: "bg-soft text-white",
 };
-const LINE_CLASS: Record<ZoneType, string> = { normal: "stroke-ok", restricted: "stroke-bad", staffed: "stroke-short" };
+const LINE_CLASS: Record<ZoneTone, string> = { normal: "stroke-ok", restricted: "stroke-bad", staffed: "stroke-short", ignore: "stroke-soft" };
 
 interface Props {
   pictureUrl: string | null;
@@ -31,21 +37,48 @@ interface Props {
   /** Corners of the shape being drawn or edited. Empty when nothing is open. */
   polygon: Point[];
   /** Colour of the shape being drawn or edited. */
-  tone: ZoneType;
+  tone: ZoneTone;
   /** True while adding corners with clicks. */
   drawing: boolean;
   feet: Point[];
   onSelect?: (zone: Zone) => void;
   onChange: (polygon: Point[]) => void;
-  /** Close the shape: double-click or a click on the first corner. */
+  /** Close the shape: Finish, a double-click or a click on the first corner. */
   onFinish?: () => void;
+  /** While drawing: the toolbar on the picture shows Undo last corner and Cancel. */
+  onUndo?: () => void;
+  onCancel?: () => void;
+}
+
+/** The drawing toolbar, on the picture itself so it works the same on a phone. */
+function DrawBar({ corners, onUndo, onFinish, onCancel }: { corners: number; onUndo?: () => void; onFinish?: () => void; onCancel?: () => void }) {
+  const btn = "inline-flex min-h-9 items-center gap-1 rounded-control px-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
+  return (
+    <div role="toolbar" aria-label={t("zones.step2")} className="absolute inset-x-2 bottom-2 flex flex-wrap items-center gap-2 rounded-card bg-ink/85 px-3 py-2 text-white shadow-card" onClick={(e) => e.stopPropagation()}>
+      <span className="min-w-0 flex-1 text-sm font-medium" aria-live="polite">
+        {tf("zones.drawToolbar", { n: corners + 1, count: corners, min: MIN_CORNERS })}
+      </span>
+      <button type="button" className={cn(btn, "hover:bg-white/15")} disabled={corners === 0} onClick={onUndo}>
+        <Undo2 className="size-4" aria-hidden />
+        {t("zones.undoCorner")}
+      </button>
+      <button type="button" className={cn(btn, "hover:bg-white/15")} onClick={onCancel}>
+        <X className="size-4" aria-hidden />
+        {t("zones.cancel")}
+      </button>
+      <button type="button" className={cn(btn, "bg-white text-ink")} disabled={corners < MIN_CORNERS} onClick={onFinish}>
+        <Check className="size-4" aria-hidden />
+        {t("zones.finish")}
+      </button>
+    </div>
+  );
 }
 
 const asPoints = (polygon: Point[]): string => polygon.map((p) => `${p.x * PERCENT},${p.y * PERCENT}`).join(" ");
 const at = (p: Point) => ({ left: `${p.x * PERCENT}%`, top: `${p.y * PERCENT}%` });
 
 /** The frozen picture with every zone drawn on it. Tap a zone to open it, drag corners to change it. */
-export function ZoneCanvas({ pictureUrl, zones, selectedId, polygon, tone, drawing, feet, onSelect, onChange, onFinish }: Props) {
+export function ZoneCanvas({ pictureUrl, zones, selectedId, polygon, tone, drawing, feet, onSelect, onChange, onFinish, onUndo, onCancel }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [hover, setHover] = useState<Point | null>(null);
@@ -86,6 +119,11 @@ export function ZoneCanvas({ pictureUrl, zones, selectedId, polygon, tone, drawi
         <img src={pictureUrl} alt={t("zones.pictureAlt")} className="pointer-events-none h-full w-full object-fill" />
       ) : null}
       <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs>
+          <pattern id={HATCH_ID} width={HATCH_SIZE} height={HATCH_SIZE} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2={HATCH_SIZE} vectorEffect="non-scaling-stroke" strokeWidth={OUTLINE_PX} className="stroke-soft" opacity={0.7} />
+          </pattern>
+        </defs>
         {shown.map((z) => (
           <polygon
             key={z.id}
@@ -130,6 +168,7 @@ export function ZoneCanvas({ pictureUrl, zones, selectedId, polygon, tone, drawi
           {z.name}
         </button>
       ))}
+      {drawing ? <DrawBar corners={polygon.length} onUndo={onUndo} onFinish={onFinish} onCancel={onCancel} /> : null}
       {polygon.map((p, i) => (
         <button
           key={i}

@@ -62,6 +62,6 @@ describe("charts", () => {
     const zone = { zone_key: "z1", name: "Gate", states: [{ state: "covered" as const, seconds: 30 }, { state: "unknown" as const, seconds: 10 }] };
     expect(stateShares(zone).map((s) => s.share)).toEqual([0.75, 0.25]);
     const html = renderToStaticMarkup(<StateChart zones={[zone]} />);
-    expect(html).toContain("Covered 75%, Can&#x27;t see 25%");
+    expect(html).toContain("Staffed 75%, Can&#x27;t see 25%");
   });
 });

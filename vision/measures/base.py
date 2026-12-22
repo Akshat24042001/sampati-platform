@@ -16,6 +16,8 @@ class MeasureInput:
     camera_health: dict[str, CameraHealth] = field(default_factory=dict)
     # zone id -> people not moving in it; missing or None is Unknown.
     still_counts: dict[str, int | None] = field(default_factory=dict)
+    # rule id -> zone id -> people not moving, for rules with their own "not moving" values (D46).
+    rule_still_counts: dict[str, dict[str, int | None]] = field(default_factory=dict)
     # zone id -> item set -> people missing at least one of them (D38); missing or None is Unknown.
     kit_counts: dict[str, dict[frozenset[str], int | None]] = field(default_factory=dict)
 

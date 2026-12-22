@@ -10,12 +10,12 @@ from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from contracts.vision import CameraHealth, Track, ZoneCount
+from contracts.vision import CameraHealth, Track, ZoneCount, ZoneDef
 from vision.detect.base import Detector
 from vision.health.checker import HealthChecker
 from vision.sources.base import Frame, VideoSource
 from vision.track.base import Tracker
-from vision.zones.counter import ZoneCounter
+from vision.zones.counter import ZoneCounter, drop_ignored_tracks
 
 log = logging.getLogger(__name__)
 
@@ -38,16 +38,18 @@ class Pipeline:
         detector: Detector,
         tracker: Tracker,
         zone_counters: Sequence[ZoneCounter],
+        ignore: Sequence[ZoneDef] = (),
     ) -> None:
         self._source = source
         self._health = health
         self._detector = detector
         self._tracker = tracker
         self._counters = list(zone_counters)
+        self._ignore = list(ignore)
 
-    def replace_counters(self, zone_counters: Sequence[ZoneCounter]) -> None:
+    def replace_counters(self, zone_counters: Sequence[ZoneCounter], ignore: Sequence[ZoneDef] = ()) -> None:
         """New zones from a newly published version. One list swap, so a running step sees old or new."""
-        self._counters = list(zone_counters)
+        self._counters, self._ignore = list(zone_counters), list(ignore)
 
     def step(self, frame: Frame) -> FrameResult:
         meta = frame.meta
@@ -56,7 +58,10 @@ class Pipeline:
         tracks: list[Track] = []
         if health.healthy:
             detections = self._detector.detect(frame.image)
-            tracks = self._tracker.update(detections, meta.width, meta.height)
+            # People in an Ignore area are dropped before anything counts, watches or stores them (D47).
+            tracks = drop_ignored_tracks(
+                self._tracker.update(detections, meta.width, meta.height), self._ignore
+            )
             boxes = [t.box for t in tracks]
             for counter in counters:
                 counter.observe(meta.camera_id, meta.ts, boxes)

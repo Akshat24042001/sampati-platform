@@ -42,6 +42,8 @@ interface Props<T> {
   empty?: ReactNode;
   onRowClick?: (row: T) => void;
   toolbar?: ReactNode;
+  /** Extra classes for a row, for example to highlight the one being edited. */
+  rowClassName?: (row: T) => string | undefined;
 }
 
 const LOADING_ROWS = 3;
@@ -139,6 +141,7 @@ export function DataTable<T>(p: Props<T>) {
                 className={cn(
                   "border-t border-line first:border-t-0 hover:bg-paper max-sm:block max-sm:space-y-1 max-sm:px-4 max-sm:py-3",
                   p.onRowClick && "cursor-pointer",
+                  p.rowClassName?.(row),
                 )}
               >
                 {p.columns.map((c, i) => (

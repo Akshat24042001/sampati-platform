@@ -78,27 +78,25 @@ export function CamerasScreen() {
           ) : undefined
         }
       />
-      {editing ? (
-        <CameraWizard camera={editing.camera} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />
-      ) : (
-        <CameraList
-          status={status}
-          cameras={cameras.data ?? []}
-          health={health}
-          zoneCounts={zoneCounts}
-          busyId={switcher.isPending ? switcher.variables?.id : null}
-          canEdit={canEdit}
-          confirmingId={confirmingId}
-          failed={false}
-          onAdd={() => setEditing({ camera: null })}
-          onEdit={(camera) => setEditing({ camera })}
-          onSwitchOff={(id) => void askOff(id)}
-          onAskOn={setConfirmingId}
-          onConfirmOn={(id) => switchTo(id, true)}
-          onCancelOn={() => setConfirmingId(null)}
-          onRetry={() => void cameras.refetch()}
-        />
-      )}
+      {editing && <CameraWizard camera={editing.camera} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />}
+      <CameraList
+        status={status}
+        cameras={cameras.data ?? []}
+        health={health}
+        zoneCounts={zoneCounts}
+        busyId={switcher.isPending ? switcher.variables?.id : null}
+        editingId={editing?.camera?.id ?? null}
+        canEdit={canEdit}
+        confirmingId={confirmingId}
+        failed={false}
+        onAdd={() => setEditing({ camera: null })}
+        onEdit={(camera) => setEditing({ camera })}
+        onSwitchOff={(id) => void askOff(id)}
+        onAskOn={setConfirmingId}
+        onConfirmOn={(id) => switchTo(id, true)}
+        onCancelOn={() => setConfirmingId(null)}
+        onRetry={() => void cameras.refetch()}
+      />
     </>
   );
 }

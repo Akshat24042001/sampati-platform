@@ -50,7 +50,7 @@ export function TodayScreen() {
   return (
     <>
       <PageHeader title={problems.isSuccess ? headline(incidents.length) : t("today.title")} sub={greetingLine(user?.username, new Date().getHours())}
-        actions={<Link href="/reports/" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-ink underline underline-offset-4 hover:text-soft"><ChartColumn aria-hidden className="size-4" />{t("today.seeReports")}</Link>}
+        actions={<Link href="/reports/" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink underline underline-offset-4 hover:text-soft"><ChartColumn aria-hidden className="size-4" />{t("today.seeReports")}</Link>}
       />
       <StatTiles incidents={problems.data} zones={zones.data} cameras={cameras.data} updatedAt={zones.dataUpdatedAt} />
       {cameras.isSuccess && zones.isSuccess && rules.isSuccess && (

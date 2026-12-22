@@ -1,12 +1,16 @@
 """Telegram alerts (D39): queue a job per new or cleared incident, send due jobs, retry with backoff.
 
-Every job is audited when it is queued and when it ends (sent, or given up). A retry is not audited.
+Every job is audited when it is queued and when it ends (sent, held, summarized, or given up). A retry
+is not audited. Limits (D45): above `alert.telegram_max_per_hour` sent in the last hour a new alert is
+held (high priority still goes when `alert.telegram_high_always`), and one summary names the held ones.
+A repeat on an incident (`incidents.repeats`) is never a new job.
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -38,6 +42,8 @@ BACKOFF_CAP_SECONDS = 600
 DEFAULT_TIMEZONE = "Asia/Kolkata"
 INCIDENTS_PATH = "/incidents/"
 POLL_KEY = "alert.telegram_poll_seconds"
+CAP_PERIOD = timedelta(hours=1)  # `alert.telegram_max_per_hour` counts sent alerts in this period
+HIGH = "high"
 
 
 @dataclass(frozen=True)
@@ -49,6 +55,9 @@ class Config:
     retry_wait: int
     photo_wait: timedelta
     send_cleared: bool = False
+    max_per_hour: int | None = None
+    high_always: bool = True
+    summary_every: timedelta = timedelta(hours=1)
 
 
 async def _config(session: AsyncSession, site_id: uuid.UUID) -> Config:
@@ -65,6 +74,9 @@ async def _config(session: AsyncSession, site_id: uuid.UUID) -> Config:
         retry_wait=number("alert.telegram_retry_wait_seconds"),
         photo_wait=timedelta(seconds=number("alert.telegram_photo_wait_seconds")),
         send_cleared=bool(values["alert.telegram_send_cleared"]),
+        max_per_hour=number("alert.telegram_max_per_hour"),
+        high_always=bool(values["alert.telegram_high_always"]),
+        summary_every=timedelta(minutes=number("alert.telegram_summary_minutes")),
     )
 
 
@@ -163,6 +175,9 @@ async def _send_job(
     if incident is None or now - job.created_at > config.max_age:
         await _finish(session, site_id, job, "failed", "gave up", now)
         return True
+    if job.kind == "opened" and await _over_cap(session, incident, config, now):
+        await _finish(session, site_id, job, "held", None, now)
+        return True
     facts = await _facts(session, incident)
     if job.kind == "opened":
         timezone = await repository.site_timezone(session, site_id) or DEFAULT_TIMEZONE
@@ -177,6 +192,34 @@ async def _send_job(
         _retry(job, result.error, config, now)
         logger.warning("telegram send failed (attempt %s): %s", job.attempts, result.error)
     return not result.network
+
+
+async def _over_cap(session: AsyncSession, incident: Incident, config: Config, now: datetime) -> bool:
+    if config.max_per_hour is None or (config.high_always and incident.severity == HIGH):
+        return False
+    return await repository.sent_since(session, now - CAP_PERIOD) >= config.max_per_hour
+
+
+async def send_summary(
+    session: AsyncSession, site_id: uuid.UUID, config: Config, client: TelegramClient, now: datetime
+) -> None:
+    """One message for the held alerts, once the oldest has waited `alert.telegram_summary_minutes`."""
+    held = await repository.held_jobs(session)
+    if not held or now - held[0].created_at < config.summary_every:
+        return
+    counts: Counter[str] = Counter()
+    for job in held:
+        incident = await repository.incident(session, job.incident_id)
+        if incident is not None:
+            counts[messages.headline(await _facts(session, incident))] += 1
+    minutes = int(config.summary_every.total_seconds()) // messages.SECONDS_PER_MINUTE
+    result = await client.send(messages.summary_text(counts.most_common(), minutes, _link()), None)
+    if not result.ok:
+        logger.warning("telegram summary not sent: %s", result.error)
+        return
+    for job in held:
+        await _finish(session, site_id, job, "summarized", None, now)
+    await session.commit()
 
 
 async def send_due(
@@ -212,4 +255,5 @@ async def run_cycle(
         await session.commit()
         client = TelegramClient(token.get_secret_value(), chat, config.timeout, transport)
         await send_due(session, site_id, config, client, now)
+        await send_summary(session, site_id, config, client, now)
     return config.poll

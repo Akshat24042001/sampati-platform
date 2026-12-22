@@ -1,3 +1,4 @@
+import en from "@/lang/en.json";
 import type { components } from "@/lib/api-types";
 
 export type Setting = components["schemas"]["SettingOut"];
@@ -87,4 +88,25 @@ export function sectionGroups(all: Setting[], query = ""): SectionGroup[] {
     const items = found.get(section);
     return items ? [{ section, items }] : [];
   });
+}
+
+/**
+ * Expert settings: values that a person on the floor should rarely touch. Decided by key, so a new
+ * setting is everyday unless it matches: timeouts, waits and polling, smoothing and hold times, the
+ * not-moving window and limit, the person model, hardware and batching, picture quality, tracking
+ * (`track.`), the vision poll, and the health sensitivity levels and ratios.
+ */
+const EXPERT_PATTERN = /(_timeout_seconds|_wait_seconds|_poll_seconds|_level|_ratio)$|^(track|detection|vision)\.|^(count\.(smoothing_seconds|state_hold_seconds)|still\.(window_seconds|move_limit)|detect\.(model|runtime|batch_cameras)|zone\.(feet_dots_kept|body_overlap)|ppe\.max_people_per_check|access\.token_minutes)$/;
+export const isExpert = (s: Setting): boolean => EXPERT_PATTERN.test(s.key);
+
+/** A setting key and a choice value as one lookup name, for example `detect_runtime`. */
+export const choiceKey = (key: string): string => key.replace(/\./g, "_");
+
+/** The plain words for one choice of an enum setting. Falls back to the code made readable. */
+export function choiceLabel(key: string, value: string): string {
+  const table = (en.settings.choices as Record<string, Record<string, string> | undefined>)[choiceKey(key)];
+  const known = table?.[value];
+  if (known) return known;
+  const spaced = value.replace(/_/g, " ");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

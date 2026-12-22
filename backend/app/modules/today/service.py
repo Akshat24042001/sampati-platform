@@ -74,7 +74,7 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
         )
     counts = await repository.latest_counts(session, site_id, start)
     out: list[ZoneStateOut] = []
-    for zone in await zones.list_for_version(session, version.id):
+    for zone in await zones.visible_for_version(session, site_id, version.id):
         periods = by_zone.get(zone.zone_key, [])
         open_period = periods[-1] if periods and periods[-1].ended_at is None else None
         owner = await zones.owner_camera_id(session, zone.id)

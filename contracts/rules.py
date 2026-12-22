@@ -66,6 +66,16 @@ class RuleWindow(_Frozen):
         return value
 
 
+class RuleStill(_Frozen):
+    """How still a person must be to count as "not moving" for one rule (D46).
+
+    Same meaning as the settings `still.window_seconds` and `still.move_limit` (D37).
+    """
+
+    window_seconds: float = Field(gt=0)
+    move_limit: float = Field(gt=0, le=1)
+
+
 class RuleDef(_Frozen):
     rule_id: str = Field(min_length=1)
     version: int = Field(ge=1)
@@ -83,7 +93,13 @@ class RuleDef(_Frozen):
     window: RuleWindow | None = None
     permit: PermitNeed = "any"
     severity: Severity
-    cooldown_seconds: int = Field(ge=0)
+    # Alert limits (D45). None means the site setting (`rules.cooldown_minutes`,
+    # `rules.clear_after_seconds`) or, for `max_per_hour`, no cap. Vision fills the setting in.
+    cooldown_seconds: int | None = Field(default=None, ge=0)
+    clear_after_seconds: int | None = Field(default=None, ge=0)
+    max_per_hour: int | None = Field(default=None, ge=1)
+    # `people_still_in_zone` only (D46); None means the camera's own "not moving" settings.
+    still: RuleStill | None = None
     actions: list[RuleAction] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -106,3 +122,6 @@ class Firing(_Frozen):
     condition_since: AwareTime
     fired_at: AwareTime
     severity: Severity
+    # True when this episode came inside the quiet time or over the hourly cap: it is counted on the
+    # last incident of the rule and subject, no new incident and no new message (D45).
+    repeat: bool = False

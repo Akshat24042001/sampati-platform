@@ -8,6 +8,7 @@ import {
   Camera,
   ChartColumn,
   FileCheck,
+  GraduationCap,
   HardHat,
   LayoutDashboard,
   ListChecks,
@@ -26,11 +27,14 @@ import { useLive } from "@/features/today/queries";
 import { logout } from "@/lib/api";
 import { t, type TextKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/stores/auth";
 
 interface NavItem {
   href: string;
   label: TextKey;
   icon: LucideIcon;
+  /** Shown only to users with this permission. */
+  permission?: string;
 }
 
 const NAV: NavItem[] = [
@@ -43,6 +47,7 @@ const NAV: NavItem[] = [
   { href: "/rules/", label: "nav.rules", icon: ListChecks },
   { href: "/permits/", label: "nav.permits", icon: FileCheck },
   { href: "/ppe/", label: "nav.ppe", icon: HardHat },
+  { href: "/training/", label: "nav.training", icon: GraduationCap, permission: "training.manage" },
   { href: "/settings/", label: "nav.settings", icon: Settings },
 ];
 
@@ -88,6 +93,8 @@ function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const open = useOpenCount();
   useLive();
+  const permissions = useAuth((s) => s.user?.permissions);
+  const shown = (item: NavItem): boolean => !item.permission || (permissions ?? []).includes(item.permission);
 
   async function onSignOut(): Promise<void> {
     await logout();
@@ -103,7 +110,7 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="grid min-h-screen grid-cols-1 content-start md:grid-cols-[var(--spacing-nav)_1fr]">
         <nav aria-label={t("nav.label")} className="sticky top-0 hidden h-screen flex-col gap-1 bg-nav px-3 py-5 text-nav-text md:flex">
           <div className="px-2 pb-6"><Brand /></div>
-          {NAV.map((item) => {
+          {NAV.filter(shown).map((item) => {
             const on = isActive(path, item.href);
             const Icon = item.icon;
             return (
@@ -133,7 +140,7 @@ function Shell({ children }: { children: ReactNode }) {
         </nav>
         <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between bg-nav px-4 md:hidden">
           <Brand />
-          <Link href={INCIDENTS} aria-label={t("nav.incidents")} className="relative p-2 text-white">
+          <Link href={INCIDENTS} aria-label={t("nav.incidents")} className="relative -mr-2 flex size-11 items-center justify-center text-white">
             <Bell aria-hidden className="size-5" />
             {open > 0 && <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-bold leading-4">{open}</span>}
           </Link>
@@ -163,7 +170,7 @@ function Shell({ children }: { children: ReactNode }) {
           <>
             <button type="button" aria-label={t("live.close")} className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setMoreOpen(false)} />
             <div className="fixed inset-x-0 bottom-16 z-40 grid grid-cols-3 gap-2 rounded-t-2xl bg-nav p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:hidden">
-              {MORE.map((item) => {
+              {MORE.filter(shown).map((item) => {
                 const on = isActive(path, item.href);
                 const Icon = item.icon;
                 return (

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { valueText } from "./changes";
 import { ChangeList } from "./change-list";
 import { RuleBuilder } from "./rule-builder";
-import { applyTemplate, bodyOf, comparesFor, durationText, emptyForm, formOf, fullSentence, problem, sentence, type Rule } from "./sentence";
+import { applyTemplate, bodyOf, comparesFor, durationText, emptyForm, formOf, fullSentence, problem, sentence, STILL_MEASURE, type Rule, type RuleForm } from "./sentence";
+import { limitDefaults, limitsOf, STILL_VALUES } from "./limits";
+import { zoneChoices } from "./queries";
+import type { Setting } from "@/features/settings/logic";
 import { crossesMidnight, daysText, windowText } from "./window";
 import { typeLimits, zoneType, newDraft } from "@/features/zones/editor";
 
@@ -67,7 +70,8 @@ describe("sentence builder", () => {
       rule_key: "r1", name: "Boiler", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
       compare: "lt", value: 1, for_seconds: 180, severity: "medium", cooldown_seconds: 60, permit: "any",
     };
-    expect(formOf(rule)).toMatchObject({ id: "r1", duration: "3", unit: "min", value: "1", cooldown: 60 });
+    expect(formOf(rule)).toMatchObject({ id: "r1", duration: "3", unit: "min", value: "1" });
+    expect(formOf(rule).limits.cooldown).toBe("1");
     expect(formOf({ ...rule, for_seconds: 30 })).toMatchObject({ duration: "30", unit: "s" });
     expect(bodyOf(formOf(rule), "Store").cooldown_seconds).toBe(60);
   });
@@ -178,5 +182,44 @@ describe("exactly, time windows and permits", () => {
       <RuleBuilder form={emptyForm("")} zones={ZONES} saving={false} error={null} onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
     );
     expect(noZone).not.toContain("Only while a permit is open");
+  });
+});
+
+describe("zone pickers", () => {
+  it("leave out ignore areas and show each zone once with its first camera", () => {
+    const got = zoneChoices([
+      { camera: "Gate", zones: [{ id: "a", name: "Road", purpose: "ignore" }, { id: "b", name: "Store", purpose: "watch" }] },
+      { camera: "Yard", zones: [{ id: "b", name: "Store", purpose: "watch" }, { id: "c", name: "Dock" }] },
+    ]);
+    expect(got).toEqual([{ id: "b", name: "Store", camera: "Gate" }, { id: "c", name: "Dock", camera: "Yard" }]);
+  });
+  it("label a zone with its camera", () => {
+    const html = renderToStaticMarkup(
+      <RuleBuilder form={emptyForm("z1")} zones={[{ id: "z1", name: "Store", camera: "Gate" }]} saving={false} error={null} onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
+    );
+    expect(html).toContain("Store · Gate");
+    expect(html).toContain("Advanced (optional)");
+  });
+});
+
+describe("alert limits and how still counts", () => {
+  it("send empty boxes as null so the settings apply", () => {
+    const body = bodyOf(emptyForm("z1"), "Store");
+    expect(body).toMatchObject({ cooldown_seconds: null, clear_after_seconds: null, max_per_hour: null, still: null });
+  });
+  it("send own values, minutes as seconds, and a preset only on a not moving rule", () => {
+    const form = { ...emptyForm("z1"), limits: { cooldown: "30", clearAfter: "90", maxPerHour: "2", still: { preset: "strict" as const, window: "", limit: "" } } };
+    expect(bodyOf(form, "Store")).toMatchObject({ cooldown_seconds: 1800, clear_after_seconds: 90, max_per_hour: 2, still: null });
+    const still: RuleForm = { ...form, measure: STILL_MEASURE };
+    expect(bodyOf(still, "Store").still).toEqual(STILL_VALUES.strict);
+    const custom: RuleForm = { ...still, limits: { ...form.limits, still: { preset: "custom" as const, window: "1", limit: "0.05" } } };
+    expect(problem(custom)).toBe("rules.still.bad");
+    expect(problem({ ...form, limits: { ...form.limits, maxPerHour: "0" } })).toBe("rules.badLimits");
+  });
+  it("read saved values back, a known pair as its preset", () => {
+    const l = limitsOf({ cooldown_seconds: 600, clear_after_seconds: null, max_per_hour: 3, still: { window_seconds: 3, move_limit: 0.08 } });
+    expect(l).toEqual({ cooldown: "10", clearAfter: "", maxPerHour: "3", still: { preset: "loose", window: "3", limit: "0.08" } });
+    expect(limitDefaults([{ key: "rules.cooldown_minutes", value: 45 } as Setting]).cooldownMinutes).toBe(45);
+    expect(limitDefaults(undefined)).toEqual({ cooldownMinutes: 30, clearAfterSeconds: 60 });
   });
 });

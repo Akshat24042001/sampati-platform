@@ -11,6 +11,7 @@ from backend.app.modules.access.permissions import ADMIN, SUPERVISOR, VIEWER
 from backend.app.modules.logs.models import AuditLog
 from backend.tests.appclient import Env, run
 from backend.tests.incident_helpers import incident_values, insert_incident, site_id
+from backend.tests.version_helpers import RULE_KEY, ZONE_KEY, setup_published
 
 URL = "/api/v1/incidents"
 
@@ -126,3 +127,22 @@ def test_idempotency_key_returns_the_same_result_and_audits_once(migrated_db: st
         assert await _audit_count(env, incident, "incident.mark") == 1
 
     run(migrated_db, scenario)
+
+
+def test_search_finds_zone_and_rule_names_across_pages(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        _, head = await setup_published(env)
+        zone_hit = await _make(env, fresh_db, subject_id=ZONE_KEY)
+        rule_hit = await _make(env, fresh_db, rule_key=RULE_KEY)
+        await _make(env, fresh_db)
+        r = await env.client.get(URL, params={"q": "BOIL", "page_size": 1}, headers=head)
+        data = r.json()["data"]
+        assert r.status_code == 200 and data["total"] == 2  # both, though one page holds one
+        r = await env.client.get(URL, params={"q": "staffed"}, headers=head)
+        assert [i["id"] for i in r.json()["data"]["items"]] == [str(rule_hit)]
+        r = await env.client.get(URL, params={"q": "nothing like this"}, headers=head)
+        assert r.json()["data"]["total"] == 0
+        one = (await env.client.get(f"{URL}/{zone_hit}", headers=head)).json()["data"]
+        assert one["repeats"] == 0 and one["last_repeat_at"] is None
+
+    run(fresh_db, scenario)

@@ -232,6 +232,39 @@ class Store:
             await conn.execute(insert(t.audit_log).values(**audit))
         return uuid.UUID(str(found))
 
+    async def add_repeat(self, rule_key: str, subject_id: str, ts: datetime) -> uuid.UUID | None:
+        """Count a repeat on the newest incident of this rule and subject (D45), audited in one transaction.
+
+        None when the rule has no incident yet for this subject.
+        """
+        inc = t.incidents
+        newest = (
+            select(inc.c.id)
+            .where(
+                inc.c.site_id == self._site,
+                inc.c.rule_key == uuid.UUID(rule_key),
+                inc.c.subject_id == uuid.UUID(subject_id),
+            )
+            .order_by(inc.c.opened_at.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        stmt = (
+            update(inc)
+            .where(inc.c.id == newest)
+            .values(repeats=inc.c.repeats + 1, last_repeat_at=ts)
+            .returning(inc.c.id, inc.c.repeats)
+        )
+        async with self._engine.begin() as conn:
+            row = (await conn.execute(stmt)).first()
+            if row is None:
+                return None
+            audit = audit_row(
+                self._site, "incident.repeat", row.id, {"repeats": row.repeats, "at": ts.isoformat()}
+            )
+            await conn.execute(insert(t.audit_log).values(**audit))
+        return uuid.UUID(str(row.id))
+
     async def foot_points(
         self, camera_id: uuid.UUID, ts: datetime, points: Sequence[tuple[float, float]], keep: int
     ) -> None:

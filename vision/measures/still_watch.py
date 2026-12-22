@@ -19,7 +19,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from contracts.vision import DEFAULT_BODY_OVERLAP, Box, Point, Track
+from contracts.rules import RuleDef
+from contracts.vision import DEFAULT_BODY_OVERLAP, Box, Point, Track, ZoneDef
 from vision.zones.geometry import person_in_polygon, point_in_polygon
 
 
@@ -110,3 +111,63 @@ class StillWatcher:
             else:  # the steady point, not the latest jittery box
                 total += point_in_polygon(point, polygon)
         return total
+
+
+StillCounts = dict[str, int | None]
+STILL_MEASURE = "people_still_in_zone"
+
+
+class StillSet:
+    """The camera's own watcher plus one per distinct "not moving" config that rules ask for (D46).
+
+    Rules with the same values share one watcher; a rule with the camera's values uses the camera's.
+    Only zone counts come out, as for one watcher.
+    """
+
+    def __init__(self, base: StillConfig, rules: Sequence[RuleDef] = ()) -> None:
+        self._base = StillWatcher(base)
+        self._base_config = base
+        self._watchers: dict[StillConfig, StillWatcher] = {}
+        self._rule_config: dict[str, StillConfig] = {}
+        self._rules: tuple[RuleDef, ...] = ()
+        self.set_rules(rules)
+
+    def set_base(self, config: StillConfig) -> None:
+        """New camera values. Rule watchers keep their history unless their keep-lost time changed."""
+        if config == self._base_config:
+            return
+        self._base_config = config
+        self._base = StillWatcher(config)
+        self.set_rules(self._rules)
+
+    def set_rules(self, rules: Sequence[RuleDef]) -> None:
+        self._rules = tuple(rules)
+        keep = self._base_config.keep_lost_seconds
+        wanted: dict[str, StillConfig] = {}
+        for rule in rules:
+            if rule.measure == STILL_MEASURE and rule.still is not None:
+                config = StillConfig(rule.still.window_seconds, rule.still.move_limit, keep)
+                if config != self._base_config:
+                    wanted[rule.rule_id] = config
+        self._rule_config = wanted
+        needed = set(wanted.values())
+        self._watchers = {c: self._watchers.get(c) or StillWatcher(c) for c in needed}
+
+    def reset(self) -> None:
+        self._base.reset()
+        for watcher in self._watchers.values():
+            watcher.reset()
+
+    def observe(self, ts: datetime, tracks: Sequence[Track] | None, width: int, height: int) -> None:
+        self._base.observe(ts, tracks, width, height)
+        for watcher in self._watchers.values():
+            watcher.observe(ts, tracks, width, height)
+
+    def counts(self, zones: Sequence[ZoneDef]) -> tuple[StillCounts, dict[str, StillCounts]]:
+        """The camera's still count per zone, and the same per rule that has its own values."""
+
+        def count(watcher: StillWatcher) -> StillCounts:
+            return {z.zone_id: watcher.count_in(z.polygon, z.count_by, z.body_overlap) for z in zones}
+
+        own = {config: count(w) for config, w in self._watchers.items()}
+        return count(self._base), {rule_id: own[c] for rule_id, c in self._rule_config.items()}

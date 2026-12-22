@@ -6,7 +6,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy import ColumnElement, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,3 +92,25 @@ async def incident(session: AsyncSession, incident_id: uuid.UUID) -> Incident | 
 
 async def site_timezone(session: AsyncSession, site_id: uuid.UUID) -> str | None:
     return await session.scalar(select(Site.timezone).where(Site.id == site_id))
+
+
+async def sent_since(session: AsyncSession, since: datetime) -> int:
+    """New-alert messages sent since `since` (D45). Cleared messages and summaries are not counted."""
+    query = select(func.count()).where(
+        AlertJob.channel == CHANNEL_TELEGRAM,
+        AlertJob.kind == "opened",
+        AlertJob.status == "sent",
+        AlertJob.sent_at >= since,
+    )
+    return int(await session.scalar(query) or 0)
+
+
+async def held_jobs(session: AsyncSession) -> Sequence[AlertJob]:
+    """Jobs held back by the hourly cap and not named in a summary yet, oldest first."""
+    query = (
+        select(AlertJob)
+        .where(AlertJob.channel == CHANNEL_TELEGRAM, AlertJob.status == "held")
+        .order_by(AlertJob.created_at)
+        .limit(BATCH)
+    )
+    return (await session.scalars(query)).all()

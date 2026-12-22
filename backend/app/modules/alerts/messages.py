@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from html import escape
@@ -11,6 +12,7 @@ from contracts.rules import Compare
 
 PRIORITY = {"high": "🔴 HIGH", "medium": "🟠 MEDIUM", "low": "⚪ LOW"}
 NAME_LIMIT = 200
+TIMES = "\u00d7"  # the multiplication sign in "x5"
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 3600
 SOMEONE_IN = {Compare.GT.value: 0.0, Compare.GTE.value: 1.0}
@@ -71,6 +73,30 @@ def _people(facts: Facts, subject: str) -> str:
     if facts.compare in (Compare.GT.value, Compare.GTE.value):
         return f"Too many people in {subject}\n{_seen(facts.value)} seen. Allowed up to {upper:g}."
     return f"Too few people in {subject}\n{_seen(facts.value)} seen. Needs at least {lower:g}."
+
+
+def headline(facts: Facts) -> str:
+    """The first line of `meaning`, such as "Someone entered Window side"."""
+    return meaning(facts).split("\n", 1)[0]
+
+
+def _period(minutes: int) -> str:
+    if minutes == SECONDS_PER_MINUTE:
+        return "hour"
+    if minutes % SECONDS_PER_MINUTE == 0:
+        return f"{minutes // SECONDS_PER_MINUTE} hours"
+    return f"{minutes} minutes"
+
+
+def summary_text(counts: Sequence[tuple[str, int]], minutes: int, link: str) -> str:
+    """One plain message for alerts held back by the hourly limit (D45). Headlines are already escaped."""
+    total = sum(n for _, n in counts)
+    noun = "alert" if total == 1 else "alerts"
+    parts = ", ".join(f"{text} {TIMES}{n}" for text, n in counts)
+    return (
+        f"Held back {total} {noun} in the last {_period(minutes)}: {parts}. Open Sampati to see them.\n"
+        f"{escape(link)}"
+    )
 
 
 def local_time(moment: datetime, timezone: str) -> str:

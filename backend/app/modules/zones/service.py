@@ -13,13 +13,14 @@ from backend.app.modules.cameras import service as cameras
 from backend.app.modules.logs import service as audit
 from backend.app.modules.rules import service as versions
 from backend.app.modules.rules.models import ConfigVersion
-from backend.app.modules.zones import repository
+from backend.app.modules.zones import purposes, repository
 from backend.app.modules.zones.models import FootPoint, Zone
 from backend.app.modules.zones.schemas import ZoneIn, ZonePatch
-from contracts.vision import Point, ZoneDef, shape_problem
+from contracts.vision import Point, ZoneDef, ZonePurpose, purpose_limits, shape_problem
 
 ZONE_ENTITY = "zone"
 REFUSED = 422
+IGNORE: ZonePurpose = "ignore"
 
 
 async def exists(session: AsyncSession, site_id: uuid.UUID, zone_key: uuid.UUID) -> bool:
@@ -28,6 +29,20 @@ async def exists(session: AsyncSession, site_id: uuid.UUID, zone_key: uuid.UUID)
 
 async def list_for_version(session: AsyncSession, version_id: uuid.UUID) -> Sequence[Zone]:
     return await repository.list_for_version(session, version_id)
+
+
+async def purposes_of(
+    session: AsyncSession, site_id: uuid.UUID, rows: Sequence[Zone]
+) -> dict[uuid.UUID, ZonePurpose]:
+    """What each zone is for (D47), by zone key."""
+    return {row.zone_key: await purposes.purpose_of(session, site_id, row) for row in rows}
+
+
+async def visible_for_version(session: AsyncSession, site_id: uuid.UUID, version_id: uuid.UUID) -> list[Zone]:
+    """The zones of a version without the Ignore areas, for zone lists, pickers and reports."""
+    rows = await repository.list_for_version(session, version_id)
+    found = await purposes_of(session, site_id, rows)
+    return [row for row in rows if found[row.zone_key] != IGNORE]
 
 
 async def camera_ids(session: AsyncSession, zone_id: uuid.UUID) -> Sequence[uuid.UUID]:
@@ -184,17 +199,25 @@ async def ensure_draft(
 async def create_in_draft(
     session: AsyncSession, site_id: uuid.UUID, body: ZoneIn, *, actor_label: str, actor_user_id: uuid.UUID
 ) -> Zone:
-    _check(body.polygon, body.min_people, body.max_people)
+    low, high = (
+        (body.min_people, body.max_people)
+        if body.purpose is None
+        else purpose_limits(body.purpose, body.people)
+    )
+    _check(body.polygon, low, high)
     draft = await ensure_draft(session, site_id, actor_label=actor_label, actor_user_id=actor_user_id)
     zone = ZoneDef(
         zone_id=str(uuid.uuid4()),
         name=body.name.strip() or body.name,
         polygon=tuple(body.polygon),
         camera_ids=(str(body.camera_id),),
-        min_people=body.min_people,
-        max_people=body.max_people,
+        min_people=low,
+        max_people=high,
     )
-    return await add_zone(session, draft.id, zone, actor_label=actor_label, actor_user_id=actor_user_id)
+    row = await add_zone(session, draft.id, zone, actor_label=actor_label, actor_user_id=actor_user_id)
+    if body.purpose is not None:
+        await purposes.store(session, site_id, row, body.purpose, actor_label, actor_user_id)
+    return row
 
 
 async def _in_draft(
@@ -221,6 +244,17 @@ def _snapshot(row: Zone) -> dict[str, object]:
     }
 
 
+async def _patched_limits(
+    session: AsyncSession, site_id: uuid.UUID, row: Zone, body: ZonePatch
+) -> tuple[int, int | None]:
+    """Limits from a purpose or a number when one is sent (D47), else the min and max as sent."""
+    if body.purpose is None and body.people is None:
+        low = body.min_people if body.min_people is not None else row.min_people
+        return low, body.max_people if "max_people" in body.model_fields_set else row.max_people
+    purpose = body.purpose or await purposes.purpose_of(session, site_id, row)
+    return purpose_limits(purpose, body.people or purposes.people_of(purpose, row))
+
+
 async def update_in_draft(
     session: AsyncSession,
     site_id: uuid.UUID,
@@ -235,9 +269,10 @@ async def update_in_draft(
     )
     old = _snapshot(row)
     polygon = [p.model_dump() for p in body.polygon] if body.polygon is not None else row.polygon
-    min_people = body.min_people if body.min_people is not None else row.min_people
-    max_people = body.max_people if "max_people" in body.model_fields_set else row.max_people
+    min_people, max_people = await _patched_limits(session, site_id, row, body)
     _check([Point(**p) for p in polygon], min_people, max_people)
+    if body.purpose is not None:
+        await purposes.store(session, site_id, row, body.purpose, actor_label, actor_user_id)
     row.name = body.name.strip() if body.name else row.name
     row.polygon, row.min_people, row.max_people = polygon, min_people, max_people
     await session.flush()

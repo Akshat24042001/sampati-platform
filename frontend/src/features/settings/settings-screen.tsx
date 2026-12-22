@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Camera, Cpu, Hourglass, Lock, Search, Send, ShieldCheck, Users, type LucideIcon } from "lucide-react";
+import { Camera, ChevronRight, Cpu, Hourglass, Lock, Search, Send, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,8 +11,9 @@ import { t, tf, type TextKey } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { useAuth } from "@/stores/auth";
 import { CameraChecks, SETTINGS_EDIT } from "./camera-checks";
-import { isChanged, sectionGroups, type SectionId } from "./logic";
+import { isChanged, isExpert, sectionGroups, type SectionId } from "./logic";
 import { SettingRow } from "./setting-row";
+import type { Setting } from "./logic";
 import { useChangeSetting, useSettings } from "./queries";
 
 const SAVED_MS = 3000;
@@ -52,6 +53,26 @@ export function SettingsScreen() {
   }, [savedKey]);
   const all = list.data ?? [];
   const groups = sectionGroups(onlyChanged ? all.filter(isChanged) : all, query);
+  const renderRow = (s: Setting) => (
+    <SettingRow
+      key={`${s.key}:${String(s.value)}:${s.source}`}
+      setting={s}
+      role={user?.role}
+      busy={change.isPending}
+      failed={change.isError && change.variables?.key === s.key}
+      saved={savedKey === s.key}
+      onSave={(value, reason) =>
+        change.mutate({ key: s.key, value, reason }, {
+          onSuccess: () => { setSavedKey(s.key); notify(tf("common.savedNamed", { name: s.label })); },
+          onError: () => notify(t("common.failed"), "error"),
+        })
+      }
+      onReset={(reason) => change.mutate({ key: s.key, reset: true, reason }, {
+        onSuccess: () => notify(tf("common.resetNamed", { name: s.label })),
+        onError: () => notify(t("common.failed"), "error"),
+      })}
+    />
+  );
   return (
     <>
       <PageHeader title={t("settings.title")} sub={t("settings.sub")} />
@@ -64,7 +85,7 @@ export function SettingsScreen() {
                 type="search"
                 aria-label={t("settings.search")}
                 placeholder={t("settings.searchPlaceholder")}
-                className="h-10 min-h-10 pl-9"
+                className="min-h-11 pl-9 sm:h-10 sm:min-h-10"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
@@ -78,7 +99,7 @@ export function SettingsScreen() {
             {groups.map((g) => {
               const Icon = ICON[g.section];
               return (
-                <a key={g.section} href={`#set-${g.section}`} className="flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-xs font-medium text-soft hover:border-line-strong hover:text-ink">
+                <a key={g.section} href={`#set-${g.section}`} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-xs sm:min-h-0 font-medium text-soft hover:border-line-strong hover:text-ink">
                   <Icon className="size-3.5" aria-hidden />
                   {t(`settings.sections.${g.section}` as TextKey)}
                   <span className="text-soft/70">{g.items.length}</span>
@@ -102,32 +123,27 @@ export function SettingsScreen() {
       )}
       {canEdit && (
         <div className="mt-4 gap-4 xl:columns-2">
-          {groups.map((g) => (
+          {groups.map((g) => {
+            const everyday = g.items.filter((s) => !isExpert(s));
+            const expert = g.items.filter(isExpert);
+            return (
             <div key={g.section} id={`set-${g.section}`} className="mb-4 break-inside-avoid scroll-mt-32">
               <Section flush title={<SectionTitle id={g.section} />} action={<span className="text-xs text-soft">{tf("settings.count", { count: g.items.length })}</span>}>
-                {g.items.map((s) => (
-                  <SettingRow
-                    key={`${s.key}:${String(s.value)}:${s.source}`}
-                    setting={s}
-                    role={user?.role}
-                    busy={change.isPending}
-                    failed={change.isError && change.variables?.key === s.key}
-                    saved={savedKey === s.key}
-                    onSave={(value, reason) =>
-                      change.mutate({ key: s.key, value, reason }, {
-                        onSuccess: () => { setSavedKey(s.key); notify(tf("common.savedNamed", { name: s.label })); },
-                        onError: () => notify(t("common.failed"), "error"),
-                      })
-                    }
-                    onReset={(reason) => change.mutate({ key: s.key, reset: true, reason }, {
-                      onSuccess: () => notify(tf("common.resetNamed", { name: s.label })),
-                      onError: () => notify(t("common.failed"), "error"),
-                    })}
-                  />
-                ))}
+                {everyday.map(renderRow)}
+                {expert.length > 0 && (
+                  <details open={query.trim() !== "" || expert.some(isChanged)} className="group border-t border-line">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold text-soft hover:text-ink">
+                      <ChevronRight aria-hidden className="size-4 transition-transform group-open:rotate-90" />
+                      {t("settings.expert")}
+                      <span className="text-xs font-normal">{tf("settings.expertCount", { count: expert.length })}</span>
+                    </summary>
+                    {expert.map(renderRow)}
+                  </details>
+                )}
               </Section>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </>

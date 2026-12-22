@@ -8,7 +8,7 @@ describe("restricted zone words", () => {
     expect(zoneStateLabel({ state: "over_limit", max_people: 0 })).toBe("Someone inside");
   });
   it("keeps the usual words for other zones", () => {
-    expect(zoneStateLabel({ state: "covered", max_people: 3 })).toBe("Covered");
+    expect(zoneStateLabel({ state: "covered", max_people: 3 })).toBe("Staffed");
     expect(zoneStateLabel({ state: "over_limit", max_people: null })).toBe("Too many");
     expect(stateLabel("unknown", true)).toBe("Can't see");
   });

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from contracts.rules import Compare, RuleDef, Severity
-from contracts.vision import Box, Point, Track, ZoneCount, ZoneState
+from contracts.rules import Compare, RuleDef, RuleStill, Severity
+from contracts.vision import Box, Point, Track, ZoneCount, ZoneDef, ZoneState
 from vision.clock import FakeClock
 from vision.measures import MeasureInput, get_measure
-from vision.measures.still_watch import StillConfig, StillWatcher
+from vision.measures.still_watch import StillConfig, StillSet, StillWatcher
 from vision.rules.engine import RuleEngine
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -126,3 +126,37 @@ def test_rule_fires_after_ten_minutes_and_clears() -> None:
     assert len(fired) == 1 and fired[0].measure == "people_still_in_zone"
     assert engine.cleared(_input(clock, None)) == []  # Unknown never clears
     assert engine.cleared(_input(clock, 0)) == [("r1", "z1")]
+
+
+def _zone_def() -> ZoneDef:
+    return ZoneDef(zone_id="z1", camera_ids=("c1",), name="Desk", polygon=ZONE, min_people=0)
+
+
+def test_a_rule_with_its_own_values_counts_with_its_own_watcher() -> None:
+    """D46: a strict rule (long window) still waits while the camera's own 4 s window counts."""
+    base = StillConfig(window_seconds=4.0, move_limit=0.05, keep_lost_seconds=2.0)
+    strict = _rule().model_copy(
+        update={"rule_id": "strict", "still": RuleStill(window_seconds=10, move_limit=0.03)}
+    )
+    same = _rule().model_copy(
+        update={"rule_id": "same", "still": RuleStill(window_seconds=4.0, move_limit=0.05)}
+    )
+    watchers = StillSet(base, [_rule(), strict, same])
+    zones = [_zone_def()]
+    for i in range(int(6 / STEP)):  # six seconds of a person sitting still
+        watchers.observe(T0 + timedelta(seconds=i * STEP), [_track(1, 0.5, 0.8)], W, H)
+    own, per_rule = watchers.counts(zones)
+    assert own == {"z1": 1}
+    assert per_rule == {"strict": {"z1": None}}  # warming up for its 10 s; "same" uses the camera's
+    rule = strict
+    inp = MeasureInput(
+        ts=T0,
+        zone_counts={"z1": ZoneCount(zone_id="z1", ts=T0, count=1, state=ZoneState.COVERED)},
+        still_counts=own,
+        rule_still_counts=per_rule,
+    )
+    measure = get_measure("people_still_in_zone")
+    assert measure.value(rule, "z1", inp) is None
+    assert measure.value(_rule(), "z1", inp) == 1.0
+    watchers.set_rules([_rule()])
+    assert watchers.counts(zones)[1] == {}

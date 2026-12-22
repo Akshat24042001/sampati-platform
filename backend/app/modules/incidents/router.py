@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +26,7 @@ View = Annotated[Principal, Depends(require_permission(INCIDENTS_VIEW))]
 Act = Annotated[Principal, Depends(require_permission(INCIDENTS_ACT))]
 Db = Annotated[AsyncSession, Depends(db_session)]
 IMAGE_TYPE = "image/jpeg"
+MAX_QUERY = 100
 IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", max_length=200)]
 
 
@@ -43,9 +44,11 @@ async def list_incidents(
     subject_id: uuid.UUID | None = None,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
+    q: Annotated[str | None, Query(max_length=MAX_QUERY)] = None,
 ) -> JSONResponse:
+    """`q` finds incidents whose zone or rule name contains it, across all pages."""
     filters = IncidentFilter(status, severity, subject_id, date_from, date_to)
-    rows, total = await service.list_incidents(session, params, filters)
+    rows, total = await service.list_incidents(session, params, filters, q)
     return ok(make_page([IncidentOut.model_validate(r) for r in rows], total=total, params=params))
 
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
-import { Section } from "@/components/ui/section";
+import { Sheet } from "@/components/ui/sheet";
 import { t, tf, type TextKey } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -94,26 +94,38 @@ export function CameraWizard({ camera, onDone, onCancel }: Props) {
   const index = STEPS.findIndex((s) => s.id === step);
   const last = index === STEPS.length - 1;
 
+  const dirty = JSON.stringify(form) !== JSON.stringify(camera ? formOf(camera) : emptyForm()) || privacy;
+  const footer = (
+    <>
+      <Button onClick={index === 0 ? onCancel : () => setStep(STEPS[index - 1].id)}>
+        {index === 0 ? t("cameras.cancel") : t("cameras.back")}
+      </Button>
+      {last ? (
+        <Button variant="primary" disabled={!ready[step] || save.isPending} onClick={() => !save.isPending && onSave()}>
+          {save.isPending ? t("cameras.privacy.saving") : t("cameras.privacy.save")}
+        </Button>
+      ) : (
+        <Button variant="primary" disabled={!ready[step]} onClick={() => setStep(STEPS[index + 1].id)}>
+          {t("cameras.next")}
+        </Button>
+      )}
+    </>
+  );
+
   return (
-    <Section title={t(editing ? "cameras.editTitle" : "cameras.add")} sub={tf("cameras.stepOf", { n: index + 1, total: STEPS.length })}>
+    <Sheet
+      open
+      wide
+      title={t(editing ? "cameras.editTitle" : "cameras.add")}
+      description={tf("cameras.stepOf", { n: index + 1, total: STEPS.length })}
+      dirty={dirty}
+      onClose={onCancel}
+      footer={footer}
+    >
       <Stepper current={step} />
       {step === "address" && <AddressStep form={form} editing={editing} onChange={onChange} />}
       {step === "test" && <TestStep state={test} onTest={() => void onTest()} />}
       {step === "privacy" && <PrivacyStep checked={privacy} failed={save.isError} onChange={setPrivacy} />}
-      <div className="mt-5 flex gap-2.5 border-t border-line pt-4">
-        <Button onClick={index === 0 ? onCancel : () => setStep(STEPS[index - 1].id)}>
-          {index === 0 ? t("cameras.cancel") : t("cameras.back")}
-        </Button>
-        {last ? (
-          <Button variant="primary" disabled={!ready[step] || save.isPending} onClick={() => !save.isPending && onSave()}>
-            {save.isPending ? t("cameras.privacy.saving") : t("cameras.privacy.save")}
-          </Button>
-        ) : (
-          <Button variant="primary" disabled={!ready[step]} onClick={() => setStep(STEPS[index + 1].id)}>
-            {t("cameras.next")}
-          </Button>
-        )}
-      </div>
-    </Section>
+    </Sheet>
   );
 }

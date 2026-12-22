@@ -64,6 +64,9 @@ class RecordingStore:
         self.incidents.append(row)
         return uuid.uuid4()
 
+    async def add_repeat(self, *args: Any) -> None:
+        return None
+
     async def resolve_open(self, *args: Any) -> None:
         return None
 

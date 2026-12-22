@@ -12,5 +12,6 @@ import backend.app.modules.permits.models
 import backend.app.modules.ppe.models
 import backend.app.modules.rules.models
 import backend.app.modules.settings.models
+import backend.app.modules.training.models
 import backend.app.modules.zones.models  # noqa: F401
 from backend.app.core import site_models  # noqa: F401

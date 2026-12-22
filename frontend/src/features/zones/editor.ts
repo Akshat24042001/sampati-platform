@@ -9,13 +9,19 @@ export type ZonePatch = components["schemas"]["ZonePatch"];
 export const MIN_CORNERS = 3;
 const UNIT_MAX = 1;
 
-/** The zone being drawn or edited. Numbers stay text while typing. `id` is null until first saved. */
+export const PURPOSES = ["watch", "restricted", "staffed", "keep_clear", "no_lone", "capacity", "ignore"] as const;
+export type Purpose = Zone["purpose"];
+/** Purposes that take a number: staffed (at least N, empty means 1) and capacity (at most N, needed). */
+export const PEOPLE_PURPOSES: readonly Purpose[] = ["staffed", "capacity"];
+
+/** The zone being drawn or edited. The number stays text while typing. `id` is null until first saved. */
 export interface Draft {
   id: string | null;
   name: string;
   polygon: Point[];
-  minPeople: string;
-  maxPeople: string;
+  purpose: Purpose;
+  /** The purpose's number as typed (staffed: at least, capacity: at most). Empty when not needed. */
+  people: string;
   /** How a person counts as inside. Null means not touched, so the saved setting stays. */
   countBy: CountBy | null;
   /** Share of the body that must be inside, in percent as typed. Null means not touched. */
@@ -25,14 +31,21 @@ export interface Draft {
 export const COUNT_BY = ["feet", "body"] as const;
 export type CountBy = (typeof COUNT_BY)[number];
 
-export const newDraft = (): Draft => ({ id: null, name: "", polygon: [], minPeople: "0", maxPeople: "", countBy: null, overlap: null });
+export const newDraft = (purpose: Purpose = "watch"): Draft => ({ id: null, name: "", polygon: [], purpose, people: "", countBy: null, overlap: null });
+
+/** The number a saved zone has for its purpose. */
+export function peopleOf(zone: Pick<Zone, "purpose" | "min_people" | "max_people">): string {
+  if (zone.purpose === "staffed") return String(zone.min_people);
+  if (zone.purpose === "capacity" && zone.max_people !== null) return String(zone.max_people);
+  return "";
+}
 
 export const draftOf = (zone: Zone): Draft => ({
   id: zone.id,
   name: zone.name,
   polygon: zone.polygon,
-  minPeople: String(zone.min_people),
-  maxPeople: zone.max_people === null ? "" : String(zone.max_people),
+  purpose: zone.purpose,
+  people: peopleOf(zone),
   countBy: null,
   overlap: null,
 });
@@ -52,44 +65,54 @@ export const moveCorner = (points: Point[], index: number, p: Point): Point[] =>
 
 export const removeCorner = (points: Point[], index: number): Point[] => points.filter((_, i) => i !== index);
 
-const count = (text: string): number => Number.parseInt(text, 10);
+const count = (text: string): number => Number(text.trim());
+export const MAX_PEOPLE = 200;
+
+/** The typed number when it is a whole number from 1 to the limit, else null. */
+export function peopleNumber(text: string): number | null {
+  const n = count(text);
+  return text.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= MAX_PEOPLE ? n : null;
+}
+
+/** True when the purpose's number is fine: not needed, left empty for staffed (means 1), or valid. */
+export function peopleOk(draft: Pick<Draft, "purpose" | "people">): boolean {
+  if (!PEOPLE_PURPOSES.includes(draft.purpose)) return true;
+  if (draft.people.trim() === "") return draft.purpose === "staffed";
+  return peopleNumber(draft.people) !== null;
+}
 
 export function canSave(draft: Draft): boolean {
-  const min = count(draft.minPeople);
-  return draft.name.trim() !== "" && draft.polygon.length >= MIN_CORNERS && Number.isInteger(min) && min >= 0;
+  return draft.name.trim() !== "" && draft.polygon.length >= MIN_CORNERS && peopleOk(draft);
 }
 
-/** The numbers to send. An empty "most people" box means no limit. */
-export function limits(draft: Draft): { min_people: number; max_people: number | null } {
-  const max = draft.maxPeople.trim() === "" ? null : count(draft.maxPeople);
-  return { min_people: count(draft.minPeople), max_people: Number.isNaN(max) ? null : max };
+/** What is sent for a zone. The server sets people needed and allowed from the purpose (D47). */
+export function zoneBody(draft: Draft): { name: string; polygon: Point[]; purpose: Purpose; people: number | null } {
+  const people = PEOPLE_PURPOSES.includes(draft.purpose) ? peopleNumber(draft.people) : null;
+  return { name: draft.name.trim(), polygon: draft.polygon, purpose: draft.purpose, people };
 }
 
+/** Zone types before D47, kept for screens that still read people needed and allowed as text. */
 export const ZONE_TYPES = ["normal", "restricted", "staffed"] as const;
 export type ZoneType = (typeof ZONE_TYPES)[number];
 
-/** People needed and allowed for each zone type. Restricted: nobody allowed. Staffed: at least one. */
-export function typeLimits(type: ZoneType): Pick<Draft, "minPeople" | "maxPeople"> {
+export function typeLimits(type: ZoneType): { minPeople: string; maxPeople: string } {
   if (type === "restricted") return { minPeople: "0", maxPeople: "0" };
   if (type === "staffed") return { minPeople: "1", maxPeople: "" };
   return { minPeople: "0", maxPeople: "" };
 }
 
-/** The type that matches the limits typed in, or null when they are custom. */
-export function zoneType(draft: Draft): ZoneType | null {
-  const found = ZONE_TYPES.find((type) => {
-    const l = typeLimits(type);
-    return l.minPeople === draft.minPeople.trim() && l.maxPeople === draft.maxPeople.trim();
-  });
-  return found ?? null;
+export function zoneType(draft: { name: string; minPeople?: string; maxPeople?: string }): ZoneType | null {
+  const min = (draft.minPeople ?? "0").trim();
+  const max = (draft.maxPeople ?? "").trim();
+  return ZONE_TYPES.find((type) => typeLimits(type).minPeople === min && typeLimits(type).maxPeople === max) ?? null;
 }
 
-/** The colour family of a zone. Custom limits are shown as normal. */
-export function zoneTone(zone: Pick<Zone, "min_people" | "max_people">): ZoneType {
-  if (zone.max_people === 0) return "restricted";
-  if (zone.min_people >= 1) return "staffed";
-  return "normal";
-}
+/** Colour families on the picture. Ignore areas are grey and hatched. */
+export type ZoneTone = "normal" | "restricted" | "staffed" | "ignore";
+const TONE: Record<Purpose, ZoneTone> = {
+  watch: "normal", restricted: "restricted", keep_clear: "restricted", staffed: "staffed", no_lone: "staffed", capacity: "staffed", ignore: "ignore",
+};
+export const zoneTone = (zone: Pick<Zone, "purpose">): ZoneTone => TONE[zone.purpose];
 
 /** Where the name chip sits: the top-left corner of the box around the shape. */
 export function labelSpot(polygon: Point[]): Point {
@@ -135,7 +158,9 @@ export const PERCENT = 100;
 /** True when the zone itself changed, not only how people count. Unchanged zones are not saved again. */
 export function zoneChanged(draft: Draft, saved: Zone | undefined): boolean {
   if (saved === undefined) return true;
-  const l = limits(draft);
-  return draft.name.trim() !== saved.name || l.min_people !== saved.min_people || l.max_people !== saved.max_people ||
+  return draft.name.trim() !== saved.name || draft.purpose !== saved.purpose || draft.people.trim() !== peopleOf(saved) ||
     JSON.stringify(draft.polygon) !== JSON.stringify(saved.polygon);
 }
+
+/** Saved zones in list order: Ignore areas last. */
+export const listOrder = (zones: Zone[]): Zone[] => [...zones.filter((z) => z.purpose !== "ignore"), ...zones.filter((z) => z.purpose === "ignore")];

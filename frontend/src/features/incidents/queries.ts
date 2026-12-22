@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { API_BASE, api, type ApiResult } from "@/lib/api";
 import { PROBLEMS_KEY } from "@/features/today/queries";
 import type { Incident } from "@/features/today/types";
@@ -27,8 +27,10 @@ function need<T>(result: ApiResult<T>): T {
   return result.data;
 }
 
-export async function fetchPage(status: Status, page: number): Promise<IncidentPage> {
-  return need(await api<IncidentPage>(`/incidents?status=${status}&page=${page}&page_size=${PAGE_SIZE}`));
+/** `q` searches zone and rule names on the server, across all pages. */
+export async function fetchPage(status: Status, page: number, q = ""): Promise<IncidentPage> {
+  const search = q.trim() ? `&q=${encodeURIComponent(q.trim())}` : "";
+  return need(await api<IncidentPage>(`/incidents?status=${status}&page=${page}&page_size=${PAGE_SIZE}${search}`));
 }
 
 /** The blurred snapshot as a local address. Throws when there is none. */
@@ -49,8 +51,8 @@ export async function act(id: string, action: Action, key: string = crypto.rando
   return need(await api<Incident>(path, { method: "POST", body, idempotencyKey: key }));
 }
 
-export const useIncidentPage = (status: Status, page: number) =>
-  useQuery({ queryKey: ["incidents", status, page], queryFn: () => fetchPage(status, page) });
+export const useIncidentPage = (status: Status, page: number, q = "") =>
+  useQuery({ queryKey: ["incidents", status, page, q.trim()], queryFn: () => fetchPage(status, page, q), placeholderData: keepPreviousData });
 
 export const useSnapshot = (id: string) =>
   useQuery({ queryKey: ["snapshot", id], queryFn: () => fetchSnapshot(id), staleTime: Infinity, retry: false });

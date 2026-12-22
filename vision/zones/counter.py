@@ -7,13 +7,27 @@ from collections import deque
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 
-from contracts.vision import Box, Point, ZoneCount, ZoneDef, ZoneState
+from contracts.vision import Box, Point, Track, ZoneCount, ZoneDef, ZoneState
 from vision.zones.geometry import in_any, person_in_zone
+
+IGNORE = "ignore"
 
 
 def drop_ignored(boxes: Sequence[Box], ignore_areas: Sequence[Sequence[Point]]) -> list[Box]:
     """Remove boxes whose foot point is inside any ignore polygon."""
     return [b for b in boxes if not in_any(b.foot, ignore_areas)]
+
+
+def split_ignored(zones: Sequence[ZoneDef]) -> tuple[list[ZoneDef], list[ZoneDef]]:
+    """(zones to count, Ignore areas). Ignore areas are never counted or shown as zones (D47)."""
+    return [z for z in zones if z.purpose != IGNORE], [z for z in zones if z.purpose == IGNORE]
+
+
+def drop_ignored_tracks(tracks: Sequence[Track], ignore: Sequence[ZoneDef]) -> list[Track]:
+    """Remove people inside an Ignore area, by that area's own counting (feet or body share)."""
+    if not ignore:
+        return list(tracks)
+    return [t for t in tracks if not any(person_in_zone(t.box, area) for area in ignore)]
 
 
 def raw_count(boxes: Sequence[Box], zone: ZoneDef) -> int:

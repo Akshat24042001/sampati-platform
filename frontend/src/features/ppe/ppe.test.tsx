@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { HardHat, Footprints, Glasses, Hand, Shirt, Ear, ShieldCheck } from "lucide-react";
 import { bodyOfItem, canSave, emptyItem, enabledItems, formOfItem } from "./form";
 import { ppeIcon } from "./icons";
-import { ItemEditor } from "./item-editor";
+import { ItemFields } from "./item-editor";
 import { ItemRow } from "./ppe-screen";
 import { gaveUp, TEST_GIVE_UP_MS, type PpeItem, type PpeTest } from "./queries";
 import { TestResult } from "./test-panel";
@@ -32,7 +32,7 @@ describe("safety kit screen parts", () => {
     for (const text of ["Off", "Body", "Safety vest on or off", 'aria-checked="false"']) expect(off).toContain(text);
   });
   it("editor has the help icons and area choices", () => {
-    const html = renderToStaticMarkup(<ItemEditor form={emptyItem()} saving={false} error={null} onChange={noop} onSave={noop} onCancel={noop} />);
+    const html = renderToStaticMarkup(<ItemFields form={emptyItem()} error={null} onChange={noop} onSave={noop} />);
     for (const text of ["Words the model looks for", "Where on the body", "Feet", "Anywhere"]) expect(html).toContain(text);
   });
   it("test result ticks and crosses per numbered person", () => {

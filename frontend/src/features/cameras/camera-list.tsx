@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
 import { Badge, Empty, IconBox, Section } from "@/components/ui/section";
+import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,7 @@ type Status = "loading" | "error" | "ready";
 export function EnableConfirm({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   const [checked, setChecked] = useState(false);
   return (
-    <div className="mt-2.5 flex flex-col gap-2.5 border-t border-line pt-2.5">
+    <div className="flex flex-col gap-2.5">
       <PrivacyBox checked={checked} onChange={setChecked} />
       <div className="flex gap-2.5">
         <Button variant="primary" disabled={!checked} onClick={onConfirm}>
@@ -77,6 +78,8 @@ interface Props {
   confirmingId: string | null;
   /** The camera whose switch is being saved. Its controls wait. */
   busyId?: string | null;
+  /** The camera open in the edit panel. Its row is highlighted. */
+  editingId?: string | null;
   failed: boolean;
   onAdd: () => void;
   onEdit: (camera: CameraRecord) => void;
@@ -170,9 +173,9 @@ export function CameraList(p: Props) {
         </p>
       )}
       {confirming && (
-        <Section title={tf("cameras.confirmOnTitle", { name: confirming.name })}>
+        <Sheet open title={tf("cameras.confirmOnTitle", { name: confirming.name })} onClose={p.onCancelOn}>
           <EnableConfirm onConfirm={() => p.onConfirmOn(confirming.id)} onCancel={p.onCancelOn} />
-        </Section>
+        </Sheet>
       )}
       {p.cameras.length === 0 ? (
         <Section flush title={<><Camera className="size-4" aria-hidden />{t("cameras.title")}</>}>
@@ -190,6 +193,7 @@ export function CameraList(p: Props) {
           columns={columns(p)}
           rows={p.cameras}
           rowKey={(c) => c.id}
+          rowClassName={(c) => (c.id === p.editingId ? "bg-okbg/50" : undefined)}
           search={(c, q) => c.name.toLowerCase().includes(q)}
           defaultSort={{ key: "name", dir: "asc" }}
         />

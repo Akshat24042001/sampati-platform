@@ -36,27 +36,27 @@ const list = (status: "loading" | "error" | "ready", incidents: Incident[] = [])
   );
 
 describe("problems list", () => {
-  it("shows loading", () => expect(list("loading")).toContain("Loading open problems"));
+  it("shows loading", () => expect(list("loading")).toContain("Loading open alerts"));
   it("shows error with retry", () => {
     const html = list("error");
-    expect(html).toContain("Could not load open problems");
+    expect(html).toContain("Could not load open alerts");
     expect(html).toContain("Try again");
   });
   it("shows empty with next step", () => {
     const html = list("ready");
-    expect(html).toContain("No open problems");
+    expect(html).toContain("No open alerts");
     expect(html).toContain("This list fills in");
   });
   it("explains an incident and offers Acknowledge", () => {
     const html = list("ready", [incident()]);
     expect(html).toContain("Boiler room");
     expect(html).toContain("Nobody seen. At least 1 should be here.");
-    expect(html).toContain("Acknowledge");
+    expect(html).toContain("on it");
   });
   it("shows an acknowledged incident without the button", () => {
     const html = list("ready", [incident({ status: "acknowledged", acknowledged_by: "asha" })]);
-    expect(html).toContain("Acknowledged by asha");
-    expect(html).not.toContain(">Acknowledge<");
+    expect(html).toContain("asha is on it");
+    expect(html).not.toContain(">I&#x27;m on it<");
   });
 });
 

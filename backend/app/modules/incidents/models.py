@@ -39,6 +39,8 @@ class Incident(Base):
     mark: Mapped[str | None]
     marked_by: Mapped[str | None]
     marked_at: Mapped[datetime | None]
+    repeats: Mapped[int]
+    last_repeat_at: Mapped[datetime | None]
 
 
 class IncidentMedia(Base):

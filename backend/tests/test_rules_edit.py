@@ -124,3 +124,39 @@ def test_exactly_time_window_and_permit_are_saved(fresh_db: str) -> None:
         assert plain["window"] is None and plain["permit"] == "any"
 
     run(fresh_db, scenario)
+
+
+def test_alert_limits_and_own_stillness_are_optional_and_checked(fresh_db: str) -> None:
+    """D45, D46: empty limits stay empty (the settings apply); a rule's own stillness is checked."""
+
+    async def scenario(env: Env) -> None:
+        _, admin = await setup_published(env)
+        plain = (await env.client.post(URL, json=_rule(name="Plain"), headers=admin)).json()["data"]
+        assert plain["cooldown_seconds"] is None and plain["clear_after_seconds"] is None
+        assert plain["max_per_hour"] is None and plain["still"] is None
+        still = {"window_seconds": 10, "move_limit": 0.03}
+        body = _rule(
+            name="Desk",
+            measure="people_still_in_zone",
+            cooldown_seconds=1800,
+            clear_after_seconds=120,
+            max_per_hour=2,
+            still=still,
+        )
+        made = await env.client.post(URL, json=body, headers=admin)
+        assert made.status_code == 201, made.text
+        data = made.json()["data"]
+        assert (data["cooldown_seconds"], data["clear_after_seconds"], data["max_per_hour"]) == (1800, 120, 2)
+        assert data["still"] == still
+        refused = [
+            _rule(still=still),  # not a not-moving rule
+            _rule(measure="people_still_in_zone", still={"window_seconds": 1, "move_limit": 0.05}),
+            _rule(measure="people_still_in_zone", still={"window_seconds": 10, "move_limit": 0.5}),
+            _rule(max_per_hour=0),
+            _rule(clear_after_seconds=-1),
+        ]
+        for bad in refused:
+            r = await env.client.post(URL, json=bad, headers=admin)
+            assert r.status_code == 422 and r.json()["error"], bad
+
+    run(fresh_db, scenario)

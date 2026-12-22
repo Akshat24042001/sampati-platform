@@ -35,6 +35,9 @@ class IncidentOut(BaseModel):
     mark: str | None
     marked_by: str | None
     marked_at: datetime | None
+    # Repeats inside the rule's quiet time or over its cap; Telegram was not sent again (D45).
+    repeats: int = 0
+    last_repeat_at: datetime | None = None
 
 
 class MarkIn(BaseModel):

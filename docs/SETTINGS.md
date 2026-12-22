@@ -67,7 +67,8 @@ Shown under "Advanced". Used for stay time and line crossings.
 
 | Key | Plain meaning | Levels | Default | Limits | Who | Kind |
 |---|---|---|---|---|---|---|
-| `zone.type` | Headcount, danger zone, post, or line | Z | headcount | | A | D |
+| `zone.type` | What the zone is for (D47): `watch` (just count), `restricted` (nobody allowed), `staffed` (someone must be there), `keep_clear` (pass, do not stand), `no_lone` (nobody works alone), `capacity` (at most N), `ignore` (not my area, never counted). Old values read as: headcount and line as watch, danger as restricted, post as staffed | Z | watch | the seven purposes | A | D |
+| `zone.typical_min_known_share` | The history suggestion on the Zones screen shows only when the zone was seen for at least this share of the time | S | 0.5 | 0.05 to 1 | A | I |
 | `zone.min_people` | People needed | Z | 1 | 0 to 200 | A | D |
 | `zone.max_people` | People allowed (0 for a danger zone) | Z | none | 0 to 200 | A | D |
 | `zone.working_hours` | When the zone is watched | Z | every shift | shifts or custom times | A | D |
@@ -83,6 +84,11 @@ Shown under "Advanced". Used for stay time and line crossings.
 | `ppe.check_seconds` | Safety kit check (Preview): how often a camera with a kit rule checks the people in those zones. Never under 15 s on the CPU | S | 5 | 2 to 600 | A | I |
 | `ppe.min_score` | Safety kit check: how sure the model must be before an item counts as worn | S | 0.30 | 0.05 to 0.95 | A | I |
 | `ppe.max_people_per_check` | Safety kit check: most people checked per camera in one go, largest first | S | 4 | 1 to 20 | A | I |
+| `training.keep_days` | Training pictures (unblurred, Owner only) are deleted after this many days (D48) | S | 30 | 1 to 90 | O | I |
+| `training.every_seconds` | Starting value for a new collection: how often a camera saves training pictures | S | 30 | 2 to 3600 | O | I |
+| `training.max_pictures` | Most pictures one collection keeps; collecting stops there | S | 500 | 10 to 5000 | O | I |
+| `training.max_people_per_picture` | Most people cut out of one camera picture, largest first | S | 4 | 1 to 20 | O | I |
+| `training.upload_max_mb` | Largest JPEG or PNG you can upload into a collection | S | 10 | 1 to 50 | O | I |
 | `count.partly_seen` | When one of two cameras can't see: use the other one, or show Can't see | Z | use other | use other, unknown | A | D |
 
 Zone shapes are drawn on a picture. Shapes are stored as fractions of the picture, so they survive a change of stream or resolution.
@@ -110,10 +116,10 @@ Each rule is a sentence (blueprint 4.3) with its own fields: measure, zones, com
 | Key | Plain meaning | Levels | Default | Limits | Who | Kind |
 |---|---|---|---|---|---|---|
 | `rule.default_for_seconds` | Default "for how long" | S | 180 | 0 to 86400 | A | D |
-| `rule.default_cooldown_seconds` | Wait before the same rule can fire again | S, R | 600 | 0 to 86400 | A | D |
+| `rules.cooldown_minutes` | Don't repeat: after a rule alerts, the same problem in the same place inside this time is counted as a repeat on that alert, not a new one. A rule can set its own (D45) | S, R | 30 | 0 to 1440 | A | I |
 | `rule.publish_requires_test` | Publish only after a test run | S | on | | O | D, risky |
 | `permits.max_hours` | Longest a permit to work on a zone can be opened for; it closes by itself at its end time (D43) | S | 8 | 1 to 72 | A | I |
-| `incident.auto_resolve_seconds` | Close an incident when the zone is fine again for | S, Z, R | 60 | 0 to 3600 | A | D |
+| `rules.clear_after_seconds` | Clear only after: an alert ends (and closes by itself) only when the zone has been fine for this long, so a short flicker does not start a new one. A rule can set its own (D45) | S, R | 60 | 0 to 3600 | A | I |
 
 ## 7. Shifts and time
 
@@ -135,10 +141,13 @@ Shifts, breaks and holidays are edited on People and shifts. A shift crossing mi
 | `alert.telegram_timeout_seconds` | Wait for Telegram to answer | S | 10 | 2 to 60 | A | I |
 | `alert.telegram_retry_wait_seconds` | First wait after a failed send, doubles each time | S | 10 | 2 to 600 | A | I |
 | `alert.telegram_send_cleared` | Also send a short Cleared message when an alert ends. Off: only new alerts are sent | S | off | | A | I |
+| `alert.telegram_max_per_hour` | Most Telegram alert messages in any hour; the rest are held back and named in one summary. The app still shows all (D45) | S | 10 | 1 to 200 | A | I |
+| `alert.telegram_high_always` | High priority alerts are sent even over the hourly limit | S | on | | A | I |
+| `alert.telegram_summary_minutes` | How often one summary of held back alerts is sent, only when something was held | S | 60 | 15 to 1440 | A | I |
 | `alert.telegram_photo_wait_seconds` | Wait for the blurred picture before sending without it | S | 5 | 0 to 60 | A | I |
 | `alert.sound` | Sound on screen alerts | S | on | | A | I |
 | `alert.quiet_hours` | No messages in these hours (high severity still goes) | S, per person | none | | A | I |
-| `alert.max_per_person_hour` | Above this, group the rest into one message | S | 10 | 1 to 100 | A | I |
+| `alert.max_per_person_hour` | Above this, group the rest into one message (per person, later; Telegram has `alert.telegram_max_per_hour`) | S | 10 | 1 to 100 | A | I |
 | `alert.retry_count`, `alert.retry_wait_seconds` | Tries before a message counts as failed | S | 5, 30 | 0 to 20, 5 to 600 | A | I |
 | `alert.offline_summary_after_minutes` | After an outage, older alerts go as one summary | S | 30 | 5 to 240 | A | I |
 | `alert.message_templates` | Message text per language | S | built in | | A | I |

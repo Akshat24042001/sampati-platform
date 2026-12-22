@@ -201,3 +201,95 @@ def test_message_text() -> None:
     assert pair == "Exactly 2 people in Window &lt;side&gt;\n2 people seen."
     done = messages.closed_text(_facts(resolved_at=datetime(2026, 12, 22, 4, 35, 8, tzinfo=UTC)))
     assert done == "✅ Cleared: Keep out (5 min 3 s)"
+
+
+async def _statuses(env: Env, made: list[uuid.UUID]) -> list[str]:
+    """Job status per incident, in the order the incidents were made (jobs of one round share a time)."""
+    by_incident = {j.incident_id: j.status for j in await _jobs(env)}
+    return [by_incident[i] for i in made]
+
+
+async def _set(env: Env, key: str, value: object) -> None:
+    await site_id(env)
+    async with env.factory() as session:
+        actor = settings_service.Actor(uuid.uuid4(), "test", True)
+        await settings_service.set_value(session, actor, key, "site", None, value, None)
+        await session.commit()
+
+
+def test_hourly_cap_holds_alerts_high_still_goes_and_one_summary_names_the_rest(fresh_db: str) -> None:
+    fake = FakeTelegram()
+
+    async def scenario(env: Env) -> None:
+        await _set(env, "alert.telegram_max_per_hour", 1)
+        now = datetime.now(UTC)
+        made: list[uuid.UUID] = []
+        for i, severity in enumerate(("medium", "medium", "medium", "high")):
+            at = now - timedelta(seconds=10 - i)
+            made.append(await _incident(env, fresh_db, severity=severity, opened_at=at, condition_since=at))
+        start = _later()
+        await service.run_cycle(env.factory, transport=fake.transport, now=start)
+        assert fake.methods() == ["sendMessage", "sendMessage"]  # the first, and the high one
+        assert await _statuses(env, made) == ["sent", "held", "held", "sent"]
+        await service.run_cycle(env.factory, transport=fake.transport, now=start + timedelta(minutes=10))
+        assert len(fake.requests) == 2  # the summary waits for the summary time
+        await service.run_cycle(env.factory, transport=fake.transport, now=start + timedelta(minutes=61))
+        assert len(fake.requests) == 3
+        summary = fake.requests[2].content.decode()
+        assert "Held back 2 alerts in the last hour" in summary and "Open Sampati to see them" in summary
+        assert await _statuses(env, made) == ["sent", "summarized", "summarized", "sent"]
+        await service.run_cycle(env.factory, transport=fake.transport, now=start + timedelta(minutes=130))
+        assert len(fake.requests) == 3  # nothing held any more: no second summary
+
+    run(fresh_db, scenario)
+
+
+def test_high_goes_over_the_cap_only_while_high_always_is_on(fresh_db: str) -> None:
+    fake = FakeTelegram()
+
+    async def scenario(env: Env) -> None:
+        await _set(env, "alert.telegram_max_per_hour", 1)
+        await _set(env, "alert.telegram_high_always", False)
+        now = datetime.now(UTC)
+        made: list[uuid.UUID] = []
+        for i in range(2):
+            at = now - timedelta(seconds=10 - i)
+            made.append(await _incident(env, fresh_db, severity="high", opened_at=at, condition_since=at))
+        await service.run_cycle(env.factory, transport=fake.transport, now=_later())
+        assert await _statuses(env, made) == ["sent", "held"]
+
+    run(fresh_db, scenario)
+
+
+def test_a_repeat_on_an_incident_sends_no_new_message(fresh_db: str) -> None:
+    fake = FakeTelegram()
+
+    async def scenario(env: Env) -> None:
+        incident = await _incident(env, fresh_db)
+        start = _later()
+        await service.run_cycle(env.factory, transport=fake.transport, now=start)
+        assert len(fake.requests) == 1
+        engine = create_async_engine(vision_url(fresh_db))
+        async with engine.begin() as conn:
+            await conn.execute(
+                incidents.update()
+                .where(incidents.c.id == incident)
+                .values(repeats=incidents.c.repeats + 5, last_repeat_at=start)
+            )
+        await engine.dispose()
+        await service.run_cycle(env.factory, transport=fake.transport, now=start + timedelta(minutes=5))
+        assert len(fake.requests) == 1 and len(await _jobs(env)) == 1
+
+    run(fresh_db, scenario)
+
+
+def test_summary_text() -> None:
+    counts = [("No movement on Office floor", 5), ("Someone entered Window side", 2)]
+    text = messages.summary_text(counts, 60, "http://x/incidents/")
+    assert text == (
+        "Held back 7 alerts in the last hour: No movement on Office floor \u00d75,"
+        " Someone entered Window side \u00d72. Open Sampati to see them.\nhttp://x/incidents/"
+    )
+    assert "in the last 2 hours: A \u00d71." in messages.summary_text([("A", 1)], 120, "l")
+    assert "Held back 1 alert in the last 15 minutes" in messages.summary_text([("A", 1)], 15, "l")
+    assert messages.headline(_facts()) == "Someone entered Window &lt;side&gt;"

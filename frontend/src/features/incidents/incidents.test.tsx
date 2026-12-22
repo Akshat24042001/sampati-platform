@@ -4,7 +4,7 @@ import type { Incident, ZoneState } from "@/features/today/types";
 import { available, pagesFor } from "./actions";
 import { IncidentDetail } from "./incident-detail";
 import { IncidentRow } from "./incidents-screen";
-import { act } from "./queries";
+import { act, fetchPage } from "./queries";
 
 const noop = (): void => undefined;
 const incident = (over: Partial<Incident> = {}): Incident =>
@@ -24,13 +24,13 @@ describe("incident buttons", () => {
   it("shows none without incidents.act", () => {
     expect(available(incident(), false)).toEqual({ acknowledge: false, resolve: false, marks: [] });
     const html = detail(incident(), false);
-    expect(html).not.toContain("Acknowledge");
+    expect(html).not.toContain("on it");
     expect(html).not.toContain("Resolve");
     expect(html).not.toContain("False alarm");
   });
   it("offers acknowledge, resolve and marks on an open incident", () => {
     const html = detail(incident(), true);
-    for (const word of ["Acknowledge", "Resolve", "Real", "False alarm", "Unsure"]) expect(html).toContain(word);
+    for (const word of ["on it", "Resolve", "Real", "False alarm", "Unsure"]) expect(html).toContain(word);
   });
   it("hides acknowledge once acknowledged and everything but marks once resolved", () => {
     expect(available(incident({ status: "acknowledged" }), true).acknowledge).toBe(false);
@@ -58,6 +58,20 @@ describe("incident row and detail states", () => {
     const html = detail(incident({ mark: "false_alert" }), true, "ready", true);
     expect(html).toContain("Could not save");
     expect(html).toContain("Marked: False alarm");
+  });
+  it("shows how often an alert repeated, and nothing when it did not", () => {
+    const html = renderToStaticMarkup(<IncidentRow incident={incident({ repeats: 5 })} zones={zones} onOpen={noop} />);
+    expect(html).toContain("\u00d75");
+    const plain = renderToStaticMarkup(<IncidentRow incident={incident()} zones={zones} onOpen={noop} />);
+    expect(plain).not.toContain("\u00d7");
+  });
+  it("searches on the server", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ data: { items: [], total: 0, page: 1, page_size: 20 }, error: null }), { status: 200 }),
+    );
+    await fetchPage("open", 2, " boiler room ");
+    expect(String(spy.mock.calls[0]?.[0])).toContain("page=2&page_size=20&q=boiler%20room");
+    spy.mockRestore();
   });
   it("counts pages", () => {
     expect(pagesFor(0, 20)).toBe(1);

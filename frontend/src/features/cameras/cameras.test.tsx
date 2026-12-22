@@ -149,9 +149,11 @@ describe("camera list", () => {
     expect(html).not.toContain('role="switch"');
   });
   it("asks for the privacy tick before switching on", () => {
-    const html = list("ready", [camera()], true, "c1");
+    // The confirm opens in a side panel, so the table itself stays as it was.
+    expect(list("ready", [camera()], true, "c1")).toContain('aria-label="Camera Gate on"');
+    const html = renderToStaticMarkup(<EnableConfirm onConfirm={noop} onCancel={noop} />);
     expect(html).toContain("toilets, changing rooms or rest areas");
-    expect(renderToStaticMarkup(<EnableConfirm onConfirm={noop} onCancel={noop} />)).toContain("disabled");
+    expect(html).toContain("disabled");
   });
 });
 

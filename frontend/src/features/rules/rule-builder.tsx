@@ -4,14 +4,19 @@ import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import { t } from "@/lib/i18n";
+import { t, tf } from "@/lib/i18n";
+import { confirmAction } from "@/lib/notify";
+import { limitDefaults, type LimitDefaults } from "./limits";
+import { AdvancedPart } from "./rule-advanced";
 import { TEMPLATE_ICONS } from "./rule-icon";
 import { PermitPart, WhenPart } from "./rule-when";
-import { applyTemplate, comparesFor, MEASURES, PPE_MEASURE, problem, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
+import { applyTemplate, comparesFor, MEASURES, PPE_MEASURE, problem, STILL_MEASURE, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
 
 export interface ZoneChoice {
   id: string;
   name: string;
+  /** The camera that sees the zone, so two zones with one name can be told apart. */
+  camera?: string;
 }
 
 interface Props {
@@ -23,6 +28,8 @@ interface Props {
   /** Old unsaved changes are waiting, so saving is not possible yet. */
   blocked?: boolean;
   error: string | null;
+  /** Site values that empty advanced boxes use. */
+  defaults?: LimitDefaults;
   onChange: (form: RuleForm) => void;
   onSave: () => void;
   onDelete: () => void;
@@ -32,13 +39,22 @@ interface Props {
 const NUMBER = "w-20 min-h-11 text-center font-semibold";
 
 /** "When [people in] [zone] is [fewer than] [1] for [3] minutes, alert with [high]" as dropdowns. */
-export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiting = false, error, onChange, onSave, onDelete, onCancel }: Props) {
+export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiting = false, error, defaults = limitDefaults(undefined), onChange, onSave, onDelete, onCancel }: Props) {
   const set = (patch: Partial<RuleForm>): void => onChange({ ...form, ...patch });
+  const l = form.limits;
+  const advancedSet = l.cooldown !== "" || l.clearAfter !== "" || l.maxPerHour !== "" || l.still.preset !== "default" || form.window.on || form.permit !== "any";
+  async function pickTemplate(id: TemplateId): Promise<void> {
+    if (form.id !== null) {
+      const yes = await confirmAction({ title: t("rules.templateSure"), body: t("rules.templateSureBody"), confirm: t("rules.templateConfirm"), danger: false });
+      if (!yes) return;
+    }
+    onChange(applyTemplate(form, id, zoneName));
+  }
   const zoneName = zones.find((z) => z.id === form.zoneId)?.name ?? "";
   const blocked = problem(form);
   return (
     <form
-      className="flex flex-col gap-3 rounded-card border border-line bg-card p-3"
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         if (blocked === null && !saving && !waiting) onSave();
@@ -54,7 +70,7 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
             <button
               key={id}
               type="button"
-              onClick={() => onChange(applyTemplate(form, id, zoneName))}
+              onClick={() => void pickTemplate(id)}
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3.5 text-sm font-semibold hover:border-line-strong"
             >
               <Icon className="size-4 text-soft" aria-hidden />
@@ -73,7 +89,7 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
         <Select aria-label={t("rules.zone")} value={form.zoneId} onChange={(e) => set({ zoneId: e.target.value })}>
           <option value="">{t("rules.pickZone")}</option>
           {zones.map((z) => (
-            <option key={z.id} value={z.id}>{z.name}</option>
+            <option key={z.id} value={z.id}>{z.camera ? tf("rules.zoneOnCamera", { zone: z.name, camera: z.camera }) : z.name}</option>
           ))}
         </Select>
         <span>{t("rules.is")}</span>
@@ -96,14 +112,17 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
             <option key={s} value={s}>{t(`rules.severity.${s}`)}</option>
           ))}
         </Select>
+        <Info text={t("rules.severityHelp")} />
         <Info text={t("rules.sentenceHelp")} />
       </p>
-      <WhenPart value={form.window} onChange={(window) => set({ window })} />
-      {form.zoneId !== "" ? <PermitPart value={form.permit} onChange={(permit) => set({ permit })} /> : null}
       {form.measure === PPE_MEASURE ? (
         <KitPicker items={kitItems} picked={form.items} onChange={(items) => set({ items })} />
       ) : null}
       <Input aria-label={t("rules.name")} placeholder={t("rules.name")} value={form.name} onChange={(e) => set({ name: e.target.value })} />
+      <AdvancedPart value={form.limits} defaults={defaults} isStill={form.measure === STILL_MEASURE} open={advancedSet} onChange={(limits) => set({ limits })}>
+        <WhenPart value={form.window} onChange={(window) => set({ window })} />
+        {form.zoneId !== "" ? <PermitPart value={form.permit} onChange={(permit) => set({ permit })} /> : null}
+      </AdvancedPart>
       {blocked ? <p className="text-sm text-soft">{t(blocked)}</p> : null}
       {waiting ? <p className="text-sm text-short-text">{t("versions.pendingFirst")}</p> : null}
       {error ? <p role="alert" className="text-sm text-bad-text">{error}</p> : null}

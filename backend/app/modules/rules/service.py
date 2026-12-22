@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from backend.app.core import registry
 from backend.app.core.errors import AppError, ConflictError, NotFoundError
 from backend.app.core.security import utcnow
 from backend.app.modules.cameras import service as cameras
@@ -24,6 +25,7 @@ from backend.app.modules.rules.schemas import (
     CAMERA_MEASURE,
     MEASURES,
     PPE_MEASURE,
+    STILL_MEASURE,
     ZONE_MEASURES,
     RuleIn,
     RuleOut,
@@ -202,6 +204,9 @@ def rule_out(row: Rule) -> RuleOut:
         for_seconds=d.for_seconds,
         severity=d.severity.value,
         cooldown_seconds=d.cooldown_seconds,
+        clear_after_seconds=d.clear_after_seconds,
+        max_per_hour=d.max_per_hour,
+        still=d.still,
         window=d.window,
         permit=d.permit,
     )
@@ -216,6 +221,7 @@ async def _check_targets(
         raise AppError('"Exactly" needs a number of 1 or more. For none, use "is less than 1".', REFUSED)
     if body.permit != "any" and body.measure not in ZONE_MEASURES:
         raise AppError("Only a rule on a zone can depend on a permit.", REFUSED)
+    _check_still(body)
     if body.measure in ZONE_MEASURES:
         if not body.zone_ids:
             raise AppError("Pick a zone for this rule.", REFUSED)
@@ -234,6 +240,24 @@ async def _check_targets(
                 raise AppError("A camera of this rule was not found.", REFUSED)
 
 
+STILL_KEYS = {"window_seconds": "still.window_seconds", "move_limit": "still.move_limit"}
+
+
+def _check_still(body: RuleIn) -> None:
+    """A rule's own "not moving" values (D46): not-moving rules only, inside the settings' limits."""
+    if body.still is None:
+        return
+    if body.measure != STILL_MEASURE:
+        raise AppError("Only a not moving rule can say how still counts.", REFUSED)
+    for name, key in STILL_KEYS.items():
+        d = registry.get(key)
+        if d is not None:
+            try:
+                registry.check_value(d, getattr(body.still, name))
+            except ValueError as exc:
+                raise AppError(f"How still counts: {exc}", REFUSED) from exc
+
+
 def _rule_def(rule_key: uuid.UUID, number: int, body: RuleIn) -> RuleDef:
     return RuleDef(
         rule_id=str(rule_key),
@@ -248,6 +272,9 @@ def _rule_def(rule_key: uuid.UUID, number: int, body: RuleIn) -> RuleDef:
         for_seconds=body.for_seconds,
         severity=body.severity,
         cooldown_seconds=body.cooldown_seconds,
+        clear_after_seconds=body.clear_after_seconds,
+        max_per_hour=body.max_per_hour,
+        still=body.still,
         window=body.window,
         permit=body.permit if body.measure in ZONE_MEASURES else "any",
     )

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { t, tf } from "@/lib/i18n";
-import { canReset, isChanged, locked, needsReason, parseValue, type Setting } from "./logic";
+import { canReset, choiceLabel, isChanged, locked, needsReason, parseValue, type Setting } from "./logic";
 
 interface Props {
   setting: Setting;
@@ -21,7 +21,8 @@ interface Props {
   onReset: (reason: string) => void;
 }
 
-const SMALL = "min-h-9 px-3";
+/** 44 px on touch screens, compact from the sm breakpoint up. */
+const SMALL = "min-h-11 px-3 sm:min-h-9";
 
 function Field({ s, text, hint, disabled, onChange }: { s: Setting; text: string; hint: string | null; disabled: boolean; onChange: (v: string) => void }) {
   const label = s.label;
@@ -30,8 +31,8 @@ function Field({ s, text, hint, disabled, onChange }: { s: Setting; text: string
   }
   if (s.type === "enum") {
     return (
-      <Select compact aria-label={label} disabled={disabled} className="w-36" value={text} onChange={(e) => onChange(e.target.value)}>
-        {s.choices.map((c) => <option key={c} value={c}>{c}</option>)}
+      <Select aria-label={label} disabled={disabled} className="w-44 sm:h-9" value={text} onChange={(e) => onChange(e.target.value)}>
+        {s.choices.map((c) => <option key={c} value={c}>{choiceLabel(s.key, c)}</option>)}
       </Select>
     );
   }
@@ -39,7 +40,7 @@ function Field({ s, text, hint, disabled, onChange }: { s: Setting; text: string
     <Input
       aria-label={label}
       title={hint ?? undefined}
-      className="h-9 min-h-9 w-24 text-right font-mono"
+      className="min-h-11 w-24 text-right font-mono sm:h-9 sm:min-h-9"
       disabled={disabled}
       inputMode={s.type === "str" ? "text" : "decimal"}
       value={text}
@@ -90,7 +91,7 @@ export function SettingRow({ setting: s, role, busy, failed, saved = false, onSa
                 aria-label={`${s.label}: ${t("settings.reset")}`}
                 disabled={blocked}
                 onClick={() => onReset(reason)}
-                className="flex size-8 items-center justify-center rounded-control text-soft hover:bg-paper hover:text-ink disabled:opacity-50"
+                className="flex size-11 items-center justify-center rounded-control sm:size-8 text-soft hover:bg-paper hover:text-ink disabled:opacity-50"
               >
                 <RotateCcw className="size-4" aria-hidden />
               </button>
@@ -103,7 +104,7 @@ export function SettingRow({ setting: s, role, busy, failed, saved = false, onSa
       {dirty && !readOnly && (
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
           {s.risky && (
-            <Input aria-label={`${s.label}: ${t("settings.reason")}`} placeholder={t("settings.reason")} className="h-9 min-h-9 w-full sm:w-56" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Input aria-label={`${s.label}: ${t("settings.reason")}`} placeholder={t("settings.reason")} className="min-h-11 w-full sm:h-9 sm:min-h-9 sm:w-56" value={reason} onChange={(e) => setReason(e.target.value)} />
           )}
           <Button className={SMALL} onClick={() => setText(current)}>{t("settings.cancel")}</Button>
           <Button variant="primary" className={SMALL} disabled={parsed === null || blocked} onClick={() => onSave(parsed, reason)}>{t("settings.save")}</Button>

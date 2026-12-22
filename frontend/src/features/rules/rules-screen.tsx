@@ -7,6 +7,8 @@ import { Info } from "@/components/info";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Badge, Empty, IconBox, Row, Section } from "@/components/ui/section";
+import { Sheet } from "@/components/ui/sheet";
+import { useSettings } from "@/features/settings/queries";
 import { useCameras } from "@/features/cameras/queries";
 import { enabledItems } from "@/features/ppe/form";
 import { usePpeItems } from "@/features/ppe/queries";
@@ -15,7 +17,8 @@ import { confirmAction } from "@/lib/notify";
 import { useAuth } from "@/stores/auth";
 import { notifyApplied, useApply } from "@/features/versions/apply";
 import { PendingBanner, usePending } from "@/features/versions/pending-banner";
-import { deleteRule, saveRule, useAllZones, useRules } from "./queries";
+import { deleteRule, saveRule, useRules, useZoneChoices } from "./queries";
+import { limitDefaults } from "./limits";
 import { RuleBuilder } from "./rule-builder";
 import { ruleIcon } from "./rule-icon";
 import { bodyOf, emptyForm, formOf, fullSentence, type RuleBody, type RuleForm } from "./sentence";
@@ -32,7 +35,8 @@ const SEVERITY_BADGE = {
 export function RulesScreen() {
   const canManage = useAuth((s) => s.user?.permissions.includes(MANAGE_PERMISSION) ?? false);
   const cameras = useCameras();
-  const zones = useAllZones((cameras.data ?? []).map((c) => c.id));
+  const zones = useZoneChoices((cameras.data ?? []).map((c) => ({ id: c.id, name: c.name })));
+  const defaults = limitDefaults(useSettings().data);
   const rules = useRules();
   const kit = usePpeItems(canManage);
   const kitItems = enabledItems(kit.data ?? []).map((i) => ({ id: i.id, name: i.name }));
@@ -44,6 +48,7 @@ export function RulesScreen() {
   );
   const remove = useApply((a: { id: string; name: string }) => deleteRule(a.id), (a) => tf("rules.deleted", { name: a.name }));
   const [form, setForm] = useState<RuleForm | null>(null);
+  const [start, setStart] = useState<RuleForm | null>(null);
   const zoneName = (id: string): string => zones.find((z) => z.id === id)?.name ?? "";
   const list = rules.data?.rules ?? [];
   const addRule = (): void => edit(emptyForm(zones[0]?.id ?? ""));
@@ -52,6 +57,7 @@ export function RulesScreen() {
     save.reset();
     remove.reset();
     setForm(next);
+    setStart(next);
   }
 
   function onSave(f: RuleForm): void {
@@ -82,7 +88,7 @@ export function RulesScreen() {
         title={t("rules.title")}
         sub={<span className="inline-flex items-center gap-2">{t("rules.sub")} <Info text={t("rules.help")} /></span>}
         actions={
-          canManage && form === null ? (
+          canManage ? (
             <Button variant="primary" onClick={addRule}>
               <Plus className="mr-1.5 size-4" aria-hidden />
               {t("rules.add")}
@@ -92,27 +98,37 @@ export function RulesScreen() {
       />
       <PendingBanner busy={save.isPending || remove.isPending} />
       {rules.isError ? <p role="alert" className="text-bad-text">{rules.error.message}</p> : null}
-      {form ? (
-        <RuleBuilder
-          form={form}
-          zones={zones}
-          kitItems={kitItems}
-          saving={save.isPending || remove.isPending}
-          blocked={pending}
-          error={save.error?.message ?? remove.error?.message ?? null}
-          onChange={setForm}
-          onSave={() => onSave(form)}
-          onDelete={() => void onDelete(form)}
-          onCancel={() => edit(null)}
-        />
-      ) : null}
+      <Sheet
+        open={form !== null}
+        wide
+        title={form?.id ? t("rules.editTitle") : t("rules.addTitle")}
+        description={t("rules.help")}
+        dirty={form !== null && JSON.stringify(form) !== JSON.stringify(start)}
+        onClose={() => edit(null)}
+      >
+        {form ? (
+          <RuleBuilder
+            form={form}
+            zones={zones}
+            kitItems={kitItems}
+            saving={save.isPending || remove.isPending}
+            blocked={pending}
+            error={save.error?.message ?? remove.error?.message ?? null}
+            defaults={defaults}
+            onChange={setForm}
+            onSave={() => onSave(form)}
+            onDelete={() => void onDelete(form)}
+            onCancel={() => edit(null)}
+          />
+        ) : null}
+      </Sheet>
       {rules.data ? (
         <Section title={t("rules.title")} flush>
           {list.length === 0 ? (
             <Empty
               icon={<Plus className="size-8" aria-hidden />}
               title={t("rules.none")}
-              action={canManage && form === null ? <Button variant="primary" onClick={addRule}>{t("rules.add")}</Button> : undefined}
+              action={canManage ? <Button variant="primary" onClick={addRule}>{t("rules.add")}</Button> : undefined}
             />
           ) : (
             list.map((r) => {

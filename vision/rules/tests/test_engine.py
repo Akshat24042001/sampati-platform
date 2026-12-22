@@ -72,14 +72,20 @@ def test_firing_explains_itself() -> None:
     )
 
 
+def _fires(eng: RuleEngine, clock: FakeClock, count: int | None, secs: float = 0) -> list[bool]:
+    """The `repeat` flag of each firing of this step."""
+    clock.advance(secs)
+    return [f.repeat for f in eng.evaluate(_zone(clock, count))]
+
+
 def test_cooldown_then_new_episode_fires_again() -> None:
     clock = FakeClock(T0)
     eng = RuleEngine([_rule(for_seconds=0)], clock)
-    assert _step(eng, clock, 0) == 1
-    assert _step(eng, clock, 2) == 0  # recovered
-    assert _step(eng, clock, 0, 10) == 0  # new episode inside cooldown
-    assert _step(eng, clock, 2, 10) == 0
-    assert _step(eng, clock, 0, 700) == 1  # cooldown over
+    assert _fires(eng, clock, 0) == [False]
+    assert _fires(eng, clock, 2) == []  # recovered
+    assert _fires(eng, clock, 0, 10) == [True]  # new episode inside cooldown: a repeat, no new incident
+    assert _fires(eng, clock, 2, 10) == []
+    assert _fires(eng, clock, 0, 700) == [False]  # cooldown over
 
 
 def test_never_fires_while_unknown_and_unknown_resets_timer() -> None:
@@ -167,3 +173,57 @@ def test_cleared_only_when_known_and_condition_false() -> None:
     assert engine.cleared(_zone(clock, 0)) == []  # still empty
     assert engine.cleared(_zone(clock, None)) == []  # Unknown never closes anything
     assert engine.cleared(_zone(clock, 2)) == [("r1", "z1")]
+
+
+def test_flicker_shorter_than_clear_after_keeps_one_episode() -> None:
+    clock = FakeClock(T0)
+    eng = RuleEngine([_rule(for_seconds=0, cooldown_seconds=0, clear_after_seconds=60)], clock)
+    assert _fires(eng, clock, 0) == [False]
+    assert _fires(eng, clock, 2, 1) == []  # someone walks in for 30 s
+    assert eng.cleared(_zone(clock, 2)) == []  # not cleared yet: the incident stays open
+    assert _fires(eng, clock, 0, 30) == []  # empty again: same episode, no new firing
+    assert _fires(eng, clock, 2, 1) == []
+    clock.advance(60)
+    assert _fires(eng, clock, 2) == []
+    assert eng.cleared(_zone(clock, 2)) == [("r1", "z1")]  # false for 60 s: over
+    assert _fires(eng, clock, 0, 1) == [False]  # a real new episode
+
+
+def test_unknown_after_firing_keeps_the_episode() -> None:
+    clock = FakeClock(T0)
+    eng = RuleEngine([_rule(for_seconds=0, cooldown_seconds=0, clear_after_seconds=0)], clock)
+    assert _fires(eng, clock, 0) == [False]
+    assert _fires(eng, clock, None, 5) == []
+    assert _fires(eng, clock, 0, 5) == []  # still the same episode
+
+
+def test_repeats_inside_cooldown_count_on_the_first() -> None:
+    clock = FakeClock(T0)
+    eng = RuleEngine([_rule(for_seconds=0, cooldown_seconds=1800, clear_after_seconds=0)], clock)
+    seen: list[bool] = []
+    for _ in range(4):  # every 10 minutes, like a seated worker who moves now and then
+        seen += _fires(eng, clock, 0)
+        seen += _fires(eng, clock, 2, 1)
+        clock.advance(599)
+    assert seen == [False, True, True, False]  # 18:06 new, 18:16 and 18:26 repeats, 18:36 new
+
+
+def test_max_per_hour_caps_new_incidents_in_a_rolling_hour() -> None:
+    clock = FakeClock(T0)
+    eng = RuleEngine([_rule(for_seconds=0, cooldown_seconds=0, clear_after_seconds=0, max_per_hour=2)], clock)
+    seen: list[bool] = []
+    for _ in range(4):  # every 15 minutes
+        seen += _fires(eng, clock, 0)
+        seen += _fires(eng, clock, 2, 1)
+        clock.advance(899)
+    assert seen == [False, False, True, True]
+    seen = _fires(eng, clock, 0, 1)  # 61 minutes after the first: one place is free again
+    assert seen == [False]
+
+
+def test_no_cap_and_no_cooldown_fire_every_episode() -> None:
+    clock = FakeClock(T0)
+    eng = RuleEngine([_rule(for_seconds=0, cooldown_seconds=None, clear_after_seconds=None)], clock)
+    assert _fires(eng, clock, 0) == [False]
+    assert _fires(eng, clock, 2, 1) == []
+    assert _fires(eng, clock, 0, 1) == [False]

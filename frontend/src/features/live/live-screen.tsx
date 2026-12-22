@@ -98,7 +98,7 @@ function GridTile({ camera, mode, zones, showNoZone, onOpen }: { camera: Camera;
         type="button"
         aria-label={tf("live.openBig", { name: camera.name })}
         onClick={onOpen}
-        className="absolute bottom-1.5 right-1.5 z-10 flex size-8 items-center justify-center rounded-full bg-black/55 text-white opacity-80 backdrop-blur-sm hover:opacity-100"
+        className="absolute bottom-1.5 right-1.5 z-10 flex size-11 items-center justify-center rounded-full bg-black/55 text-white opacity-80 backdrop-blur-sm hover:opacity-100"
       >
         <Maximize2 aria-hidden className="size-4" />
       </button>

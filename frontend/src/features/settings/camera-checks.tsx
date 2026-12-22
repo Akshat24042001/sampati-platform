@@ -18,12 +18,11 @@ type Setting = components["schemas"]["SettingOut"];
 export const CHECKS_KEY = "camera.checks_per_second";
 export const SETTINGS_EDIT = "settings.edit";
 
-/** Values that can differ per camera. Each shows as one small field in the camera's tile. */
-export const PER_CAMERA: { key: string; unit: TextKey }[] = [
-  { key: CHECKS_KEY, unit: "settings.perSecond" },
-  { key: "still.window_seconds", unit: "settings.unitStillWindow" },
-  { key: "still.move_limit", unit: "settings.unitMoveLimit" },
-];
+/**
+ * Values that can differ per camera. Each shows as one small field in the camera's tile. How "not
+ * moving" is judged is set per rule now (D46), with the site values under Expert in the list.
+ */
+export const PER_CAMERA: { key: string; unit: TextKey }[] = [{ key: CHECKS_KEY, unit: "settings.perSecond" }];
 
 async function fetchSetting(key: string, cameraId: string): Promise<Setting> {
   const result = await api<Setting>(`/settings/${key}?camera_id=${cameraId}`);
@@ -91,7 +90,7 @@ function CameraRow({ id, name }: { id: string; name: string }) {
   );
 }
 
-/** Values set per camera: checks per second and how "not moving" is judged (for example a busy floor vs a quiet office). */
+/** Values set per camera: checks per second. */
 export function CameraChecks() {
   const canEdit = useAuth((s) => s.user?.permissions.includes(SETTINGS_EDIT) ?? false);
   const cameras = useCameras();

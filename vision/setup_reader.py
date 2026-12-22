@@ -17,9 +17,10 @@ from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from contracts.rules import RuleDef
-from contracts.vision import Point, ZoneDef
+from contracts.vision import Point, ZoneDef, read_purpose
 from vision.health.checker import HealthConfig
 from vision.measures.still_watch import StillConfig
+from vision.rules.defaults import fill_limits
 from vision.zones.limits import apply_rule_limits
 
 log = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ KEY_SMOOTHING = "count.smoothing_seconds"
 KEY_HOLD = "count.state_hold_seconds"
 KEY_COUNT_BY = "zone.count_by"
 KEY_BODY_OVERLAP = "zone.body_overlap"
+KEY_PURPOSE = "zone.type"  # what the zone is for (D47); `ignore` areas are never counted
 DEFAULT_COUNT_BY = "feet"  # zone.count_by
 DEFAULT_BODY_OVERLAP = 0.3  # zone.body_overlap
 KEY_MODEL = "detect.model"
@@ -58,6 +60,10 @@ DEFAULT_STILL_LIMIT = 0.05  # still.move_limit
 DEFAULT_KEEP_LOST = 2.0  # track.keep_lost_seconds
 DEFAULT_POLL_SECONDS = 5.0  # vision.config_poll_seconds
 DEFAULT_CONNECT_SECONDS = 10.0
+KEY_COOLDOWN = "rules.cooldown_minutes"
+KEY_CLEAR_AFTER = "rules.clear_after_seconds"
+DEFAULT_COOLDOWN_MINUTES = 30  # rules.cooldown_minutes (D45)
+DEFAULT_CLEAR_AFTER_SECONDS = 60  # rules.clear_after_seconds (D45)
 DEFAULT_READ_SECONDS = 10.0
 DEFAULT_FIRST_WAIT_SECONDS = 2.0
 DEFAULT_MAX_WAIT_SECONDS = 60.0
@@ -81,6 +87,7 @@ SETTING_KEYS = (
     KEY_HOLD,
     KEY_COUNT_BY,
     KEY_BODY_OVERLAP,
+    KEY_PURPOSE,
     KEY_MODEL,
     KEY_HEAD_BLUR,
     KEY_CONNECT,
@@ -91,6 +98,8 @@ SETTING_KEYS = (
     KEY_STILL_WINDOW,
     KEY_STILL_LIMIT,
     KEY_KEEP_LOST,
+    KEY_COOLDOWN,
+    KEY_CLEAR_AFTER,
     *HEALTH_KEYS,
 )
 SETUP_TABLES = (
@@ -368,8 +377,13 @@ def build_setup(
         owner = uuid.UUID(zone.camera_ids[0])
         by = str(pick_setting(settings, KEY_COUNT_BY, DEFAULT_COUNT_BY, owner, row.zone_key))
         overlap = float(pick_setting(settings, KEY_BODY_OVERLAP, DEFAULT_BODY_OVERLAP, owner, row.zone_key))
+        stored = pick_setting(settings, KEY_PURPOSE, None, owner, row.zone_key)
         zone = zone.model_copy(
-            update={"count_by": "body" if by == "body" else "feet", "body_overlap": overlap}
+            update={
+                "count_by": "body" if by == "body" else "feet",
+                "body_overlap": overlap,
+                "purpose": read_purpose(stored, zone.min_people, zone.max_people),
+            }
         )
         zones.append(zone)
         smoothing[zone.zone_id] = float(
@@ -379,4 +393,9 @@ def build_setup(
             pick_setting(settings, KEY_HOLD, DEFAULT_HOLD_SECONDS, owner, row.zone_key)
         )
     poll = float(pick_setting(settings, KEY_POLL, DEFAULT_POLL_SECONDS))
+    rules = fill_limits(
+        rules,
+        float(pick_setting(settings, KEY_COOLDOWN, DEFAULT_COOLDOWN_MINUTES)),
+        float(pick_setting(settings, KEY_CLEAR_AFTER, DEFAULT_CLEAR_AFTER_SECONDS)),
+    )
     return Setup(site_id, number, cameras, apply_rule_limits(zones, rules), smoothing, rules, poll, hold)

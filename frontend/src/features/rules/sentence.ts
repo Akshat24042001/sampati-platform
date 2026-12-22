@@ -1,5 +1,6 @@
 import type { components } from "@/lib/api-types";
 import { t, tf, type TextKey } from "@/lib/i18n";
+import { emptyLimits, limitsBody, limitsOf, limitsProblem, type LimitsForm } from "./limits";
 import { alwaysOn, windowProblem, windowText, type Permit, type WindowForm } from "./window";
 
 export type Rule = components["schemas"]["RuleOut"];
@@ -22,7 +23,6 @@ const SECONDS_PER_MINUTE = 60;
 const MAX_PEOPLE = 200;
 const MAX_SECONDS = 86_400;
 const TENTHS = 10;
-export const DEFAULT_COOLDOWN_SECONDS = 600;
 
 /** The sentence being built. Numbers stay text until saved, so typing is never blocked. */
 export interface RuleForm {
@@ -36,8 +36,8 @@ export interface RuleForm {
   duration: string;
   unit: Unit;
   severity: Severity;
-  /** Quiet time after an alert, in seconds. Kept as it was when a rule is changed. */
-  cooldown: number;
+  /** Optional alert limits and "how still counts" (D45, D46). Empty boxes use the site settings. */
+  limits: LimitsForm;
   /** Safety kit item ids, used only by the safety kit measure. */
   items: string[];
   /** When the rule is on (D42). */
@@ -49,7 +49,7 @@ export interface RuleForm {
 export type TemplateId = "restricted" | "staffed" | "crowded" | "still" | "ppe";
 
 const PEOPLE = { measure: ZONE_MEASURE, unit: "min" } as const;
-export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "cooldown" | "items" | "window" | "permit">> = {
+export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "limits" | "items" | "window" | "permit">> = {
   restricted: { ...PEOPLE, compare: "gt", value: "0", duration: "0", severity: "high" },
   staffed: { ...PEOPLE, compare: "lt", value: "1", duration: "3", severity: "high" },
   crowded: { ...PEOPLE, compare: "gt", value: "5", duration: "1", severity: "medium" },
@@ -59,7 +59,7 @@ export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "nam
 
 const isZoneMeasure = (m: string): m is ZoneMeasure => (MEASURES as readonly string[]).includes(m);
 
-export const emptyForm = (zoneId = ""): RuleForm => ({ id: null, name: "", zoneId, cooldown: DEFAULT_COOLDOWN_SECONDS, items: [], window: alwaysOn(), permit: "any", ...TEMPLATES.staffed });
+export const emptyForm = (zoneId = ""): RuleForm => ({ id: null, name: "", zoneId, limits: emptyLimits(), items: [], window: alwaysOn(), permit: "any", ...TEMPLATES.staffed });
 
 /** A template fills the sentence. The zone stays as picked; the name says what the rule is for. */
 export function applyTemplate(form: RuleForm, id: TemplateId, zoneName: string): RuleForm {
@@ -79,7 +79,7 @@ export function formOf(rule: Rule): RuleForm {
     duration: String(inMinutes ? rule.for_seconds / SECONDS_PER_MINUTE : rule.for_seconds),
     unit: inMinutes ? "min" : "s",
     severity: rule.severity as Severity,
-    cooldown: rule.cooldown_seconds ?? DEFAULT_COOLDOWN_SECONDS,
+    limits: limitsOf(rule),
     items: rule.items ?? [],
     window: rule.window ? { on: true, days: [...rule.window.days], start: rule.window.start, end: rule.window.end } : alwaysOn(),
     permit: rule.permit ?? "any",
@@ -100,6 +100,9 @@ export function problem(form: RuleForm): TextKey | null {
   if (form.compare === "eq" && value < 1) return "rules.eqNeedsOne";
   const seconds = secondsOf(form);
   if (seconds === null || seconds < 0 || seconds > MAX_SECONDS) return "rules.badMinutes";
+  const limits = limitsProblem(form.limits, form.measure === STILL_MEASURE);
+  if (limits === "limits") return "rules.badLimits";
+  if (limits === "still") return "rules.still.bad";
   return windowProblem(form.window);
 }
 
@@ -134,7 +137,7 @@ export function bodyOf(form: RuleForm, zoneName: string): RuleBody {
     value: num(form.value) ?? 0,
     for_seconds: secondsOf(form) ?? 0,
     severity: form.severity,
-    cooldown_seconds: form.cooldown,
+    ...limitsBody(form.limits, form.measure === STILL_MEASURE),
     items: form.measure === PPE_MEASURE ? form.items : [],
     window: form.window.on ? { days: form.window.days, start: form.window.start, end: form.window.end } : null,
     permit: form.permit,

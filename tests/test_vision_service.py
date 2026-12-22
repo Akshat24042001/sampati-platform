@@ -333,3 +333,28 @@ def test_vision_reads_open_permits_and_the_site_time_zone(env: Env) -> None:
     found, zone = asyncio.run(go())
     assert len(found) == 1
     assert zone == "Asia/Kolkata"
+
+
+def test_a_repeat_counts_on_the_newest_incident_with_an_audit_row(env: Env) -> None:
+    """D45: a repeat adds 1 to the newest incident of the rule and zone, no new incident."""
+
+    async def go() -> tuple[uuid.UUID | None, uuid.UUID | None]:
+        engine = _vision_engine(env)
+        try:
+            store = Store(engine, env.site)
+            at = datetime.now().astimezone()
+            first = await store.add_repeat(str(env.rule), str(env.zone), at)
+            missing = await store.add_repeat(str(env.rule), str(uuid.uuid4()), at)
+            return first, missing
+        finally:
+            await engine.dispose()
+
+    before = len(asyncio.run(_rows(env, t.incidents)))
+    found, missing = asyncio.run(go())
+    assert missing is None
+    incidents = asyncio.run(_rows(env, t.incidents))
+    assert len(incidents) == before
+    (inc,) = [i for i in incidents if i.id == found]
+    assert inc.repeats == 1 and inc.last_repeat_at is not None
+    audit = asyncio.run(_rows(env, t.audit_log, t.audit_log.c.action == "incident.repeat"))
+    assert len(audit) == 1 and audit[0].new_value["repeats"] == 1 and audit[0].entity_id == str(inc.id)

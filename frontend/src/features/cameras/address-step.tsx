@@ -1,3 +1,4 @@
+import { Info } from "@/components/info";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { t, type TextKey } from "@/lib/i18n";
@@ -22,9 +23,9 @@ const WIDE: (keyof AddressForm)[] = ["name", "host", "subPath"];
 const FIELDS: Field[] = [
   { key: "name", label: "cameras.address.name" },
   { key: "host", label: "cameras.address.host", help: "cameras.address.hostHelp", autoComplete: "off" },
-  { key: "port", label: "cameras.address.port", type: "number" },
+  { key: "port", label: "cameras.address.port", help: "cameras.address.portHelp", type: "number" },
   { key: "subPath", label: "cameras.address.subPath", help: "cameras.address.subPathHelp", autoComplete: "off" },
-  { key: "mainPath", label: "cameras.address.mainPath", autoComplete: "off" },
+  { key: "mainPath", label: "cameras.address.mainPath", help: "cameras.address.mainPathHelp", autoComplete: "off" },
   { key: "username", label: "cameras.address.username", autoComplete: "off" },
   { key: "password", label: "cameras.address.password", type: "password", autoComplete: "new-password" },
 ];
@@ -37,7 +38,10 @@ export function AddressStep({ form, editing, onChange }: Props) {
       <div className="grid gap-3.5 sm:grid-cols-2">
       {FIELDS.map((f) => (
         <div key={f.key} className={`flex flex-col gap-1.5 ${WIDE.includes(f.key) ? "sm:col-span-2" : ""}`}>
-          <Label htmlFor={`cam-${f.key}`}>{t(f.label)}</Label>
+          <span className="flex items-center gap-2">
+            <Label htmlFor={`cam-${f.key}`}>{t(f.label)}</Label>
+            {f.help && <Info text={t(f.help)} />}
+          </span>
           <Input
             id={`cam-${f.key}`}
             type={f.type}
@@ -46,7 +50,6 @@ export function AddressStep({ form, editing, onChange }: Props) {
             placeholder={f.key === "password" && editing ? t("cameras.address.passwordKeep") : undefined}
             onChange={(e) => onChange({ ...form, [f.key]: e.target.value })}
           />
-          {f.help && <p className="text-sm text-soft">{t(f.help)}</p>}
         </div>
       ))}
       </div>

@@ -143,6 +143,9 @@ incidents = Table(
     Column("mark", String(20), nullable=True),
     Column("marked_by", String(200), nullable=True),
     _stamp("marked_at"),
+    # A repeat inside the rule's quiet time or over its hourly cap adds 1 here, no new incident (D45).
+    Column("repeats", Integer(), nullable=False, server_default="0"),
+    _stamp("last_repeat_at"),
     UniqueConstraint("idempotency_key", name="uq_incidents_idempotency_key"),
     CheckConstraint(_in("status", STATUSES), name="status"),
     CheckConstraint(_in("mark", MARKS), name="mark"),

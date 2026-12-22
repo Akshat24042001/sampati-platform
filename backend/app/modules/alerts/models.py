@@ -12,7 +12,8 @@ from backend.app.core.database import Base
 
 CHANNEL_TELEGRAM = "telegram"
 KINDS = ("opened", "closed")
-STATUSES = ("pending", "sent", "failed")
+# held: over the hourly cap, not sent; summarized: named in a held-back summary (D45).
+STATUSES = ("pending", "sent", "failed", "held", "summarized")
 
 
 class AlertJob(Base):
@@ -20,7 +21,9 @@ class AlertJob(Base):
     __table_args__ = (
         UniqueConstraint("incident_id", "channel", "kind", name="uq_alert_jobs_once"),
         CheckConstraint("kind IN ('opened', 'closed')", name="ck_alert_jobs_kind"),
-        CheckConstraint("status IN ('pending', 'sent', 'failed')", name="ck_alert_jobs_status"),
+        CheckConstraint(
+            "status IN ('pending', 'sent', 'failed', 'held', 'summarized')", name="ck_alert_jobs_status"
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

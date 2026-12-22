@@ -16,6 +16,7 @@ CAMERAS_DETECTION_VIEW = "cameras.detection_view"
 ZONES_MANAGE = "zones.manage"
 RULES_MANAGE = "rules.manage"
 PPE_MANAGE = "ppe.manage"
+TRAINING_MANAGE = "training.manage"
 SHIFTS_MANAGE = "shifts.manage"
 SETTINGS_MANAGE = "settings.manage"
 SETTINGS_VIEW = "settings.view"
@@ -41,6 +42,7 @@ ALL_PERMISSIONS = frozenset(
         ZONES_MANAGE,
         RULES_MANAGE,
         PPE_MANAGE,
+        TRAINING_MANAGE,
         SHIFTS_MANAGE,
         SETTINGS_MANAGE,
         SETTINGS_VIEW,

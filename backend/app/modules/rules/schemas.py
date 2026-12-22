@@ -6,7 +6,7 @@ import uuid
 
 from pydantic import BaseModel, Field
 
-from contracts.rules import Compare, PermitNeed, RuleWindow, Severity
+from contracts.rules import Compare, PermitNeed, RuleStill, RuleWindow, Severity
 
 # Measures a rule can use today. Each one is a plugin in vision/measures.
 MEASURES = ("people_in_zone", "people_still_in_zone", "people_missing_ppe", "camera_health")
@@ -19,7 +19,7 @@ CAMERA_MEASURE = "camera_health"
 MAX_VALUE = 200
 MAX_SECONDS = 86_400
 MAX_NAME = 200
-DEFAULT_COOLDOWN_SECONDS = 600
+MAX_PER_HOUR = 3600  # one a second; a cap only needs to stop a flood
 
 
 class RuleIn(BaseModel):
@@ -33,7 +33,12 @@ class RuleIn(BaseModel):
     value: float = Field(ge=0, le=MAX_VALUE)
     for_seconds: int = Field(ge=0, le=MAX_SECONDS)
     severity: Severity
-    cooldown_seconds: int = Field(default=DEFAULT_COOLDOWN_SECONDS, ge=0, le=MAX_SECONDS)
+    # Alert limits (D45), all optional. None means the site setting, or no cap for max_per_hour.
+    cooldown_seconds: int | None = Field(default=None, ge=0, le=MAX_SECONDS)
+    clear_after_seconds: int | None = Field(default=None, ge=0, le=MAX_SECONDS)
+    max_per_hour: int | None = Field(default=None, ge=1, le=MAX_PER_HOUR)
+    # people_still_in_zone only (D46). None means the camera's "not moving" settings.
+    still: RuleStill | None = None
     # When the rule is on (D42); None means always. Times are in the site time zone.
     window: RuleWindow | None = None
     # Zone rules only (D43): any, only while no permit is open, or only while one is open.
@@ -51,7 +56,10 @@ class RuleOut(BaseModel):
     value: float
     for_seconds: int
     severity: str
-    cooldown_seconds: int = 0
+    cooldown_seconds: int | None = None
+    clear_after_seconds: int | None = None
+    max_per_hour: int | None = None
+    still: RuleStill | None = None
     window: RuleWindow | None = None
     permit: PermitNeed = "any"
 

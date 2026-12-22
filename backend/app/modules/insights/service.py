@@ -179,7 +179,7 @@ async def _zone_names(
     version = await versions.latest_published(session, site_id)
     if version is None:
         return {}
-    rows = await zones.list_for_version(session, version.id)
+    rows = await zones.visible_for_version(session, site_id, version.id)
     return {z.zone_key: z.name for z in rows if zone_key is None or z.zone_key == zone_key}
 
 
