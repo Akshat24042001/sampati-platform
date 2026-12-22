@@ -4,6 +4,7 @@ import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n";
+import { TEMPLATE_ICONS } from "./rule-icon";
 import { applyTemplate, COMPARES, MEASURES, PPE_MEASURE, problem, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
 
 export interface ZoneChoice {
@@ -41,13 +42,23 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, error, onChang
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-soft">{t("rules.templates")}</span>
-        {(Object.keys(TEMPLATES) as TemplateId[]).map((id) => (
-          <Button key={id} type="button" onClick={() => onChange(applyTemplate(form, id, zoneName))}>
-            {t(`rules.template.${id}`)}
-          </Button>
-        ))}
-        <Info text={t("rules.templatesHelp")} />
+        <span className="flex items-center gap-2 text-sm text-soft">
+          {t("rules.templates")} <Info text={t("rules.templatesHelp")} />
+        </span>
+        {(Object.keys(TEMPLATES) as TemplateId[]).map((id) => {
+          const Icon = TEMPLATE_ICONS[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onChange(applyTemplate(form, id, zoneName))}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3.5 text-sm font-semibold hover:border-line-strong"
+            >
+              <Icon className="size-4 text-soft" aria-hidden />
+              {t(`rules.template.${id}`)}
+            </button>
+          );
+        })}
       </div>
       <p className="flex flex-wrap items-center gap-2 text-base">
         <span>{t("rules.when")}</span>

@@ -2,31 +2,52 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CircleCheck, Bell, Siren } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
+import { Segmented } from "@/components/ui/segmented";
+import { Badge, Empty, IconBox, Section } from "@/components/ui/section";
 import { t, tf } from "@/lib/i18n";
 import { clockOn, explain } from "@/features/today/format";
 import { useZoneStates } from "@/features/today/queries";
 import type { Incident, ZoneState } from "@/features/today/types";
 import { useAuth } from "@/stores/auth";
-import { ACT_PERMISSION, pagesFor } from "./actions";
+import { ACT_PERMISSION, available, pagesFor } from "./actions";
 import { IncidentDetail } from "./incident-detail";
 import { PAGE_SIZE, STATUSES, useAct, useIncidentPage, useSnapshot, type Status } from "./queries";
 
-export function IncidentRow({ incident, zones, onOpen }: { incident: Incident; zones: ZoneState[]; onOpen: () => void }) {
+const SEVERITY_TONE = { high: "bad", medium: "warn" } as const;
+const STATUS_TONE = { open: "warn", acknowledged: "muted", resolved: "ok" } as const;
+
+interface RowProps {
+  incident: Incident;
+  zones: ZoneState[];
+  onOpen: () => void;
+  /** Quick buttons on the right. Left out when the person cannot act. */
+  canAct?: boolean;
+  busy?: boolean;
+  onAct?: (action: "acknowledge" | "resolve") => void;
+}
+
+export function IncidentRow({ incident, zones, onOpen, canAct = false, busy = false, onAct }: RowProps) {
   const text = explain(incident, zones);
-  const zone = zones.find((z) => z.zone_key === incident.subject_id)?.name ?? t("today.problems.unknownZone");
+  const tone = SEVERITY_TONE[incident.severity as keyof typeof SEVERITY_TONE] ?? "muted";
+  const Icon = tone === "bad" || tone === "warn" ? Siren : Bell;
+  const buttons = available(incident, canAct && onAct !== undefined);
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="grid min-h-11 w-full cursor-pointer grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[4rem_10rem_1fr_auto] border-b border-line px-4 py-3 text-left last:border-b-0"
-      >
-        <span>{clockOn(incident.opened_at)}</span>
-        <span className="font-semibold">{zone}</span>
-        <span className="col-span-2 text-sm text-soft sm:col-span-1">{text.detail}</span>
-        <span className="text-sm font-semibold">{t(`incidents.status.${incident.status as Status}`)}</span>
+    <li className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 first:border-t-0 sm:flex-nowrap sm:px-5">
+      <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
+        <IconBox tone={tone}><Icon className="size-5" aria-hidden /></IconBox>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{text.title}</span>
+          <span className="block text-sm text-soft">{clockOn(incident.opened_at)} · {text.detail}</span>
+        </span>
       </button>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Badge tone={STATUS_TONE[incident.status as Status] ?? "muted"} dot>{t(`incidents.status.${incident.status as Status}`)}</Badge>
+        {buttons.acknowledge && <Button disabled={busy} onClick={() => onAct?.("acknowledge")}>{t("incidents.acknowledge")}</Button>}
+        {buttons.resolve && <Button disabled={busy} onClick={() => onAct?.("resolve")}>{t("incidents.resolve")}</Button>}
+      </div>
     </li>
   );
 }
@@ -54,6 +75,7 @@ export function IncidentsScreen() {
   const [status, setStatus] = useState<Status>("open");
   const [page, setPage] = useState(1);
   const [openId, setOpenId] = useState<string | null>(null);
+  const act = useAct();
   const list = useIncidentPage(status, page);
   const zones = useZoneStates().data?.zones ?? [];
   const items = list.data?.items ?? [];
@@ -61,14 +83,14 @@ export function IncidentsScreen() {
   const opened = items.find((i) => i.id === openId);
   return (
     <>
-      <h1 className="mb-4 text-[22px] font-semibold tracking-tight md:text-[26px]">{t("incidents.title")}</h1>
-      <div role="group" aria-label={t("incidents.filter")} className="mb-3 flex flex-wrap gap-2">
-        {STATUSES.map((s) => (
-          <Button key={s} variant={s === status ? "primary" : "default"} aria-pressed={s === status} onClick={() => { setStatus(s); setPage(1); setOpenId(null); }}>
-            {t(`incidents.status.${s}`)}
-          </Button>
-        ))}
-      </div>
+      <PageHeader title={t("incidents.title")} sub={t("incidents.sub")} />
+      <Segmented
+        className="mb-4"
+        label={t("incidents.filter")}
+        options={STATUSES.map((s) => ({ value: s, label: t(`incidents.status.${s}`) }))}
+        value={status}
+        onChange={(s) => { setStatus(s); setPage(1); setOpenId(null); }}
+      />
       {list.isPending && <Card role="status">{t("incidents.loading")}</Card>}
       {list.isError && (
         <Card role="alert" className="flex items-center gap-3">
@@ -76,11 +98,24 @@ export function IncidentsScreen() {
           <Button onClick={() => void list.refetch()}>{t("incidents.retry")}</Button>
         </Card>
       )}
-      {list.isSuccess && items.length === 0 && <Card>{t("incidents.empty")}</Card>}
+      {list.isSuccess && items.length === 0 && (
+        <Section title={t(`incidents.status.${status}`)}>
+          <Empty
+            icon={<CircleCheck className="size-8" aria-hidden />}
+            title={status === "open" ? t("incidents.emptyOpen") : t("incidents.emptyTitle")}
+            sub={t("incidents.emptyNext")}
+          />
+        </Section>
+      )}
       {items.length > 0 && (
-        <Card className="p-0">
-          <ul>{items.map((i) => <IncidentRow key={i.id} incident={i} zones={zones} onOpen={() => setOpenId(i.id)} />)}</ul>
-        </Card>
+        <Section flush title={t(`incidents.status.${status}`)}>
+          <ul>
+            {items.map((i) => (
+              <IncidentRow key={i.id} incident={i} zones={zones} onOpen={() => setOpenId(i.id)}
+                canAct={canAct} busy={act.isPending} onAct={(action) => act.mutate({ id: i.id, action })} />
+            ))}
+          </ul>
+        </Section>
       )}
       {pages > 1 && (
         <div className="mt-3 flex items-center gap-2">

@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Plus } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
 import { t } from "@/lib/i18n";
 import { useZoneStates } from "@/features/today/queries";
 import { useAuth } from "@/stores/auth";
@@ -33,7 +36,18 @@ export function CamerasScreen() {
   const status = cameras.isPending ? "loading" : cameras.isError ? "error" : "ready";
   return (
     <>
-      <h1 className="mb-4 text-[22px] font-semibold tracking-tight md:text-[26px]">{t("cameras.title")}</h1>
+      <PageHeader
+        title={t("cameras.title")}
+        sub={t("cameras.sub")}
+        actions={
+          canEdit && !editing ? (
+            <Button variant="primary" onClick={() => setEditing({ camera: null })}>
+              <Plus className="mr-1.5 size-4" aria-hidden />
+              {t("cameras.add")}
+            </Button>
+          ) : undefined
+        }
+      />
       {editing ? (
         <CameraWizard camera={editing.camera} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />
       ) : (

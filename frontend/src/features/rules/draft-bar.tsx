@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { FilePen } from "lucide-react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { IconBox } from "@/components/ui/section";
 import { t, tf } from "@/lib/i18n";
 import { useAuth } from "@/stores/auth";
 import { changeLabel, fieldLabel, shownFields, valueText, type ItemChange } from "./changes";
@@ -25,22 +27,28 @@ export function DraftBar() {
   const error = publish.error?.message ?? discard.error?.message ?? null;
 
   return (
-    <section aria-label={t("rules.draftBar")} className="flex flex-col gap-2 rounded-card border border-short bg-card p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold">{items.length === 1 ? t("rules.draftCountOne") : tf("rules.draftCount", { n: items.length })}</p>
-        <Info text={t("rules.draftHelp")} />
+    <section aria-label={t("rules.draftBar")} className="flex flex-col gap-3 rounded-card border-2 border-short bg-shortbg p-4 shadow-card">
+      <div className="flex flex-wrap items-center gap-3">
+        <IconBox tone="warn"><FilePen className="size-5" aria-hidden /></IconBox>
+        <p className="flex min-w-0 flex-1 items-center gap-2 font-semibold text-short-text">
+          {items.length === 1 ? t("rules.draftCountOne") : tf("rules.draftCount", { n: items.length })}
+          <Info text={t("rules.draftHelp")} />
+        </p>
         <Button onClick={() => setOpen(!open)}>{open ? t("rules.hideChanges") : t("rules.seeChanges")}</Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <Input
           aria-label={t("rules.note")}
           placeholder={t("rules.note")}
-          className="w-full sm:w-56"
+          className="w-full sm:w-64"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
-        <Button variant="primary" disabled={publish.isPending} onClick={() => publish.mutate(note, { onSuccess: () => setNote("") })}>
+        <Button variant="primary" className="flex-1 sm:flex-none" disabled={publish.isPending} onClick={() => publish.mutate(note, { onSuccess: () => setNote("") })}>
           {t("rules.publish")}
         </Button>
         <Button
+          className="flex-1 sm:flex-none"
           disabled={discard.isPending}
           onClick={() => window.confirm(t("rules.discardSure")) && discard.mutate()}
         >
@@ -48,7 +56,7 @@ export function DraftBar() {
         </Button>
       </div>
       {publish.isSuccess ? <p role="status" className="text-sm">{t("rules.published")}</p> : null}
-      {error ? <p role="alert" className="text-sm text-bad">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-bad-text">{error}</p> : null}
       {open ? <ChangeList items={items} /> : null}
     </section>
   );

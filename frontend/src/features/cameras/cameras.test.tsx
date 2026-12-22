@@ -131,11 +131,14 @@ describe("camera list", () => {
     expect(empty).toContain("No cameras yet");
     expect(empty).toContain("Add a camera");
   });
-  it("lists cameras with edit and switch buttons, and never a password", () => {
+  it("lists cameras with edit button and a switch each, and never a password", () => {
     const html = list("ready", [camera(), camera({ id: "c2", name: "Dock", enabled: true })]);
     expect(html).toContain("Gate");
-    expect(html).toContain("Switch on");
-    expect(html).toContain("Switch off");
+    expect(html).toContain('role="switch"');
+    expect(html).toContain('aria-label="Camera Gate on"');
+    expect(html).toContain('aria-checked="false"');
+    expect(html).toContain('aria-checked="true"');
+    expect(html).toContain("No zone yet");
     expect(html).toContain("Edit");
     expect(html).not.toContain(SECRET);
   });
@@ -143,6 +146,7 @@ describe("camera list", () => {
     const html = list("ready", [camera()], false);
     expect(html).not.toContain("Add a camera");
     expect(html).not.toContain("Edit");
+    expect(html).not.toContain('role="switch"');
   });
   it("asks for the privacy tick before switching on", () => {
     const html = list("ready", [camera()], true, "c1");

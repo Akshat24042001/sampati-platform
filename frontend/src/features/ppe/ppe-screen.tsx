@@ -1,32 +1,46 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil, Plus } from "lucide-react";
 import { Info } from "@/components/info";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { t } from "@/lib/i18n";
+import { Badge, Empty, IconBox } from "@/components/ui/section";
+import { Switch } from "@/components/ui/switch";
+import { t, tf } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/stores/auth";
 import { bodyOfItem, emptyItem, formOfItem, type ItemForm } from "./form";
+import { ItemIcon } from "./icons";
 import { ItemEditor } from "./item-editor";
 import { MANAGE_PERMISSION, usePpeItems, useSaveItem, type PpeItem } from "./queries";
 import { TestPanel } from "./test-panel";
 
-const BADGE = "rounded-full border border-line px-2 py-0.5 text-xs font-semibold text-soft";
-
 export function ItemRow({ item, busy, onEdit, onSwitch }: { item: PpeItem; busy: boolean; onEdit: () => void; onSwitch: () => void }) {
   return (
-    <li className="flex flex-wrap items-center gap-2 border-t border-line py-2.5 first:border-t-0">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="flex items-center gap-2 font-semibold">
-          {item.name} {item.preview ? <span className={BADGE}>{t("ppe.preview")}</span> : null}
-          {item.enabled ? null : <span className={BADGE}>{t("ppe.off")}</span>}
-        </span>
-        <span className="text-sm text-soft">
-          {t(`ppe.areas.${item.body_area}`)} · {item.words}
-        </span>
+    <li className={cn("flex flex-col gap-3 rounded-card border border-line bg-card p-4 shadow-card", item.enabled ? "" : "opacity-80")}>
+      <div className="flex items-start gap-3">
+        <IconBox size="lg" tone={item.enabled ? "ok" : "muted"}>
+          <ItemIcon name={item.name} words={item.words} className="size-7" />
+        </IconBox>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2 font-semibold">
+            <span className="text-[15px]">{item.name}</span>
+            {item.preview ? <Badge tone="warn">{t("ppe.preview")}</Badge> : null}
+            {item.enabled ? null : <Badge>{t("ppe.off")}</Badge>}
+          </div>
+          <p className="mt-0.5 text-sm text-soft">
+            {t(`ppe.areas.${item.body_area}`)} · {item.words}
+          </p>
+        </div>
       </div>
-      <Button onClick={onEdit}>{t("ppe.edit")}</Button>
-      <Button disabled={busy} onClick={onSwitch}>{item.enabled ? t("ppe.switchOff") : t("ppe.switchOn")}</Button>
+      <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+        <Switch checked={item.enabled} disabled={busy} label={tf("ppe.switchLabel", { item: item.name })} onChange={onSwitch} />
+        <Button aria-label={tf("ppe.editLabel", { item: item.name })} onClick={onEdit}>
+          <Pencil className="size-4" aria-hidden />
+          <span className="ml-2">{t("ppe.edit")}</span>
+        </Button>
+      </div>
     </li>
   );
 }
@@ -45,31 +59,57 @@ export function PpeScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight md:text-[26px]">
-        {t("ppe.title")} <span className={BADGE}>{t("ppe.preview")}</span> <Info text={t("ppe.introHelp")} />
-      </h1>
-      <p className="text-soft">{t("ppe.intro")}</p>
-      {items.isPending && allowed ? <p role="status">{t("ppe.loading")}</p> : null}
+      <PageHeader
+        title={t("ppe.title")}
+        sub={
+          <span className="inline-flex items-center gap-2">
+            {t("ppe.sub")} <Badge tone="warn">{t("ppe.preview")}</Badge> <Info text={t("ppe.introHelp")} />
+          </span>
+        }
+        actions={
+          allowed && form === null ? (
+            <Button variant="primary" onClick={() => edit(emptyItem())}>
+              <Plus className="mr-1.5 size-4" aria-hidden />
+              {t("ppe.add")}
+            </Button>
+          ) : null
+        }
+      />
+      {items.isPending && allowed ? <p role="status" className="text-soft">{t("ppe.loading")}</p> : null}
       {items.isError ? (
-        <p role="alert">
+        <p role="alert" className="flex flex-wrap items-center gap-2 text-bad-text">
           {t("ppe.loadFailed")} <Button onClick={() => void items.refetch()}>{t("ppe.retry")}</Button>
         </p>
       ) : null}
+      {items.isSuccess && list.length === 0 ? (
+        <div className="rounded-card border border-line bg-card shadow-card">
+          <Empty icon={<Plus className="size-8" aria-hidden />} title={t("ppe.noneYet")} sub={t("ppe.noneNext")} />
+        </div>
+      ) : null}
       {list.length > 0 ? (
-        <Card>
-          <h2 className="text-[17px] font-semibold">{t("ppe.items")}</h2>
-          <ul>
-            {list.map((item) => (
-              <ItemRow
-                key={item.id}
-                item={item}
-                busy={save.isPending}
-                onEdit={() => edit(formOfItem(item))}
-                onSwitch={() => save.mutate({ id: item.id, body: { enabled: !item.enabled } })}
-              />
-            ))}
-          </ul>
-        </Card>
+        <ul aria-label={t("ppe.items")} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {list.map((item) => (
+            <ItemRow
+              key={item.id}
+              item={item}
+              busy={save.isPending}
+              onEdit={() => edit(formOfItem(item))}
+              onSwitch={() => save.mutate({ id: item.id, body: { enabled: !item.enabled } })}
+            />
+          ))}
+          {allowed && form === null ? (
+            <li>
+              <button
+                type="button"
+                onClick={() => edit(emptyItem())}
+                className="flex min-h-32 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-line-strong p-4 text-sm font-semibold text-soft hover:text-ink"
+              >
+                <Plus className="size-6" aria-hidden />
+                {t("ppe.add")}
+              </button>
+            </li>
+          ) : null}
+        </ul>
       ) : null}
       {form ? (
         <ItemEditor
@@ -80,8 +120,6 @@ export function PpeScreen() {
           onSave={() => save.mutate({ id: form.id, body: form.id ? { ...bodyOfItem(form), enabled: undefined } : bodyOfItem(form) }, { onSuccess: () => edit(null) })}
           onCancel={() => edit(null)}
         />
-      ) : allowed ? (
-        <Button variant="primary" className="self-start" onClick={() => edit(emptyItem())}>{t("ppe.add")}</Button>
       ) : null}
       {list.length > 0 ? <TestPanel items={list} /> : null}
     </div>

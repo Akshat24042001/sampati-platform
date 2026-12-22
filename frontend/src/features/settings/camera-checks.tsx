@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Camera, Gauge } from "lucide-react";
+import { Badge, IconBox, Row, Section } from "@/components/ui/section";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
-import { t } from "@/lib/i18n";
+import { t, tf } from "@/lib/i18n";
 import type { components } from "@/lib/api-types";
 import { useCameras } from "@/features/cameras/queries";
 import { useAuth } from "@/stores/auth";
@@ -39,29 +40,34 @@ function CameraRow({ id, name }: { id: string; name: string }) {
     mutationFn: (value: number) => saveSetting(id, value),
     onSuccess: () => client.invalidateQueries({ queryKey: key }),
   });
-  if (setting.isError) return <li role="alert">{t("settings.loadFailed")}</li>;
-  if (!setting.data) return <li>{name}</li>;
+  if (setting.isError) return <li role="alert" className="px-4 py-3 sm:px-5">{t("settings.loadFailed")}</li>;
+  if (!setting.data) return <li className="px-4 py-3 sm:px-5">{name}</li>;
   const s = setting.data;
   const shown = text ?? String(s.value ?? "");
   const value = Number(shown);
   const valid = shown !== "" && Number.isFinite(value) && value >= (s.minimum ?? 0) && value <= (s.maximum ?? Infinity);
   const changed = value !== s.value;
   return (
-    <li className="flex flex-wrap items-center gap-3 border-t border-line py-2.5">
-      <b className="flex min-w-40 items-center gap-1.5 text-[15px]">{name} <Info text={s.help} /></b>
-      <Input
-        aria-label={`${name}: ${s.label}`}
-        className="w-24"
-        inputMode="decimal"
-        value={shown}
-        onChange={(e) => { setText(e.target.value); save.reset(); }}
-      />
-      <span className="text-sm text-soft">{t("settings.perSecond")}</span>
-      <Button variant="primary" disabled={!valid || !changed || save.isPending} onClick={() => save.mutate(value)}>
-        {t("settings.save")}
-      </Button>
-      {save.isSuccess && <span role="status" className="text-sm">{t("settings.saved")}</span>}
-      {save.isError && <span role="alert" className="text-sm">{t("settings.saveFailed")}</span>}
+    <li>
+      <Row
+        icon={<span className="hidden sm:flex"><IconBox><Camera className="size-5" aria-hidden /></IconBox></span>}
+        title={<>{name} <Info text={s.help} /></>}
+        sub={s.minimum !== null && s.maximum !== null ? tf("settings.range", { min: s.minimum, max: s.maximum }) : undefined}
+      >
+        <Input
+          aria-label={`${name}: ${s.label}`}
+          className="w-24"
+          inputMode="decimal"
+          value={shown}
+          onChange={(e) => { setText(e.target.value); save.reset(); }}
+        />
+        <span className="text-sm text-soft">{t("settings.perSecond")}</span>
+        {changed && (
+          <Button variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate(value)}>{t("settings.save")}</Button>
+        )}
+        {save.isSuccess && <span role="status"><Badge tone="ok">{t("settings.saved")}</Badge></span>}
+        {save.isError && <span role="alert" className="text-sm text-bad-text">{t("settings.saveFailed")}</span>}
+      </Row>
     </li>
   );
 }
@@ -71,12 +77,10 @@ export function CameraChecks() {
   const canEdit = useAuth((s) => s.user?.permissions.includes(SETTINGS_EDIT) ?? false);
   const cameras = useCameras();
   if (!canEdit) return <p>{t("settings.ownerOnly")}</p>;
+  const on = (cameras.data ?? []).filter((c) => c.enabled);
   return (
-    <Card>
-      <h2 className="flex items-center gap-1.5 text-[17px] font-semibold">
-        {t("settings.cameraChecks")} <Info text={t("settings.cameraChecksIntro")} />
-      </h2>
-      <ul>{(cameras.data ?? []).filter((c) => c.enabled).map((c) => <CameraRow key={c.id} id={c.id} name={c.name} />)}</ul>
-    </Card>
+    <Section flush title={<><Gauge className="size-4" aria-hidden />{t("settings.cameraChecks")} <Info text={t("settings.cameraChecksIntro")} /></>}>
+      <ul>{on.map((c) => <CameraRow key={c.id} id={c.id} name={c.name} />)}</ul>
+    </Section>
   );
 }

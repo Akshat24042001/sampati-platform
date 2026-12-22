@@ -48,6 +48,8 @@
       "acknowledgeFailed": "Could not acknowledge. Try again.",
       "since": "Since {time}",
       "unknownZone": "A zone",
+      "heading": "Open problems",
+      "headingSub": "Alerts that nobody has dealt with yet.",
       "severity": {
         "low": "Low",
         "medium": "Medium",
@@ -98,9 +100,22 @@
       "allSeen": "Every zone is being watched.",
       "noZones": "No zones to check yet."
     },
+    "stats": {
+      "openAlerts": "Needs you",
+      "openAlertsSub": "{count} not acknowledged yet",
+      "zones": "Zones we can see",
+      "zonesSub": "Of all zones",
+      "cameras": "Cameras on",
+      "camerasSub": "Of all cameras",
+      "updated": "Last update",
+      "updatedSub": "Refreshes by itself",
+      "none": "None"
+    },
+    "sub": "What needs you, and how every zone is doing.",
     "setup": {
       "title": "Set up",
       "open": "Open",
+      "done": "Done",
       "info": "Finish these steps so zones are watched.",
       "cameras": "Cameras on",
       "zones": "Every camera has a zone",
@@ -113,7 +128,16 @@
     "error": "Could not load.",
     "retry": "Try again",
     "empty": "Nothing here",
+    "emptyTitle": "No alerts here",
+    "emptyOpen": "No open alerts. All clear.",
+    "emptyNext": "New alerts show up here as they happen.",
+    "sub": "Alerts from your zones. Open one to see the picture.",
     "filter": "Status",
+    "severity": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
     "prev": "Previous",
     "next": "Next",
     "page": "Page {page} of {pages}",
@@ -159,6 +183,19 @@
     "yes": "On",
     "no": "Off",
     "default": "Default: {value}",
+    "sub": "Tune how Sampati sees, counts and alerts. Changes apply after Save.",
+    "search": "Search settings",
+    "searchPlaceholder": "Search settings",
+    "noMatch": "No settings match that search.",
+    "sections": {
+      "cameras": "Cameras",
+      "counting": "Counting and zones",
+      "still": "No movement",
+      "alerts": "Alerts and Telegram",
+      "ppe": "Safety kit",
+      "privacy": "Privacy and sign in",
+      "system": "System"
+    },
     "areas": {
       "access": "Sign in",
       "buffer": "Recording buffer",
@@ -171,7 +208,8 @@
       "still": "Not moving",
       "track": "Tracking",
       "zone": "Zones",
-      "ppe": "Safety kit (Preview)"
+      "ppe": "Safety kit (Preview)",
+      "alert": "Alerts"
     }
   },
   "errors": {
@@ -193,6 +231,12 @@
     "error": "Could not load the cameras. Check the connection and try again.",
     "retry": "Try again",
     "fileCamera": "Clip on disk",
+    "sub": "Switch cameras on or off, and add new ones.",
+    "stream": {
+      "rtsp": "Camera stream",
+      "file": "Clip on disk"
+    },
+    "switchLabel": "Camera {name} on",
     "actionFailed": "Could not save that change. Try again.",
     "privacyNeeded": "Tick the privacy box first.",
     "back": "Back",
@@ -254,7 +298,8 @@
     "health": {
       "healthy": "Healthy",
       "cantSee": "Can't see",
-      "off": "Off"
+      "off": "Off",
+      "none": "No zone yet"
     }
   },
   "live": {
@@ -342,6 +387,9 @@
   },
   "rules": {
     "title": "Rules",
+    "sub": "Each rule watches a zone and raises an alert.",
+    "history": "History",
+    "historySub": "Each Publish saves a copy. Undo brings an older copy back.",
     "help": "A rule watches a zone and raises an alert when something is wrong for too long.",
     "none": "No rules yet. Add one, or start from a template.",
     "add": "Add rule",
@@ -465,7 +513,6 @@
   "ppe": {
     "title": "Safety kit",
     "preview": "Preview",
-    "intro": "The items people must wear. A rule with people without safety kit counts the people in a zone missing them. Nobody is named and nothing about a person is kept.",
     "introHelp": "Preview: the safety kit check uses a general model that has not been measured on your cameras. Use Test on a camera to see how well it works before you trust an alert.",
     "items": "Items",
     "name": "Name",
@@ -505,7 +552,17 @@
     "person": "Person {n}",
     "has": "{item}: yes",
     "missing": "{item}: no",
-    "pictureAlt": "Test picture with people boxed and items ticked or crossed"
+    "pictureAlt": "Test picture with people boxed and items ticked or crossed",
+    "sub": "What people must wear on site.",
+    "testSub": "Take one picture and see who is wearing what.",
+    "wearing": "Wearing",
+    "notWearing": "Missing",
+    "switchLabel": "{item} on or off",
+    "editLabel": "Change {item}",
+    "noneYet": "No items yet",
+    "noneNext": "Add the first item, for example Helmet.",
+    "result": "Result",
+    "peopleFound": "{n} found"
   },
   "alerts": {
     "open": "Tap to open",

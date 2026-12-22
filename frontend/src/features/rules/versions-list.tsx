@@ -1,7 +1,9 @@
 "use client";
 
+import { ChevronDown, Clock, Undo2 } from "lucide-react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
+import { Badge, IconBox, Row } from "@/components/ui/section";
 import { t, tf } from "@/lib/i18n";
 import { useRestore, useVersions } from "./queries";
 
@@ -14,23 +16,29 @@ export function VersionsList({ hasDraft }: { hasDraft: boolean }) {
   const published = (versions.data ?? []).filter((v) => v.status === "published");
   if (published.length === 0) return null;
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        {t("rules.versions")} <Info text={t("rules.versionsHelp")} />
-      </h2>
-      {restore.error ? <p role="alert" className="text-sm text-bad">{restore.error.message}</p> : null}
-      <ul className="flex flex-col gap-1">
+    <details className="group overflow-hidden rounded-card border border-line bg-card shadow-card">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 text-[15px] font-semibold">
+            {t("rules.history")} <Info text={t("rules.versionsHelp")} />
+          </span>
+          <span className="mt-0.5 block text-sm text-soft">{t("rules.historySub")}</span>
+        </span>
+        <ChevronDown className="size-5 shrink-0 text-soft transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="border-t border-line">
+        {restore.error ? <p role="alert" className="px-4 pt-3 text-sm text-bad-text sm:px-5">{restore.error.message}</p> : null}
         {published.map((v) => (
-          <li key={v.number} className="flex flex-wrap items-center gap-2 rounded-control border border-line bg-card p-2 text-sm">
-            <span className="font-semibold">{tf("rules.versionN", { n: v.number })}</span>
-            <span className="text-soft">{v.published_at ? DATE.format(new Date(v.published_at)) : ""}</span>
-            <span className="text-soft">{v.published_by ?? ""}</span>
-            {v.note ? <span>{v.note}</span> : null}
+          <Row
+            key={v.number}
+            icon={<IconBox><Clock className="size-5" aria-hidden /></IconBox>}
+            title={<span>{tf("rules.versionN", { n: v.number })}</span>}
+            sub={[v.published_at ? DATE.format(new Date(v.published_at)) : "", v.published_by ?? "", v.note ?? ""].filter(Boolean).join(" · ")}
+          >
             {v.in_use ? (
-              <span className="rounded-control bg-okbg px-2 text-ok-text">{t("rules.inUse")}</span>
+              <Badge tone="ok">{t("rules.inUse")}</Badge>
             ) : (
               <Button
-                className="ml-auto"
                 disabled={hasDraft || restore.isPending}
                 title={hasDraft ? t("rules.undoBlocked") : undefined}
                 onClick={() =>
@@ -38,12 +46,13 @@ export function VersionsList({ hasDraft }: { hasDraft: boolean }) {
                   restore.mutate({ number: v.number, note: tf("rules.undoNote", { n: v.number }) })
                 }
               >
+                <Undo2 className="mr-1.5 size-4" aria-hidden />
                 {t("rules.undo")}
               </Button>
             )}
-          </li>
+          </Row>
         ))}
-      </ul>
-    </section>
+      </div>
+    </details>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PageHeader } from "@/components/page-header";
 import { t, tf } from "@/lib/i18n";
 import { useCameras } from "@/features/cameras/queries";
 import { useRulesQuery } from "@/features/live/activity-feed";
@@ -8,6 +9,7 @@ import { ProblemsList } from "./problems-list";
 import { useAcknowledge, useProblems, useZoneStates } from "./queries";
 import { SetupCard, setupSteps } from "./setup-card";
 import { ShiftStrip } from "./shift-strip";
+import { StatTiles } from "./stat-tiles";
 import { TrustCard } from "./trust-card";
 
 function headline(count: number): string {
@@ -37,9 +39,8 @@ export function TodayScreen() {
 
   return (
     <>
-      <h1 className="mb-4 text-[22px] font-semibold tracking-tight md:text-[26px]">
-        {problems.isSuccess ? headline(incidents.length) : t("today.title")}
-      </h1>
+      <PageHeader title={problems.isSuccess ? headline(incidents.length) : t("today.title")} sub={t("today.sub")} />
+      <StatTiles incidents={problems.data} zones={zones.data} cameras={cameras.data} updatedAt={zones.dataUpdatedAt} />
       {cameras.isSuccess && zones.isSuccess && rules.isSuccess && (
         <SetupCard steps={setupSteps(cameras.data, zones.data.zones, rules.data.length)} />
       )}
@@ -52,11 +53,11 @@ export function TodayScreen() {
         onAcknowledge={onAcknowledge}
         onRetry={() => void problems.refetch()}
       />
-      <div className="mt-[18px] grid grid-cols-1 gap-[18px] lg:grid-cols-[1fr_290px]">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1fr_300px]">
         <ShiftStrip status={status(zones)} data={zones.data} onRetry={() => void zones.refetch()} />
         <TrustCard data={zones.data} updatedAt={zones.dataUpdatedAt} />
       </div>
-      <p className="mt-[18px] text-sm text-soft">{t("aidOnly")}</p>
+      <p className="mt-4 text-sm text-soft">{t("aidOnly")}</p>
     </>
   );
 }

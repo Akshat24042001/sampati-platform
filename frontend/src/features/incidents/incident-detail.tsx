@@ -29,15 +29,15 @@ export function IncidentDetail({ incident, zones, canAct, picture, busy, failed,
   const buttons = available(incident, canAct);
   const mark = incident.mark ? MARK_TEXT[incident.mark] : undefined;
   return (
-    <Card className="mt-3 flex flex-col gap-3">
+    <Card className="mt-4 flex flex-col gap-4">
       <div className="flex items-center gap-3">
-        <strong>{text.title}</strong>
+        <strong className="text-[17px]">{text.title}</strong>
         <Button className="ml-auto" onClick={onClose}>{t("incidents.close")}</Button>
       </div>
       {picture.status === "ready" && picture.url ? (
         // A blob address of a saved picture; nothing to optimise.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={picture.url} alt={t("incidents.pictureAlt")} className="max-h-96 w-full rounded-control bg-black object-contain" />
+        <img src={picture.url} alt={t("incidents.pictureAlt")} className="max-h-[70vh] w-full rounded-card bg-black object-contain" />
       ) : (
         <p role="status" className="text-soft">{picture.status === "loading" ? t("incidents.loading") : t("incidents.noPicture")}</p>
       )}

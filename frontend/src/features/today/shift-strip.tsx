@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Empty, Section } from "@/components/ui/section";
 import { cn } from "@/lib/utils";
 import { t, tf } from "@/lib/i18n";
 import { clock, clockOn, segments, zoneStateLabel } from "./format";
@@ -57,10 +57,7 @@ export function ShiftStrip({ status, data, onRetry }: Props) {
     );
   } else if (data.zones.length === 0) {
     body = (
-      <div>
-        <strong>{t("today.strip.emptyTitle")}</strong>
-        <p className="text-soft">{t("today.strip.emptyNext")}</p>
-      </div>
+      <Empty title={t("today.strip.emptyTitle")} sub={t("today.strip.emptyNext")} />
     );
   } else {
     body = (
@@ -72,7 +69,7 @@ export function ShiftStrip({ status, data, onRetry }: Props) {
         </div>
         {data.zones.map((zone) => (
           <div key={zone.zone_key} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-1.5 sm:grid-cols-[150px_1fr_92px]">
-            <strong>{zone.name}</strong>
+            <strong className="truncate">{zone.name}</strong>
             <div className="order-last col-span-2 sm:order-none sm:col-span-1"><Bar zone={zone} data={data} /></div>
             <StateTag state={zone.state} restricted={zone.max_people === 0} />
           </div>
@@ -80,10 +77,5 @@ export function ShiftStrip({ status, data, onRetry }: Props) {
       </div>
     );
   }
-  return (
-    <Card role="region" aria-label={t("today.strip.title")}>
-      <CardTitle>{t("today.strip.title")}</CardTitle>
-      {body}
-    </Card>
-  );
+  return <Section title={t("today.strip.title")}>{body}</Section>;
 }

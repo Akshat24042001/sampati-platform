@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
+import { Check, ChevronRight } from "lucide-react";
+import { Badge, IconBox, Row, Section } from "@/components/ui/section";
 import { Info } from "@/components/info";
 import { t, type TextKey } from "@/lib/i18n";
 import { zonesOf } from "@/features/cameras/health";
@@ -29,19 +30,26 @@ export function setupSteps(cameras: Camera[], zones: ZoneState[], ruleCount: num
 export function SetupCard({ steps }: { steps: SetupStep[] }) {
   if (steps.every((s) => s.done)) return null;
   return (
-    <Card className="mb-[18px]">
-      <h2 className="mb-2 flex items-center gap-1.5 text-[15px] font-semibold">
-        {t("today.setup.title")} <Info text={t("today.setup.info")} />
-      </h2>
-      <ul className="flex flex-col gap-1.5">
-        {steps.map((s) => (
-          <li key={s.label} className="flex items-center gap-2">
-            <span aria-hidden>{s.done ? "\u2713" : "\u25CB"}</span>
-            <span className={s.done ? "text-soft" : "font-semibold"}>{t(s.label)}</span>
-            {!s.done && <Link href={s.href} className="ml-auto text-sm font-semibold underline">{t("today.setup.open")}</Link>}
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <Section
+      className="mb-4"
+      flush
+      title={<>{t("today.setup.title")} <Info text={t("today.setup.info")} /></>}
+    >
+      {steps.map((s) => (
+        <Row
+          key={s.label}
+          icon={<IconBox tone={s.done ? "ok" : "warn"}>{s.done ? <Check className="size-5" aria-hidden /> : <ChevronRight className="size-5" aria-hidden />}</IconBox>}
+          title={<span className={s.done ? "text-soft" : ""}>{t(s.label)}</span>}
+        >
+          {s.done ? (
+            <Badge tone="ok">{t("today.setup.done")}</Badge>
+          ) : (
+            <Link href={s.href} className="inline-flex min-h-11 items-center rounded-control border border-line px-3.5 text-sm font-semibold">
+              {t("today.setup.open")}
+            </Link>
+          )}
+        </Row>
+      ))}
+    </Section>
   );
 }

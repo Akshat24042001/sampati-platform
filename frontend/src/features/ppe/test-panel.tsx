@@ -1,34 +1,48 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Check, X } from "lucide-react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Badge, IconBox, Section } from "@/components/ui/section";
 import { useCameras } from "@/features/cameras/queries";
 import { t, tf } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { enabledItems } from "./form";
+import { ItemIcon } from "./icons";
 import { gaveUp, startTest, usePicture, useTest, type PpeItem, type PpeTest } from "./queries";
 
 const TICK_MS = 1000;
 
 const SELECT = "min-h-11 rounded-control border border-line bg-card px-2 text-sm font-semibold";
 
-/** Per person, a tick or cross line for each item. People are numbers in this picture only. */
+/** One card per person, each item with an icon and Wearing or Missing. People are numbers in this picture only. */
 export function TestResult({ test, items }: { test: PpeTest; items: PpeItem[] }) {
   const people = test.people ?? [];
   if (people.length === 0) return <p className="text-soft">{t("ppe.nobody")}</p>;
-  const name = (id: string): string => items.find((i) => i.id === id)?.name ?? id;
+  const find = (id: string): PpeItem | undefined => items.find((i) => i.id === id);
   return (
-    <ul className="flex flex-col gap-2">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {people.map((p) => (
-        <li key={p.number} className="flex flex-wrap gap-x-4 gap-y-1">
-          <b>{tf("ppe.person", { n: p.number })}</b>
-          {Object.entries(p.items).map(([id, has]) => (
-            <span key={id} className={has ? "text-ok-text" : "text-bad-text"}>
-              {has ? "✓ " : "✗ "}
-              {tf(has ? "ppe.has" : "ppe.missing", { item: name(id) })}
-            </span>
-          ))}
+        <li key={p.number} className="rounded-card border border-line bg-card p-3 shadow-card">
+          <b className="text-[15px]">{tf("ppe.person", { n: p.number })}</b>
+          <ul className="mt-2 flex flex-col gap-2">
+            {Object.entries(p.items).map(([id, has]) => {
+              const item = find(id);
+              return (
+                <li key={id} className="flex items-center gap-3">
+                  <IconBox tone={has ? "ok" : "bad"}>
+                    <ItemIcon name={item?.name ?? ""} words={item?.words} className="size-5" />
+                  </IconBox>
+                  <span className="min-w-0 flex-1 font-semibold">{item?.name ?? id}</span>
+                  <Badge tone={has ? "ok" : "bad"}>
+                    {has ? <Check className="size-3" aria-hidden /> : <X className="size-3" aria-hidden />}
+                    {has ? t("ppe.wearing") : t("ppe.notWearing")}
+                  </Badge>
+                </li>
+              );
+            })}
+          </ul>
         </li>
       ))}
     </ul>
@@ -70,37 +84,53 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
 
   const toggle = (id: string): void => setPicked(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
   return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold">
-        {t("ppe.test")} <Info text={t("ppe.testHelp")} />
-      </h2>
-      <select aria-label={t("ppe.camera")} className={SELECT} value={cameraId} onChange={(e) => setCameraId(e.target.value)}>
-        <option value="">{t("ppe.pickCamera")}</option>
-        {onCameras.map((c) => (
-          <option key={c.id} value={c.id}>{c.name}</option>
-        ))}
-      </select>
-      <fieldset className="flex flex-wrap gap-3">
-        <legend className="mb-1 text-sm text-soft">{t("ppe.testItems")}</legend>
-        {choices.map((i) => (
-          <label key={i.id} className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={picked.includes(i.id)} onChange={() => toggle(i.id)} />
-            {i.name}
-          </label>
-        ))}
-      </fieldset>
-      <Button variant="primary" className="self-start" disabled={cameraId === "" || picked.length === 0 || (waiting && !timedOut)} onClick={() => void run()}>
-        {t("ppe.runTest")}
-      </Button>
-      {waiting && !timedOut ? <p role="status">{t("ppe.testing")}</p> : null}
-      {timedOut ? <p role="alert" className="text-bad">{t("ppe.testTimeout")}</p> : null}
-      {status === "failed" ? <p role="alert" className="text-bad">{test.data?.message ?? t("ppe.testFailed")}</p> : null}
-      {error ? <p role="alert" className="text-bad">{error}</p> : null}
-      {picture.data ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a blob address, not a file Next can optimise
-        <img src={picture.data} alt={t("ppe.pictureAlt")} className="max-w-full rounded-card" />
-      ) : null}
-      {status === "done" && test.data ? <TestResult test={test.data} items={items} /> : null}
-    </Card>
+    <Section title={<>{t("ppe.test")} <Info text={t("ppe.testHelp")} /></>} sub={t("ppe.testSub")}>
+      <div className="flex flex-col gap-4">
+        <select aria-label={t("ppe.camera")} className={SELECT} value={cameraId} onChange={(e) => setCameraId(e.target.value)}>
+          <option value="">{t("ppe.pickCamera")}</option>
+          {onCameras.map((c) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="mb-2 text-sm text-soft">{t("ppe.testItems")}</legend>
+          {choices.map((i) => {
+            const on = picked.includes(i.id);
+            return (
+              <button
+                key={i.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggle(i.id)}
+                className={cn(
+                  "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold",
+                  on ? "border-forest bg-forest text-white" : "border-line bg-card text-ink",
+                )}
+              >
+                <ItemIcon name={i.name} words={i.words} className="size-4" />
+                {i.name}
+              </button>
+            );
+          })}
+        </fieldset>
+        <Button
+          variant="primary"
+          className="min-h-12 w-full text-base sm:w-auto sm:self-start sm:px-8"
+          disabled={cameraId === "" || picked.length === 0 || (waiting && !timedOut)}
+          onClick={() => void run()}
+        >
+          {t("ppe.runTest")}
+        </Button>
+        {waiting && !timedOut ? <p role="status" className="text-soft">{t("ppe.testing")}</p> : null}
+        {timedOut ? <p role="alert" className="text-bad-text">{t("ppe.testTimeout")}</p> : null}
+        {status === "failed" ? <p role="alert" className="text-bad-text">{test.data?.message ?? t("ppe.testFailed")}</p> : null}
+        {error ? <p role="alert" className="text-bad-text">{error}</p> : null}
+        {picture.data ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a blob address, not a file Next can optimise
+          <img src={picture.data} alt={t("ppe.pictureAlt")} className="w-full rounded-card border border-line" />
+        ) : null}
+        {status === "done" && test.data ? <TestResult test={test.data} items={items} /> : null}
+      </div>
+    </Section>
   );
 }

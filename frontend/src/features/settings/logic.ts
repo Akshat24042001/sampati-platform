@@ -41,3 +41,50 @@ export function parseValue(s: Setting, text: string): number | string | boolean 
 
 /** A risky value needs a reason before it can be saved or reset. */
 export const needsReason = (s: Setting, reason: string): boolean => s.risky && reason.trim() === "";
+
+/** Screen sections, in the order they are shown. Each setting area belongs to one. */
+export const SECTION_ORDER = ["cameras", "counting", "still", "alerts", "ppe", "privacy", "system"] as const;
+export type SectionId = (typeof SECTION_ORDER)[number];
+
+const SECTION_OF_AREA: Record<string, SectionId> = {
+  camera: "cameras",
+  health: "cameras",
+  buffer: "cameras",
+  count: "counting",
+  detect: "counting",
+  detection: "counting",
+  track: "counting",
+  zone: "counting",
+  still: "still",
+  alert: "alerts",
+  ppe: "ppe",
+  access: "privacy",
+  live: "system",
+};
+
+export const sectionOf = (area: string): SectionId => SECTION_OF_AREA[area] ?? "system";
+
+export interface SectionGroup {
+  section: SectionId;
+  items: Setting[];
+}
+
+/** True when the search text appears in the label or key. An empty search matches everything. */
+export function matchesQuery(s: Setting, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return q === "" || s.label.toLowerCase().includes(q) || s.key.toLowerCase().includes(q);
+}
+
+/** Site-level settings that match the search, put into screen sections. Empty sections are left out. */
+export function sectionGroups(all: Setting[], query = ""): SectionGroup[] {
+  const found = new Map<SectionId, Setting[]>();
+  for (const g of groupSettings(all)) {
+    const section = sectionOf(g.area);
+    const items = g.items.filter((s) => matchesQuery(s, query));
+    if (items.length > 0) found.set(section, [...(found.get(section) ?? []), ...items]);
+  }
+  return SECTION_ORDER.flatMap((section) => {
+    const items = found.get(section);
+    return items ? [{ section, items }] : [];
+  });
+}

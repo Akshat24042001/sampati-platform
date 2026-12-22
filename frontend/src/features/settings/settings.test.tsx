@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { canReset, groupSettings, isChanged, locked, needsReason, parseValue, type Setting } from "./logic";
+import { canReset, groupSettings, matchesQuery, sectionGroups, sectionOf, isChanged, locked, needsReason, parseValue, type Setting } from "./logic";
 import { SettingRow } from "./setting-row";
 
 const noop = (): void => undefined;
@@ -29,6 +29,24 @@ describe("settings list", () => {
   });
 });
 
+describe("settings sections and search", () => {
+  const all = [
+    setting(), setting({ key: "health.x", label: "Camera frozen" }), setting({ key: "alert.telegram_enabled", label: "Telegram on", type: "bool" }),
+    setting({ key: "still.window_seconds", label: "Window" }), setting({ key: "zone.type", levels: ["zone"] }),
+  ];
+  it("puts areas into sections in a fixed order and skips empty ones", () => {
+    expect(sectionOf("health")).toBe("cameras");
+    expect(sectionOf("unknown_area")).toBe("system");
+    expect(sectionGroups(all).map((g) => [g.section, g.items.length])).toEqual([["cameras", 2], ["still", 1], ["alerts", 1]]);
+  });
+  it("filters by label or key, ignoring case", () => {
+    expect(matchesQuery(setting(), "  CHECKS ")).toBe(true);
+    expect(matchesQuery(setting(), "telegram")).toBe(false);
+    expect(sectionGroups(all, "telegram").map((g) => g.section)).toEqual(["alerts"]);
+    expect(sectionGroups(all, "nothing here")).toEqual([]);
+  });
+});
+
 describe("settings row", () => {
   it("shows label, range and no badge or reset for a default value", () => {
     const html = row(setting());
@@ -37,6 +55,12 @@ describe("settings row", () => {
     expect(html).toContain("How many pictures.");
     expect(html).not.toContain("Changed");
     expect(html).not.toContain("Reset to default");
+  });
+  it("shows a yes or no setting as a labelled switch", () => {
+    const html = row(setting({ type: "bool", value: true, label: "Telegram on" }));
+    expect(html).toContain('role="switch"');
+    expect(html).toContain('aria-checked="true"');
+    expect(html).toContain('aria-label="Telegram on"');
   });
   it("shows Changed and Reset for a site value", () => {
     const html = row(setting({ source: "site", value: 5 }));

@@ -1,20 +1,30 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil, Plus } from "lucide-react";
 import { Info } from "@/components/info";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { Badge, Empty, IconBox, Row, Section } from "@/components/ui/section";
 import { useCameras } from "@/features/cameras/queries";
 import { enabledItems } from "@/features/ppe/form";
 import { usePpeItems } from "@/features/ppe/queries";
-import { t, tf } from "@/lib/i18n";
+import { t, tf, type TextKey } from "@/lib/i18n";
 import { useAuth } from "@/stores/auth";
 import { DraftBar } from "./draft-bar";
 import { useAllZones, useDeleteRule, useRules, useSaveRule } from "./queries";
 import { RuleBuilder } from "./rule-builder";
+import { ruleIcon } from "./rule-icon";
 import { bodyOf, emptyForm, formOf, sentence, type RuleForm } from "./sentence";
 import { VersionsList } from "./versions-list";
 
 const MANAGE_PERMISSION = "rules.manage";
+
+const SEVERITY_BADGE = {
+  high: { tone: "bad", text: "today.problems.severity.high" },
+  medium: { tone: "warn", text: "today.problems.severity.medium" },
+  low: { tone: "muted", text: "today.problems.severity.low" },
+} as const satisfies Record<string, { tone: "bad" | "warn" | "muted"; text: TextKey }>;
 
 export function RulesScreen() {
   const canManage = useAuth((s) => s.user?.permissions.includes(MANAGE_PERMISSION) ?? false);
@@ -28,6 +38,7 @@ export function RulesScreen() {
   const [form, setForm] = useState<RuleForm | null>(null);
   const zoneName = (id: string): string => zones.find((z) => z.id === id)?.name ?? "";
   const list = rules.data?.rules ?? [];
+  const addRule = (): void => edit(emptyForm(zones[0]?.id ?? ""));
 
   function edit(next: RuleForm | null): void {
     save.reset();
@@ -37,31 +48,21 @@ export function RulesScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight md:text-[26px]">
-        {t("rules.title")} <Info text={t("rules.help")} />
-      </h1>
+      <PageHeader
+        title={t("rules.title")}
+        sub={<span className="inline-flex items-center gap-2">{t("rules.sub")} <Info text={t("rules.help")} /></span>}
+        actions={
+          canManage && form === null ? (
+            <Button variant="primary" onClick={addRule}>
+              <Plus className="mr-1.5 size-4" aria-hidden />
+              {t("rules.add")}
+            </Button>
+          ) : null
+        }
+      />
       <DraftBar />
-      {rules.isError ? <p role="alert" className="text-bad">{rules.error.message}</p> : null}
-      {rules.data && list.length === 0 ? <p className="text-soft">{t("rules.none")}</p> : null}
-      <ul className="flex flex-col gap-2">
-        {list.map((r) => {
-          const f = formOf(r);
-          return (
-            <li key={r.rule_key} className="flex flex-wrap items-center gap-2 rounded-card border border-line bg-card p-3">
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="font-semibold">{r.name}</span>
-                <span className="text-sm text-soft">{sentence(f, zoneName(f.zoneId))}</span>
-              </div>
-              {canManage ? <Button onClick={() => edit(f)}>{t("rules.edit")}</Button> : null}
-            </li>
-          );
-        })}
-      </ul>
-      {canManage && form === null ? (
-        <Button variant="primary" className="self-start" onClick={() => edit(emptyForm(zones[0]?.id ?? ""))}>
-          {t("rules.add")}
-        </Button>
-      ) : null}
+      {rules.isError ? <p role="alert" className="text-bad-text">{rules.error.message}</p> : null}
+      {rules.data?.is_draft ? <p className="text-sm text-soft">{tf("rules.inDraft", { n: rules.data.version ?? 0 })}</p> : null}
       {form ? (
         <RuleBuilder
           form={form}
@@ -75,7 +76,39 @@ export function RulesScreen() {
           onCancel={() => edit(null)}
         />
       ) : null}
-      {rules.data?.is_draft ? <p className="text-sm text-soft">{tf("rules.inDraft", { n: rules.data.version ?? 0 })}</p> : null}
+      {rules.data ? (
+        <Section title={t("rules.title")} flush>
+          {list.length === 0 ? (
+            <Empty
+              icon={<Plus className="size-8" aria-hidden />}
+              title={t("rules.none")}
+              action={canManage && form === null ? <Button variant="primary" onClick={addRule}>{t("rules.add")}</Button> : undefined}
+            />
+          ) : (
+            list.map((r) => {
+              const f = formOf(r);
+              const Icon = ruleIcon(r.measure, r.compare, r.value);
+              const sev = SEVERITY_BADGE[r.severity as keyof typeof SEVERITY_BADGE] ?? SEVERITY_BADGE.low;
+              return (
+                <Row
+                  key={r.rule_key}
+                  icon={<IconBox><Icon className="size-5" aria-hidden /></IconBox>}
+                  title={<span>{r.name}</span>}
+                  sub={sentence(f, zoneName(f.zoneId))}
+                >
+                  <Badge tone={sev.tone}>{t(sev.text)}</Badge>
+                  {canManage ? (
+                    <Button onClick={() => edit(f)}>
+                      <Pencil className="mr-1.5 size-4" aria-hidden />
+                      {t("rules.edit")}
+                    </Button>
+                  ) : null}
+                </Row>
+              );
+            })
+          )}
+        </Section>
+      ) : null}
       {canManage ? <VersionsList hasDraft={rules.data?.is_draft ?? false} /> : null}
     </div>
   );

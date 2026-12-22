@@ -1,5 +1,7 @@
+import { Check, CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Badge, Empty, IconBox, Row, Section } from "@/components/ui/section";
+import { RuleGlyph } from "@/features/rules/rule-icon";
 import { t, tf } from "@/lib/i18n";
 import { explain } from "./format";
 import type { Incident, ZoneState } from "./types";
@@ -14,13 +16,13 @@ interface Props {
   onRetry: () => void;
 }
 
-const SEVERITY_TEXT = {
-  low: "today.problems.severity.low",
-  medium: "today.problems.severity.medium",
-  high: "today.problems.severity.high",
+const SEVERITY = {
+  low: { text: "today.problems.severity.low", tone: "muted" },
+  medium: { text: "today.problems.severity.medium", tone: "warn" },
+  high: { text: "today.problems.severity.high", tone: "bad" },
 } as const;
 
-function Row({ incident, zones, pending, onAcknowledge }: {
+function ProblemRow({ incident, zones, pending, onAcknowledge }: {
   incident: Incident;
   zones: ZoneState[];
   pending: boolean;
@@ -28,68 +30,69 @@ function Row({ incident, zones, pending, onAcknowledge }: {
 }) {
   const text = explain(incident, zones);
   const acknowledged = incident.status === "acknowledged";
-  const severity = SEVERITY_TEXT[incident.severity as keyof typeof SEVERITY_TEXT];
+  const severity = SEVERITY[incident.severity as keyof typeof SEVERITY];
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-line px-4 py-3 last:border-b-0">
-      <div>
-        <strong>{text.title}</strong>
-        <div className="text-sm text-soft">
+    <Row
+      icon={<IconBox tone={acknowledged ? "ok" : (severity?.tone ?? "muted")}><RuleGlyph measure={incident.measure} compare={incident.compare} value={incident.threshold} /></IconBox>}
+      title={
+        <>
+          <strong>{text.title}</strong>
+          {severity ? <Badge tone={severity.tone}>{t(severity.text)}</Badge> : null}
+        </>
+      }
+      sub={
+        <>
           {text.detail} {text.since}
-          {severity ? ` · ${t(severity)}` : ""}
-        </div>
-        {acknowledged && incident.acknowledged_by && (
-          <div className="text-sm text-ok-text">
-            {tf("today.problems.acknowledgedBy", { name: incident.acknowledged_by })}
-          </div>
-        )}
-      </div>
+          {acknowledged && incident.acknowledged_by ? (
+            <span className="block text-ok-text">{tf("today.problems.acknowledgedBy", { name: incident.acknowledged_by })}</span>
+          ) : null}
+        </>
+      }
+    >
       {acknowledged ? (
-        <span className="text-sm font-semibold text-ok-text">{t("today.problems.acknowledged")}</span>
+        <Badge tone="ok"><Check className="size-3" aria-hidden />{t("today.problems.acknowledged")}</Badge>
       ) : (
         <Button variant="primary" disabled={pending} onClick={() => onAcknowledge(incident.id)}>
           {pending ? t("today.problems.acknowledging") : t("today.problems.acknowledge")}
         </Button>
       )}
-    </li>
+    </Row>
   );
 }
 
 export function ProblemsList(props: Props) {
+  const title = t("today.problems.heading");
+  const sub = t("today.problems.headingSub");
   if (props.status === "loading") {
-    return <Card role="status"><p className="text-soft">{t("today.problems.loading")}</p></Card>;
+    return <Section title={title} sub={sub}><p role="status" className="text-soft">{t("today.problems.loading")}</p></Section>;
   }
   if (props.status === "error") {
     return (
-      <Card role="alert">
-        <p className="mb-2 text-bad-text">{t("today.problems.error")}</p>
-        <Button onClick={props.onRetry}>{t("today.problems.retry")}</Button>
-      </Card>
+      <Section title={title} sub={sub}>
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          <p className="text-bad-text">{t("today.problems.error")}</p>
+          <Button onClick={props.onRetry}>{t("today.problems.retry")}</Button>
+        </div>
+      </Section>
     );
   }
   if (props.incidents.length === 0) {
     return (
-      <Card>
-        <strong>{t("today.problems.emptyTitle")}</strong>
-        <p className="text-soft">{t("today.problems.emptyNext")}</p>
-      </Card>
+      <Section title={title} sub={sub} flush>
+        <Empty icon={<CircleCheck className="size-8 text-ok" aria-hidden />} title={t("today.problems.emptyTitle")} sub={t("today.problems.emptyNext")} />
+      </Section>
     );
   }
   return (
-    <Card className="p-0">
-      {props.failed && (
-        <p role="alert" className="px-4 pt-3 text-bad-text">{t("today.problems.acknowledgeFailed")}</p>
-      )}
+    <Section title={title} sub={sub} flush>
+      {props.failed && <p role="alert" className="px-4 pt-3 text-bad-text sm:px-5">{t("today.problems.acknowledgeFailed")}</p>}
       <ul>
         {props.incidents.map((i) => (
-          <Row
-            key={i.id}
-            incident={i}
-            zones={props.zones}
-            pending={props.pendingId === i.id}
-            onAcknowledge={props.onAcknowledge}
-          />
+          <li key={i.id}>
+            <ProblemRow incident={i} zones={props.zones} pending={props.pendingId === i.id} onAcknowledge={props.onAcknowledge} />
+          </li>
         ))}
       </ul>
-    </Card>
+    </Section>
   );
 }

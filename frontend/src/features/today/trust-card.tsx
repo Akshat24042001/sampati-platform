@@ -1,4 +1,4 @@
-import { Card, CardTitle } from "@/components/ui/card";
+import { Section } from "@/components/ui/section";
 import { t, tf } from "@/lib/i18n";
 import { clockSeconds, trust } from "./format";
 import type { ZoneStates } from "./types";
@@ -12,8 +12,7 @@ interface Props {
 export function TrustCard({ data, updatedAt }: Props) {
   const found = data ? trust(data) : null;
   return (
-    <Card>
-      <CardTitle>{t("today.trust.title")}</CardTitle>
+    <Section title={t("today.trust.title")}>
       {found && found.total > 0 ? (
         <>
           <div className="flex justify-between py-1.5">
@@ -34,6 +33,6 @@ export function TrustCard({ data, updatedAt }: Props) {
       ) : (
         <p className="text-soft">{t("today.trust.noZones")}</p>
       )}
-    </Card>
+    </Section>
   );
 }
