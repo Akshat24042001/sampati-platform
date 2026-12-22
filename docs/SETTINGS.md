@@ -126,6 +126,12 @@ Shifts, breaks and holidays are edited on People and shifts. A shift crossing mi
 | Key | Plain meaning | Levels | Default | Limits | Who | Kind |
 |---|---|---|---|---|---|---|
 | `alert.channels_enabled` | Screen, sound, Telegram, WhatsApp, email; later SMS, call | S | screen, sound | | A | I |
+| `alert.telegram_enabled` | Send every incident and its clearing to Telegram (D39) | S | on | | A | I |
+| `alert.telegram_poll_seconds` | How often new incidents are looked for | S | 5 | 2 to 60 | A | I |
+| `alert.telegram_max_age_minutes` | Older incidents are never sent; failed sends are given up at this age | S | 30 | 1 to 1440 | A | I |
+| `alert.telegram_timeout_seconds` | Wait for Telegram to answer | S | 10 | 2 to 60 | A | I |
+| `alert.telegram_retry_wait_seconds` | First wait after a failed send, doubles each time | S | 10 | 2 to 600 | A | I |
+| `alert.telegram_photo_wait_seconds` | Wait for the blurred picture before sending without it | S | 5 | 0 to 60 | A | I |
 | `alert.sound` | Sound on screen alerts | S | on | | A | I |
 | `alert.quiet_hours` | No messages in these hours (high severity still goes) | S, per person | none | | A | I |
 | `alert.max_per_person_hour` | Above this, group the rest into one message | S | 10 | 1 to 100 | A | I |

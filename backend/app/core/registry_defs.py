@@ -105,6 +105,13 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("buffer.enabled", "bool", True, "SC"),
     _d("buffer.keep_hours", "int", 24, "S", lo=1, hi=168),
     _d("buffer.min_free_disk_gb", "int", 20, "S", lo=5, hi=500),
+    # 8. Alerts (Telegram, D39)
+    _d("alert.telegram_enabled", "bool", True, "S"),
+    _d("alert.telegram_poll_seconds", "int", 5, "S", lo=2, hi=60),
+    _d("alert.telegram_max_age_minutes", "int", 30, "S", lo=1, hi=1440),
+    _d("alert.telegram_timeout_seconds", "int", 10, "S", lo=2, hi=60),
+    _d("alert.telegram_retry_wait_seconds", "int", 10, "S", lo=2, hi=600),
+    _d("alert.telegram_photo_wait_seconds", "int", 5, "S", lo=0, hi=60),
     # 13. System
     _d("vision.config_poll_seconds", "int", 5, "S", lo=1, hi=60),
     # 12. Access (Owner only)

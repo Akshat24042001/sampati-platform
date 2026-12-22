@@ -16,6 +16,7 @@ About 15 minutes. Open Sampati on the laptop, and on your phone to show it works
 5. **Live:** every tile shows "checked 0 s ago" or "1 s ago".
 6. **Incidents:** acknowledge or resolve old test alerts, so the list starts clean.
 7. Phone (same Wi-Fi): open the address that start.py prints after "Phones on the same network".
+8. Telegram: keep the Sampati bot chat open on your phone. Every new alert arrives there with a blurred photo.
 
 ## The story
 
@@ -26,6 +27,7 @@ tells the right person the moment something is wrong."
 - **Live:** "This is every camera, checked several times a second, on this PC. Nothing goes to the cloud."
 - Point at a box around a person: "It finds people. Faces are blurred in everything it saves."
 - Tap **Video** and back to **People**: "Normal video, or what Sampati sees."
+- On the phone: tap a camera name at the top, or the arrows, to switch cameras. Live alerts sit under the picture.
 
 ### 2. Restricted zone (4 minutes) — their first ask
 - **Zones:** choose a camera, **Draw a new zone**, click 4 corners around an area, name it
@@ -34,7 +36,8 @@ tells the right person the moment something is wrong."
 - **Publish.** Say: "Nothing changed live until I pressed Publish. And any mistake is one click to undo."
   Wait for "Cameras updated".
 - Someone walks into the area. On **Live** the zone turns red, "Someone inside", and an alert appears
-  on **Today** within seconds.
+  on **Today** within seconds. A pop-up appears on every screen, and the alert with a photo lands on
+  Telegram. Show it on your phone: "The supervisor gets this wherever they are."
 
 ### 3. Not moving (3 minutes) — their second ask
 - **Rules:** **Add rule**, tap **No movement**, pick a zone, set **20 s**, Publish.
@@ -65,6 +68,7 @@ tells the right person the moment something is wrong."
 | A tile says "Can't see" | Say: "This is the safety feature: it tells you when it cannot see." Move on. |
 | An alert takes long | Rules wait the time you set, plus about 4 s. Keep talking about the rule sentence. |
 | Safety kit misses an item | Say: "That is why it is a Preview. We tune it on your cameras." |
+| A camera says Can't see but its picture looks fine | Its view changed (lights, or it was touched), so Sampati stops trusting it. Say: "It noticed the camera view changed and stopped trusting it." Restart Sampati after the demo, or before it if needed (1 minute). |
 | Page looks stuck | Pull down to refresh (phone) or press F5 (laptop). |
 | Nothing works | Close the PowerShell window, start it again (step 2). Takes 1 minute. |
 

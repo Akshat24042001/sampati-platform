@@ -299,7 +299,15 @@
     "off": "Off",
     "noZone": "No zone",
     "noZoneInfo": "This camera has no zone yet. Open Zones to draw one.",
-    "offInfo": "This camera is switched off. Open Cameras to switch it on."
+    "offInfo": "This camera is switched off. Open Cameras to switch it on.",
+    "pickCamera": "Choose a camera",
+    "prevCamera": "Previous camera",
+    "nextCamera": "Next camera",
+    "cameraOf": "Camera {n} of {total}",
+    "watching": "{count} cameras watched live",
+    "alertsTitle": "Live alerts",
+    "alertsOpen": "{count} open",
+    "alertsNone": "All clear"
   },
   "zones": {
     "title": "Zones",
@@ -498,5 +506,9 @@
     "has": "{item}: yes",
     "missing": "{item}: no",
     "pictureAlt": "Test picture with people boxed and items ticked or crossed"
+  },
+  "alerts": {
+    "open": "Tap to open",
+    "dismiss": "Close this alert"
   }
 }

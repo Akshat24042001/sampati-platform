@@ -323,3 +323,11 @@ async def _audit_rule(
         old_value=old,
         new_value=new,
     )
+
+
+async def name_and_items(session: AsyncSession, rule_key: uuid.UUID) -> tuple[str, list[str]] | None:
+    """The rule's name and its safety kit item ids (as text) from its newest version."""
+    rule = await repository.newest_by_key(session, rule_key)
+    if rule is None:
+        return None
+    return rule.name, [str(i) for i in rule.body.get("items") or []]

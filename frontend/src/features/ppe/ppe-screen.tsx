@@ -45,7 +45,7 @@ export function PpeScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="flex items-center gap-2 text-[25px] font-semibold tracking-tight">
+      <h1 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight md:text-[26px]">
         {t("ppe.title")} <span className={BADGE}>{t("ppe.preview")}</span> <Info text={t("ppe.introHelp")} />
       </h1>
       <p className="text-soft">{t("ppe.intro")}</p>

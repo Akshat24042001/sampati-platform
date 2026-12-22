@@ -1,0 +1,94 @@
+"""alert_jobs and the incident lookups the worker needs."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Sequence
+from datetime import datetime
+
+from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.app.core.site_models import Site
+from backend.app.modules.alerts.models import CHANNEL_TELEGRAM, AlertJob
+from backend.app.modules.incidents.models import Incident
+
+BATCH = 50
+
+
+def _job_exists(kind: str, *extra: ColumnElement[bool]) -> ColumnElement[bool]:
+    return exists().where(
+        AlertJob.incident_id == Incident.id,
+        AlertJob.channel == CHANNEL_TELEGRAM,
+        AlertJob.kind == kind,
+        *extra,
+    )
+
+
+async def new_incidents(session: AsyncSession, site_id: uuid.UUID, since: datetime) -> Sequence[Incident]:
+    query = (
+        select(Incident)
+        .where(Incident.site_id == site_id, Incident.opened_at >= since, ~_job_exists("opened"))
+        .order_by(Incident.opened_at)
+        .limit(BATCH)
+    )
+    return (await session.scalars(query)).all()
+
+
+async def newly_resolved(session: AsyncSession, site_id: uuid.UUID, since: datetime) -> Sequence[Incident]:
+    """Resolved incidents whose opening message went out and whose closing message is not queued."""
+    query = (
+        select(Incident)
+        .where(
+            Incident.site_id == site_id,
+            Incident.status == "resolved",
+            Incident.resolved_at >= since,
+            _job_exists("opened", AlertJob.status == "sent"),
+            ~_job_exists("closed"),
+        )
+        .order_by(Incident.resolved_at)
+        .limit(BATCH)
+    )
+    return (await session.scalars(query)).all()
+
+
+async def add_job(
+    session: AsyncSession, incident_id: uuid.UUID, kind: str, next_try_at: datetime
+) -> uuid.UUID | None:
+    """Insert unless the (incident, channel, kind) job exists. None when it did."""
+    stmt = (
+        insert(AlertJob)
+        .values(
+            id=uuid.uuid4(),
+            incident_id=incident_id,
+            channel=CHANNEL_TELEGRAM,
+            kind=kind,
+            status="pending",
+            attempts=0,
+            next_try_at=next_try_at,
+        )
+        .on_conflict_do_nothing(constraint="uq_alert_jobs_once")
+        .returning(AlertJob.id)
+    )
+    return await session.scalar(stmt)
+
+
+async def due_jobs(session: AsyncSession, now: datetime) -> Sequence[AlertJob]:
+    query = (
+        select(AlertJob)
+        .where(
+            AlertJob.channel == CHANNEL_TELEGRAM, AlertJob.status == "pending", AlertJob.next_try_at <= now
+        )
+        .order_by(AlertJob.created_at, AlertJob.kind.desc())
+        .limit(BATCH)
+    )
+    return (await session.scalars(query)).all()
+
+
+async def incident(session: AsyncSession, incident_id: uuid.UUID) -> Incident | None:
+    return await session.scalar(select(Incident).where(Incident.id == incident_id))
+
+
+async def site_timezone(session: AsyncSession, site_id: uuid.UUID) -> str | None:
+    return await session.scalar(select(Site.timezone).where(Site.id == site_id))

@@ -33,7 +33,7 @@ export function CamerasScreen() {
   const status = cameras.isPending ? "loading" : cameras.isError ? "error" : "ready";
   return (
     <>
-      <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("cameras.title")}</h1>
+      <h1 className="mb-4 text-[22px] font-semibold tracking-tight md:text-[26px]">{t("cameras.title")}</h1>
       {editing ? (
         <CameraWizard camera={editing.camera} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />
       ) : (

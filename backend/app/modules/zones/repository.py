@@ -58,3 +58,9 @@ async def for_camera(session: AsyncSession, version_id: uuid.UUID, camera_id: uu
 async def feet(session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID) -> Sequence[FootPoint]:
     stmt = select(FootPoint).where(FootPoint.site_id == site_id, FootPoint.camera_id == camera_id)
     return (await session.scalars(stmt)).all()
+
+
+async def name_of_key(session: AsyncSession, zone_key: uuid.UUID) -> str | None:
+    """The name in the newest version that has this zone."""
+    query = select(Zone.name).where(Zone.zone_key == zone_key).order_by(Zone.created_at.desc()).limit(1)
+    return await session.scalar(query)

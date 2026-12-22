@@ -37,7 +37,7 @@ export function RulesScreen() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="flex items-center gap-2 text-2xl font-semibold">
+      <h1 className="flex items-center gap-2 text-[22px] font-semibold tracking-tight md:text-[26px]">
         {t("rules.title")} <Info text={t("rules.help")} />
       </h1>
       <DraftBar />

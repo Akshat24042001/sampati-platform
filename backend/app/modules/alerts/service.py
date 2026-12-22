@@ -1,0 +1,211 @@
+"""Telegram alerts (D39): queue a job per new or cleared incident, send due jobs, retry with backoff.
+
+Every job is audited when it is queued and when it ends (sent, or given up). A retry is not audited.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import httpx
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from backend.app.core import registry
+from backend.app.core.config import get_settings
+from backend.app.core.errors import NotFoundError
+from backend.app.modules.alerts import messages, repository
+from backend.app.modules.alerts.models import AlertJob
+from backend.app.modules.alerts.telegram import TelegramClient
+from backend.app.modules.cameras import service as cameras
+from backend.app.modules.incidents import service as incidents
+from backend.app.modules.incidents.models import Incident
+from backend.app.modules.logs import service as audit
+from backend.app.modules.ppe import service as ppe
+from backend.app.modules.rules import service as rules
+from backend.app.modules.settings import service as settings_service
+from backend.app.modules.settings.service import Scope
+from backend.app.modules.zones import service as zones
+
+logger = logging.getLogger(__name__)
+
+ACTOR = "system:alerts"
+ENTITY = "alert_job"
+BACKOFF_CAP_SECONDS = 600
+DEFAULT_TIMEZONE = "Asia/Kolkata"
+INCIDENTS_PATH = "/incidents/"
+POLL_KEY = "alert.telegram_poll_seconds"
+
+
+@dataclass(frozen=True)
+class Config:
+    enabled: bool
+    poll: int
+    max_age: timedelta
+    timeout: float
+    retry_wait: int
+    photo_wait: timedelta
+
+
+async def _config(session: AsyncSession, site_id: uuid.UUID) -> Config:
+    values = {d.key: v for d, v, _ in await settings_service.effective_all(session, site_id, Scope())}
+
+    def number(key: str) -> int:
+        return int(values[key] or 0)
+
+    return Config(
+        enabled=bool(values["alert.telegram_enabled"]),
+        poll=number("alert.telegram_poll_seconds"),
+        max_age=timedelta(minutes=number("alert.telegram_max_age_minutes")),
+        timeout=float(number("alert.telegram_timeout_seconds")),
+        retry_wait=number("alert.telegram_retry_wait_seconds"),
+        photo_wait=timedelta(seconds=number("alert.telegram_photo_wait_seconds")),
+    )
+
+
+async def _queue(
+    session: AsyncSession, site_id: uuid.UUID, incident: Incident, kind: str, next_try_at: datetime
+) -> None:
+    job_id = await repository.add_job(session, incident.id, kind, next_try_at)
+    if job_id is None:
+        return
+    await audit.record(
+        session,
+        action="alert_job.create",
+        entity_type=ENTITY,
+        entity_id=str(job_id),
+        actor_label=ACTOR,
+        site_id=site_id,
+        new_value={"incident_id": str(incident.id), "channel": "telegram", "kind": kind},
+    )
+
+
+async def _photo(session: AsyncSession, incident_id: uuid.UUID) -> Path | None:
+    try:
+        return await incidents.snapshot_file(session, incident_id)
+    except NotFoundError:
+        return None
+
+
+async def create_jobs(session: AsyncSession, site_id: uuid.UUID, config: Config, now: datetime) -> None:
+    """Only incidents newer than the max age are queued, so a first start never replays old ones."""
+    since = now - config.max_age
+    for incident in await repository.new_incidents(session, site_id, since):
+        ready = now if await _photo(session, incident.id) else incident.opened_at + config.photo_wait
+        await _queue(session, site_id, incident, "opened", ready)
+    for incident in await repository.newly_resolved(session, site_id, since):
+        await _queue(session, site_id, incident, "closed", now)
+
+
+async def _facts(session: AsyncSession, incident: Incident) -> messages.Facts:
+    rule = await rules.name_and_items(session, incident.rule_key)
+    name = await zones.name_of(session, incident.subject_id) or await cameras.name_of(
+        session, incident.subject_id
+    )
+    items = await ppe.names_of(session, [uuid.UUID(i) for i in rule[1]]) if rule and rule[1] else []
+    return messages.Facts(
+        severity=incident.severity,
+        rule_name=rule[0] if rule else incident.measure,
+        subject=name or "A zone",
+        measure=incident.measure,
+        compare=incident.compare,
+        threshold=incident.threshold,
+        value=incident.value,
+        opened_at=incident.opened_at,
+        resolved_at=incident.resolved_at,
+        items=tuple(items),
+    )
+
+
+def _link() -> str:
+    return get_settings().public_url.rstrip("/") + INCIDENTS_PATH
+
+
+async def _finish(
+    session: AsyncSession, site_id: uuid.UUID, job: AlertJob, status: str, error: str | None, now: datetime
+) -> None:
+    job.status, job.last_error = status, error
+    job.sent_at = now if status == "sent" else None
+    await audit.record(
+        session,
+        action=f"alert_job.{status}",
+        entity_type=ENTITY,
+        entity_id=str(job.id),
+        actor_label=ACTOR,
+        site_id=site_id,
+        new_value={"kind": job.kind, "attempts": job.attempts, "error": error},
+    )
+
+
+def _retry(job: AlertJob, error: str | None, config: Config, now: datetime) -> None:
+    wait = min(config.retry_wait * 2 ** (job.attempts - 1), max(BACKOFF_CAP_SECONDS, config.retry_wait))
+    job.last_error = error
+    job.next_try_at = now + timedelta(seconds=wait)
+
+
+async def _send_job(
+    session: AsyncSession,
+    site_id: uuid.UUID,
+    job: AlertJob,
+    client: TelegramClient,
+    config: Config,
+    now: datetime,
+) -> bool:
+    """Send one job. False means Telegram could not be reached, so the round should stop."""
+    incident = await repository.incident(session, job.incident_id)
+    if incident is None or now - job.created_at > config.max_age:
+        await _finish(session, site_id, job, "failed", "gave up", now)
+        return True
+    facts = await _facts(session, incident)
+    if job.kind == "opened":
+        timezone = await repository.site_timezone(session, site_id) or DEFAULT_TIMEZONE
+        text, photo = messages.opened_text(facts, timezone, _link()), await _photo(session, incident.id)
+    else:
+        text, photo = messages.closed_text(facts), None
+    job.attempts += 1
+    result = await client.send(text, photo)
+    if result.ok:
+        await _finish(session, site_id, job, "sent", None, now)
+    else:
+        _retry(job, result.error, config, now)
+        logger.warning("telegram send failed (attempt %s): %s", job.attempts, result.error)
+    return not result.network
+
+
+async def send_due(
+    session: AsyncSession, site_id: uuid.UUID, config: Config, client: TelegramClient, now: datetime
+) -> None:
+    for job in await repository.due_jobs(session, now):
+        reachable = await _send_job(session, site_id, job, client, config, now)
+        await session.commit()
+        if not reachable:
+            return
+
+
+async def run_cycle(
+    factory: async_sessionmaker[AsyncSession],
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    now: datetime | None = None,
+) -> int:
+    """One worker round. Returns the seconds to wait before the next one."""
+    settings = get_settings()
+    now = now or datetime.now(UTC)
+    async with factory() as session:
+        try:
+            site_id = await settings_service.require_site(session)
+        except NotFoundError:
+            return int(registry.default_of(POLL_KEY) or 0)
+        config = await _config(session, site_id)
+        token = settings.telegram_bot_token
+        chat = settings.telegram_chat_id
+        if not (config.enabled and token and token.get_secret_value() and chat):
+            return config.poll
+        await create_jobs(session, site_id, config, now)
+        await session.commit()
+        client = TelegramClient(token.get_secret_value(), chat, config.timeout, transport)
+        await send_due(session, site_id, config, client, now)
+    return config.poll

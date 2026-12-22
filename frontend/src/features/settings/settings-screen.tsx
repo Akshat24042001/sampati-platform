@@ -17,7 +17,7 @@ export function SettingsScreen() {
   const groups = groupSettings(list.data ?? []);
   return (
     <>
-      <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("settings.title")}</h1>
+      <h1 className="mb-4 text-[22px] font-semibold tracking-tight md:text-[26px]">{t("settings.title")}</h1>
       <CameraChecks />
       {canEdit && list.isPending && <p role="status">{t("settings.loading")}</p>}
       {canEdit && list.isError && (

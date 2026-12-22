@@ -1,0 +1,37 @@
+"""alert_jobs: one row per message to send, so nothing goes out twice (D39). Migration 0014."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, DateTime, Integer, String, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from backend.app.core.database import Base
+
+CHANNEL_TELEGRAM = "telegram"
+KINDS = ("opened", "closed")
+STATUSES = ("pending", "sent", "failed")
+
+
+class AlertJob(Base):
+    __tablename__ = "alert_jobs"
+    __table_args__ = (
+        UniqueConstraint("incident_id", "channel", "kind", name="uq_alert_jobs_once"),
+        CheckConstraint("kind IN ('opened', 'closed')", name="ck_alert_jobs_kind"),
+        CheckConstraint("status IN ('pending', 'sent', 'failed')", name="ck_alert_jobs_status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    incident_id: Mapped[uuid.UUID] = (
+        mapped_column()
+    )  # FK in migration 0014; `incidents` is in the contracts metadata
+    channel: Mapped[str] = mapped_column(String(20))
+    kind: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_try_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

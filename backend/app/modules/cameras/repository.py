@@ -32,3 +32,7 @@ async def list_all(session: AsyncSession, site_id: uuid.UUID) -> Sequence[Camera
     return (
         await session.scalars(select(Camera).where(Camera.site_id == site_id).order_by(Camera.name))
     ).all()
+
+
+async def name_of(session: AsyncSession, camera_id: uuid.UUID) -> str | None:
+    return await session.scalar(select(Camera.name).where(Camera.id == camera_id))

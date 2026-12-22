@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     vision_password: SecretStr = SecretStr("")
     jwt_secret: SecretStr = SecretStr("")
     log_level: str = "INFO"
+    # Telegram alerts (D39). The token is a secret: never log it, never put it in a reply.
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
+    public_url: str = "http://127.0.0.1:8000"  # base of the links in alert messages
     serve_ui: bool = False  # SAMPATI_SERVE_UI=1 serves frontend/out at / (D29)
 
     def database_url(self, *, owner: bool = False, database: str | None = None) -> URL:

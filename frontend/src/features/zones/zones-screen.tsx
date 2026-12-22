@@ -81,7 +81,7 @@ export function ZonesScreen() {
   const cameraOn = cameras.data?.find((c) => c.id === cameraId)?.enabled ?? true;
   return (
     <>
-      <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("zones.title")}</h1>
+      <h1 className="mb-4 text-[22px] font-semibold tracking-tight md:text-[26px]">{t("zones.title")}</h1>
       <div className="mb-3">
         <DraftBar />
       </div>

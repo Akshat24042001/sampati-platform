@@ -265,7 +265,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - P4-07 Capacity check before publish, using the box benchmark. R64
 - P4-06 Gate: publish and undo without restart, 50 staged events at least 95%. R5, R26
 - P5-01 Worker and jobs table. R32
-- P5-02 Telegram, email, WhatsApp Cloud API channels. R32
+- P5-02 Telegram, email, WhatsApp Cloud API channels. R32 (Telegram done, D39; email and WhatsApp still open)
 - P5-03 Escalation, hourly cap, grouping, offline summary. R32, R33
 - P5-04 Incident review screen with keyboard keys and clips. R30 (basics done: list, status filter, paging, blurred snapshot, acknowledge, resolve, marks; keys and clips still open)
 - P5-06 Catch-up jobs: gap detection, local buffer then recorder source, replay engine at low rate, found-after-restart incidents, timer carry-over, clock correction. R56, R57, R59, R60

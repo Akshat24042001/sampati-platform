@@ -187,3 +187,7 @@ async def picture_file(session: AsyncSession, site_id: uuid.UUID, test_id: uuid.
     if path is None:
         raise NotFoundError(NO_PICTURE)
     return path
+
+
+async def names_of(session: AsyncSession, item_ids: Sequence[uuid.UUID]) -> list[str]:
+    return await repository.names_of(session, item_ids)

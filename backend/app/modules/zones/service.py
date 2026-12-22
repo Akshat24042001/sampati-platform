@@ -279,3 +279,7 @@ async def delete_in_draft(
         old_value=old,
         new_value={"version": draft.number},
     )
+
+
+async def name_of(session: AsyncSession, zone_key: uuid.UUID) -> str | None:
+    return await repository.name_of_key(session, zone_key)

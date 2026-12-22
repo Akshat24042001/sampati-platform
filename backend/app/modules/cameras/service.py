@@ -199,3 +199,7 @@ def password_matches(camera: Camera, password: str) -> bool:
         return decrypt_bytes(camera.password_enc).decode("utf-8") == password
     except SecretStoreError:
         return False
+
+
+async def name_of(session: AsyncSession, camera_id: uuid.UUID) -> str | None:
+    return await repository.name_of(session, camera_id)

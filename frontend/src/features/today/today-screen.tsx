@@ -5,7 +5,7 @@ import { t, tf } from "@/lib/i18n";
 import { useCameras } from "@/features/cameras/queries";
 import { useRulesQuery } from "@/features/live/activity-feed";
 import { ProblemsList } from "./problems-list";
-import { useAcknowledge, useLive, useProblems, useZoneStates } from "./queries";
+import { useAcknowledge, useProblems, useZoneStates } from "./queries";
 import { SetupCard, setupSteps } from "./setup-card";
 import { ShiftStrip } from "./shift-strip";
 import { TrustCard } from "./trust-card";
@@ -22,7 +22,6 @@ function status(q: { isPending: boolean; isError: boolean }): "loading" | "error
 }
 
 export function TodayScreen() {
-  useLive();
   const problems = useProblems();
   const zones = useZoneStates();
   const cameras = useCameras();
@@ -38,7 +37,7 @@ export function TodayScreen() {
 
   return (
     <>
-      <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">
+      <h1 className="mb-4 text-[22px] font-semibold tracking-tight md:text-[26px]">
         {problems.isSuccess ? headline(incidents.length) : t("today.title")}
       </h1>
       {cameras.isSuccess && zones.isSuccess && rules.isSuccess && (

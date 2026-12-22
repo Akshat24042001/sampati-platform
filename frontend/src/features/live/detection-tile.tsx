@@ -1,21 +1,41 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { api, API_BASE } from "@/lib/api";
+import { useRef } from "react";
 import { t, tf } from "@/lib/i18n";
-import { useAuth } from "@/stores/auth";
-import type { components } from "@/lib/api-types";
-import { detectionState, type DetectionState } from "./layout";
+import { cn } from "@/lib/utils";
+import { zoneStateLabel } from "@/features/today/format";
+import type { ZoneState } from "@/features/today/types";
+import type { DetectionState } from "./layout";
+import { useFrame, useOnScreen } from "./use-frame";
 
-type DetectionStatus = components["schemas"]["DetectionStatus"];
+const CHIP: Record<ZoneState["state"], string> = {
+  covered: "bg-ok",
+  short: "bg-short",
+  empty: "bg-bad",
+  over_limit: "bg-bad",
+  unknown: "bg-unknown",
+  off: "bg-unknown",
+};
 
-/** How often a tile asks whether its picture is still fresh. The pictures themselves are pushed. */
-export const STATUS_REFETCH_MS = 3000;
+/** Colour of a zone chip on a tile. A restricted zone with nobody inside is fine (green). */
+export function chipColour(zone: Pick<ZoneState, "state" | "max_people">): string {
+  if (zone.max_people === 0 && zone.state === "covered") return CHIP.covered;
+  return CHIP[zone.state];
+}
 
-async function fetchStatus(id: string): Promise<DetectionStatus> {
-  const result = await api<DetectionStatus>(`/cameras/${id}/detection/status`);
-  if (!result.ok) throw new Error(result.error);
-  return result.data;
+/** Zone states written on the picture, so a problem is visible without reading the side panel. */
+export function ZoneChips({ zones }: { zones: ZoneState[] }) {
+  if (zones.length === 0) return null;
+  return (
+    <ul className="absolute inset-x-1.5 bottom-1.5 flex flex-wrap gap-1">
+      {zones.map((z) => (
+        <li key={z.zone_key} className="flex items-center gap-1.5 rounded-full bg-black/65 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
+          <span aria-hidden className={cn("size-2 rounded-full", chipColour(z))} />
+          {z.name}: {zoneStateLabel(z)}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function DetectionTileView({
@@ -23,43 +43,47 @@ export function DetectionTileView({
   state,
   src,
   age,
+  zones = [],
 }: {
   name: string;
   state: DetectionState;
   src: string | null;
   age: number | null;
+  zones?: ZoneState[];
 }) {
   return (
-    <figure className="relative aspect-video overflow-hidden rounded-card bg-tile">
+    <figure className={"relative aspect-video overflow-hidden rounded-card bg-tile"}>
       {state === "showing" && src && (
         // A live picture that updates by itself; there is nothing to optimise here.
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={tf("live.detectionAlt", { name })} className="h-full w-full object-contain" />
       )}
-      {state === "checking" && <p role="status" className="absolute inset-x-2 top-8 text-sm text-white">{t("live.connecting")}</p>}
+      {state === "checking" && (
+        <p role="status" className="absolute inset-0 flex items-center justify-center text-sm text-white/80">{t("live.connecting")}</p>
+      )}
       {state === "cantSee" && (
         <p role="status" className="absolute inset-0 flex items-center justify-center p-3 text-center text-sm text-white">
           {t("live.detectionStale")}
         </p>
       )}
-      <figcaption className="absolute left-1 top-1 max-w-[calc(100%-0.5rem)] truncate whitespace-nowrap rounded-card bg-tile/60 px-1.5 py-0.5 text-xs text-white">
+      <figcaption className="absolute left-1.5 top-1.5 flex max-w-[calc(100%-0.75rem)] items-center gap-1.5 truncate whitespace-nowrap rounded-full bg-black/65 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
+        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", state === "showing" ? "bg-ok" : "bg-unknown")} />
         {name}
-        {state === "showing" && age !== null && ` - ${tf("live.checkedAgo", { seconds: Math.round(age) })}`}
+        {state === "showing" && age !== null && <span className="text-white/70">{tf("live.checkedAgo", { seconds: Math.round(age) })}</span>}
       </figcaption>
+      {state === "showing" && <ZoneChips zones={zones} />}
     </figure>
   );
 }
 
-/** One camera's Detection view: the frame the model checked, boxes burnt in, pushed as it changes. */
-export function DetectionTile({ id, name }: { id: string; name: string }) {
-  const token = useAuth((s) => s.accessToken);
-  const status = useQuery({
-    queryKey: ["detection", id],
-    queryFn: () => fetchStatus(id),
-    refetchInterval: STATUS_REFETCH_MS,
-    enabled: token !== null,
-  });
-  const state = detectionState(status.data, status.isError);
-  const src = token ? `${API_BASE}/cameras/${id}/detection/stream?token=${encodeURIComponent(token)}` : null;
-  return <DetectionTileView name={name} state={state} src={src} age={status.data?.age_seconds ?? null} />;
+/** One camera's checked picture with boxes burnt in. It loads only while on screen. */
+export function DetectionTile({ id, name, zones = [] }: { id: string; name: string; zones?: ZoneState[] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const active = useOnScreen(ref);
+  const frame = useFrame(id, active);
+  return (
+    <div ref={ref}>
+      <DetectionTileView name={name} state={frame.state} src={frame.src} age={frame.age} zones={zones} />
+    </div>
+  );
 }

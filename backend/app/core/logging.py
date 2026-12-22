@@ -46,6 +46,9 @@ def configure_logging(level: str = "INFO") -> None:
     root.handlers = [handler]
     root.setLevel(level)
     install_redaction(root)
+    # Telegram puts the bot token in the URL path, and these loggers print the URL (D39).
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     # uvicorn's access log prints the full URL, and /live carries the token in its query string.
     # Our own middleware logs the path without the query.
     # uvicorn resets handlers and "disabled" when it starts, but keeps filters, so drop records here too.

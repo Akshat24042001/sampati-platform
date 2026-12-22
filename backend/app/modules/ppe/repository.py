@@ -25,3 +25,8 @@ async def add(session: AsyncSession, row: PpeItem | PpeTest) -> None:
 
 async def test(session: AsyncSession, site_id: uuid.UUID, test_id: uuid.UUID) -> PpeTest | None:
     return await session.scalar(select(PpeTest).where(PpeTest.site_id == site_id, PpeTest.id == test_id))
+
+
+async def names_of(session: AsyncSession, ids: Sequence[uuid.UUID]) -> list[str]:
+    stmt = select(PpeItem.name).where(PpeItem.id.in_(ids)).order_by(PpeItem.name)
+    return list((await session.scalars(stmt)).all())

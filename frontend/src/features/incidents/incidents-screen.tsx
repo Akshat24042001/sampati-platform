@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { t, tf } from "@/lib/i18n";
 import { clockOn, explain } from "@/features/today/format";
-import { useLive, useZoneStates } from "@/features/today/queries";
+import { useZoneStates } from "@/features/today/queries";
 import type { Incident, ZoneState } from "@/features/today/types";
 import { useAuth } from "@/stores/auth";
 import { ACT_PERMISSION, pagesFor } from "./actions";
@@ -50,7 +50,6 @@ function Detail({ incident, zones, canAct, onClose }: { incident: Incident; zone
 }
 
 export function IncidentsScreen() {
-  useLive();
   const canAct = useAuth((s) => s.user?.permissions.includes(ACT_PERMISSION) ?? false);
   const [status, setStatus] = useState<Status>("open");
   const [page, setPage] = useState(1);
@@ -62,7 +61,7 @@ export function IncidentsScreen() {
   const opened = items.find((i) => i.id === openId);
   return (
     <>
-      <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("incidents.title")}</h1>
+      <h1 className="mb-4 text-[22px] font-semibold tracking-tight md:text-[26px]">{t("incidents.title")}</h1>
       <div role="group" aria-label={t("incidents.filter")} className="mb-3 flex flex-wrap gap-2">
         {STATUSES.map((s) => (
           <Button key={s} variant={s === status ? "primary" : "default"} aria-pressed={s === status} onClick={() => { setStatus(s); setPage(1); setOpenId(null); }}>

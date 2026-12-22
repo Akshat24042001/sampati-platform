@@ -86,3 +86,8 @@ async def delete_version(session: AsyncSession, version: ConfigVersion) -> None:
 async def list_versions(session: AsyncSession, site_id: uuid.UUID) -> Sequence[ConfigVersion]:
     stmt = select(ConfigVersion).where(ConfigVersion.site_id == site_id).order_by(ConfigVersion.number.desc())
     return (await session.scalars(stmt)).all()
+
+
+async def newest_by_key(session: AsyncSession, rule_key: uuid.UUID) -> Rule | None:
+    query = select(Rule).where(Rule.rule_key == rule_key).order_by(Rule.created_at.desc()).limit(1)
+    return await session.scalar(query)

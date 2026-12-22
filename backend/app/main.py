@@ -15,6 +15,7 @@ from backend.app.core.logging import CorrelationMiddleware, configure_logging
 from backend.app.core.responses import ERROR_RESPONSES, Envelope, ok
 from backend.app.core.static_ui import mount_ui
 from backend.app.modules.access.router import router as auth_router
+from backend.app.modules.alerts.worker import AlertWorker
 from backend.app.modules.cameras.router import router as cameras_router
 from backend.app.modules.detection_view.router import router as detection_router
 from backend.app.modules.incidents.router import router as incidents_router
@@ -52,9 +53,15 @@ def create_app(live_database: str | None = None) -> FastAPI:
         hub = make_hub(live_database)
         await hub.start()
         app.state.live_hub = hub
+        # Tests pass a throwaway database: they never start the real Telegram sender.
+        alerts = AlertWorker() if live_database is None else None
+        if alerts is not None:
+            await alerts.start()
         try:
             yield
         finally:
+            if alerts is not None:
+                await alerts.stop()
             await hub.stop()
 
     app = FastAPI(title="Sampati", docs_url=None, redoc_url=None, lifespan=lifespan)
