@@ -3,6 +3,10 @@
     "name": "Sampati",
     "loading": "Loading"
   },
+  "versions": {
+    "updated": "Cameras updated",
+    "notUpdated": "Cameras not updated yet"
+  },
   "nav": {
     "label": "Main",
     "today": "Today",
@@ -14,7 +18,8 @@
     "more": "More",
     "mobileLabel": "Main tabs",
     "zones": "Zones",
-    "rules": "Rules"
+    "rules": "Rules",
+    "ppe": "Safety kit"
   },
   "login": {
     "title": "Sign in",
@@ -50,8 +55,10 @@
       },
       "title": {
         "people_in_zone": "{zone}: people count is off",
+        "people_still_in_zone": "{zone}: someone is not moving",
         "camera_health": "{zone}: camera problem",
-        "other": "{zone} needs a look"
+        "other": "{zone} needs a look",
+        "people_missing_ppe": "{zone}: safety kit missing"
       },
       "detail": {
         "lt": "Needs at least {limit}. {value} seen.",
@@ -74,6 +81,8 @@
     },
     "state": {
       "covered": "Covered",
+      "restrictedClear": "Clear",
+      "restrictedInside": "Someone inside",
       "short": "Short",
       "empty": "Empty",
       "over_limit": "Too many",
@@ -159,8 +168,10 @@
       "detection": "Detection view",
       "health": "Camera health",
       "live": "Live",
+      "still": "Not moving",
       "track": "Tracking",
-      "zone": "Zones"
+      "zone": "Zones",
+      "ppe": "Safety kit (Preview)"
     }
   },
   "errors": {
@@ -336,23 +347,38 @@
     "template": {
       "restricted": "Restricted area",
       "staffed": "Post must be staffed",
-      "crowded": "Too many people"
+      "crowded": "Too many people",
+      "still": "No movement",
+      "ppe": "Safety kit"
     },
     "templateName": {
       "restricted": "Nobody allowed in {zone}",
       "staffed": "{zone} must be staffed",
-      "crowded": "Too many people in {zone}"
+      "crowded": "Too many people in {zone}",
+      "still": "No movement in {zone}",
+      "ppe": "Safety kit in {zone}"
     },
-    "when": "When people in",
+    "when": "When",
+    "measureLabel": "What to watch",
+    "measure": {
+      "people_in_zone": "people in",
+      "people_still_in_zone": "people not moving in",
+      "people_missing_ppe": "people without safety kit in"
+    },
     "is": "are",
     "peopleFor": "people for",
-    "minutesThen": "minutes, alert with",
-    "sentenceHelp": "0 minutes means alert at once. A restricted area is more than 0 people. An unattended post is fewer than 1.",
+    "then": "then alert with",
+    "unitLabel": "Time unit",
+    "unit": {
+      "s": "seconds",
+      "min": "minutes"
+    },
+    "sentenceHelp": "0 means alert at once. A restricted area is more than 0 people. An unattended post is fewer than 1. People not moving counts only people who stayed in about one spot for a while, never who they are.",
     "zone": "Zone",
     "pickZone": "Pick a zone",
     "compareLabel": "Compare",
     "valueLabel": "People",
-    "minutesLabel": "Minutes",
+    "minutesLabel": "How long",
     "severityLabel": "Severity",
     "compare": {
       "lt": "fewer than",
@@ -366,16 +392,18 @@
       "medium": "medium",
       "high": "high"
     },
-    "sentence": "When people in {zone} are {compare} {value} {time}, alert with {severity} priority",
+    "sentence": "When {measure} {zone} are {compare} {value} {time}, alert with {severity} priority",
     "atOnce": "at once",
     "forMinutes": "for {n} min",
+    "forSeconds": "for {n} s",
     "someZone": "a zone",
     "needZone": "Pick a zone.",
     "badValue": "People must be a whole number from 0 to 200.",
-    "badMinutes": "Minutes must be from 0 to 1440.",
+    "badMinutes": "Time must be from 0 seconds to 1440 minutes.",
     "inDraft": "You are changing draft {n}. Cameras keep the published rules until you publish.",
     "draftBar": "Draft",
     "draftCount": "Draft: {n} changes",
+    "draftCountOne": "Draft: 1 change",
     "draftHelp": "Changes are saved in a draft. Cameras use them only after Publish.",
     "seeChanges": "See changes",
     "hideChanges": "Hide changes",
@@ -420,6 +448,55 @@
     "undo": "Undo to this version",
     "undoSure": "Bring back version {n} for all cameras?",
     "undoNote": "Back to version {n}",
-    "undoBlocked": "Publish or discard the draft first."
+    "undoBlocked": "Publish or discard the draft first.",
+    "itemsLabel": "Safety kit items",
+    "itemsHelp": "Pick the items people in this zone must wear. A person missing any one of them counts. Preview: the check is new and has not been measured on your cameras yet.",
+    "needItems": "Pick at least one safety kit item.",
+    "noItems": "No safety kit items are switched on. Add them on the Safety kit screen."
+  },
+  "ppe": {
+    "title": "Safety kit",
+    "preview": "Preview",
+    "intro": "The items people must wear. A rule with people without safety kit counts the people in a zone missing them. Nobody is named and nothing about a person is kept.",
+    "introHelp": "Preview: the safety kit check uses a general model that has not been measured on your cameras. Use Test on a camera to see how well it works before you trust an alert.",
+    "items": "Items",
+    "name": "Name",
+    "words": "Words the model looks for",
+    "wordsHelp": "Short names for the item, each ended by a full stop, for example: helmet. hard hat. More than one name helps the model find it.",
+    "area": "Where on the body",
+    "areaHelp": "Where the item must be seen. Head for helmets and goggles, body for vests, feet for shoes. Hands and anywhere accept the whole person.",
+    "areas": {
+      "head": "Head",
+      "torso": "Body",
+      "feet": "Feet",
+      "hands": "Hands",
+      "any": "Anywhere"
+    },
+    "on": "On",
+    "off": "Off",
+    "switchOn": "Switch on",
+    "switchOff": "Switch off",
+    "edit": "Change",
+    "add": "Add item",
+    "save": "Save",
+    "cancel": "Cancel",
+    "saveFailed": "Could not save the item.",
+    "loadFailed": "Could not load the safety kit items.",
+    "loading": "Loading",
+    "retry": "Try again",
+    "test": "Test on a camera",
+    "testHelp": "Takes one picture from the camera now and checks each person for the items you tick. Heads are blurred. It takes a few seconds.",
+    "camera": "Camera",
+    "pickCamera": "Pick a camera",
+    "testItems": "Items to check",
+    "runTest": "Test now",
+    "testing": "Checking the picture",
+    "testFailed": "The test did not work.",
+    "testTimeout": "No answer from the checking service. Is it running?",
+    "nobody": "Nobody was found in the picture.",
+    "person": "Person {n}",
+    "has": "{item}: yes",
+    "missing": "{item}: no",
+    "pictureAlt": "Test picture with people boxed and items ticked or crossed"
   }
 }

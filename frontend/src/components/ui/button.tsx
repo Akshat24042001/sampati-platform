@@ -9,7 +9,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "border-line bg-card text-ink",
-        primary: "border-forest bg-forest text-white",
+        primary: "border-forest bg-forest text-white hover:border-forest2 hover:bg-forest2",
       },
     },
     defaultVariants: { variant: "default" },

@@ -197,9 +197,9 @@ def test_one_simulated_hour_is_fast() -> None:
     clock = FakeClock(START)
     zc = ZoneCounter(zone(), 2.0)
     boxes = [person(0.5, 0.5)]
-    t0 = time.perf_counter()
+    t0 = time.process_time()  # CPU time of this process, so a busy machine does not fail it
     for _ in range(3600 * 5):
         zc.observe("a", clock.now(), boxes)
         zc.snapshot(clock.now())
         clock.advance(0.2)
-    assert time.perf_counter() - t0 < 1.0
+    assert time.process_time() - t0 < 1.0

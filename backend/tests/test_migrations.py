@@ -48,6 +48,7 @@ def test_upgrade_then_downgrade(test_db_url: URL, monkeypatch: pytest.MonkeyPatc
             "incidents",
             "incident_media",
             "vision_watermarks",
+            "vision_status",
         } <= asyncio.run(_tables(test_db_url))
         command.downgrade(cfg, "base")
         assert not {"sites", "audit_log", "users", "incidents", "zone_samples"} & asyncio.run(

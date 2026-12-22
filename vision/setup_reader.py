@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from contracts.rules import RuleDef
 from contracts.vision import Point, ZoneDef
 from vision.health.checker import HealthConfig
+from vision.measures.still_watch import StillConfig
 from vision.zones.limits import apply_rule_limits
 
 log = logging.getLogger(__name__)
@@ -43,6 +44,12 @@ KEY_READ = "camera.read_timeout_seconds"
 KEY_FIRST_WAIT = "camera.reconnect_first_wait_seconds"
 KEY_MAX_WAIT = "camera.reconnect_max_wait_seconds"
 KEY_POLL = "vision.config_poll_seconds"
+KEY_STILL_WINDOW = "still.window_seconds"
+KEY_STILL_LIMIT = "still.move_limit"
+KEY_KEEP_LOST = "track.keep_lost_seconds"
+DEFAULT_STILL_WINDOW = 4.0  # still.window_seconds
+DEFAULT_STILL_LIMIT = 0.05  # still.move_limit
+DEFAULT_KEEP_LOST = 2.0  # track.keep_lost_seconds
 DEFAULT_POLL_SECONDS = 5.0  # vision.config_poll_seconds
 DEFAULT_CONNECT_SECONDS = 10.0
 DEFAULT_READ_SECONDS = 10.0
@@ -72,6 +79,9 @@ SETTING_KEYS = (
     KEY_FIRST_WAIT,
     KEY_MAX_WAIT,
     KEY_POLL,
+    KEY_STILL_WINDOW,
+    KEY_STILL_LIMIT,
+    KEY_KEEP_LOST,
     *HEALTH_KEYS,
 )
 SETUP_TABLES = (
@@ -131,6 +141,9 @@ class CameraSetup:
     feet_kept: int = DEFAULT_FEET_KEPT
     detection_quality: int = DEFAULT_QUALITY
     detection_max_width: int = DEFAULT_WIDTH
+    still: StillConfig = field(
+        default_factory=lambda: StillConfig(DEFAULT_STILL_WINDOW, DEFAULT_STILL_LIMIT, DEFAULT_KEEP_LOST)
+    )
 
 
 @dataclass(frozen=True)
@@ -152,6 +165,14 @@ def health_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> Healt
         for key, field_name in HEALTH_KEYS.items()
     }
     return replace(base, **values)  # type: ignore[arg-type]
+
+
+def still_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> StillConfig:
+    return StillConfig(
+        window_seconds=float(pick_setting(settings, KEY_STILL_WINDOW, DEFAULT_STILL_WINDOW, camera_id)),
+        move_limit=float(pick_setting(settings, KEY_STILL_LIMIT, DEFAULT_STILL_LIMIT, camera_id)),
+        keep_lost_seconds=float(pick_setting(settings, KEY_KEEP_LOST, DEFAULT_KEEP_LOST, camera_id)),
+    )
 
 
 def zone_def(row: Any, camera_ids: Sequence[uuid.UUID]) -> ZoneDef:
@@ -201,6 +222,15 @@ class SetupReader:
         async with self._engine.connect() as conn:
             version = await self._latest_version(conn, site_id)
         return None if version is None else int(version.number)
+
+    async def enabled_camera_ids(self, site_id: uuid.UUID) -> frozenset[uuid.UUID]:
+        """Ids of the cameras switched on right now (a cheap look, for the poll)."""
+        cams = self._tables["cameras"]
+        async with self._engine.connect() as conn:
+            rows = await conn.execute(
+                select(cams.c.id).where(cams.c.site_id == site_id, cams.c.enabled.is_(True))
+            )
+        return frozenset(uuid.UUID(str(r.id)) for r in rows)
 
     async def load_rules(self, site_id: uuid.UUID) -> tuple[int, list[RuleDef]] | None:
         """The newest published version number and its rules, or None when nothing is published."""
@@ -275,6 +305,7 @@ def build_setup(
             feet_kept=int(pick_setting(settings, KEY_FEET, DEFAULT_FEET_KEPT, c.id)),
             detection_quality=int(pick_setting(settings, KEY_QUALITY, DEFAULT_QUALITY, c.id)),
             detection_max_width=int(pick_setting(settings, KEY_WIDTH, DEFAULT_WIDTH, c.id)),
+            still=still_config(settings, c.id),
         )
         for c in cam_rows
     ]

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { t, tf } from "@/lib/i18n";
-import { clock, explain } from "@/features/today/format";
+import { clockOn, explain } from "@/features/today/format";
 import { useLive, useZoneStates } from "@/features/today/queries";
 import type { Incident, ZoneState } from "@/features/today/types";
 import { useAuth } from "@/stores/auth";
@@ -22,7 +22,7 @@ export function IncidentRow({ incident, zones, onOpen }: { incident: Incident; z
         onClick={onOpen}
         className="grid min-h-11 w-full cursor-pointer grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[4rem_10rem_1fr_auto] border-b border-line px-4 py-3 text-left last:border-b-0"
       >
-        <span>{clock(incident.opened_at)}</span>
+        <span>{clockOn(incident.opened_at)}</span>
         <span className="font-semibold">{zone}</span>
         <span className="col-span-2 text-sm text-soft sm:col-span-1">{text.detail}</span>
         <span className="text-sm font-semibold">{t(`incidents.status.${incident.status as Status}`)}</span>

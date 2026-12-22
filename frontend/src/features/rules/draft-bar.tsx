@@ -27,7 +27,7 @@ export function DraftBar() {
   return (
     <section aria-label={t("rules.draftBar")} className="flex flex-col gap-2 rounded-card border border-short bg-card p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold">{tf("rules.draftCount", { n: items.length })}</p>
+        <p className="font-semibold">{items.length === 1 ? t("rules.draftCountOne") : tf("rules.draftCount", { n: items.length })}</p>
         <Info text={t("rules.draftHelp")} />
         <Button onClick={() => setOpen(!open)}>{open ? t("rules.hideChanges") : t("rules.seeChanges")}</Button>
         <Input

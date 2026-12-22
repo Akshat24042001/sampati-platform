@@ -1,7 +1,8 @@
 """Detection view frames (blueprint 3.4): the frame the model checked, with boxes and zones burnt in.
 
 Written to `local/detection/<camera id>.jpg` through a temp file and a rename, so a reader never sees half a
-file. Heads are blurred first (blueprint 9); boxes carry no id, no name and no per-person label.
+file. Heads are blurred first (blueprint 9); boxes carry no id and no name. The only label on a box is a
+missing safety kit item ("No helmet") in a kit-watched zone (D34, D38), never stored.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -34,6 +35,7 @@ STATE_COLOURS: dict[ZoneState, tuple[int, int, int]] = {
     ZoneState.OFF: (140, 140, 140),
 }
 BOX_COLOUR = (255, 255, 255)
+KIT_COLOUR = (240, 120, 20)  # orange: a person in a kit-watched zone missing an item (D38)
 BAR_COLOUR = (20, 20, 20)
 TEXT_COLOUR = (255, 255, 255)
 ZONE_FILL_ALPHA = 0.22
@@ -45,6 +47,8 @@ STATE_WORDS: dict[ZoneState, str] = {
     ZoneState.UNKNOWN: "Can't see",
     ZoneState.OFF: "Off",
 }
+# A restricted zone (nobody allowed) reads Clear when empty and Someone inside otherwise.
+RESTRICTED_WORDS: dict[ZoneState, str] = {ZoneState.COVERED: "Clear", ZoneState.OVER_LIMIT: "Someone inside"}
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 # Sizes are for a frame this wide; text and lines grow with the frame so they read at tile size.
 REFERENCE_WIDTH = 640
@@ -66,6 +70,8 @@ def _label(zone: ZoneDef, count: ZoneCount | None) -> str:
     if count is None or count.count is None:
         return f"{zone.name}: {STATE_WORDS[ZoneState.UNKNOWN]}"
     people = "1 person" if count.count == 1 else f"{count.count} people"
+    if zone.max_people == 0 and count.state in RESTRICTED_WORDS:
+        return f"{zone.name}: {RESTRICTED_WORDS[count.state]}"
     return f"{zone.name}: {people}, {STATE_WORDS[count.state]}"
 
 
@@ -96,6 +102,7 @@ def render(
     when: datetime,
     max_width: int,
     blur: bool = True,
+    kit: Mapping[int, Sequence[str]] | None = None,
 ) -> NDArray[np.uint8]:
     """A new RGB image: shrunk to `max_width`, heads blurred, zones, boxes and the top bar drawn on."""
     height, width = image.shape[:2]
@@ -120,12 +127,24 @@ def render(
     out = np.asarray(cv2.addWeighted(layer, ZONE_FILL_ALPHA, out, 1 - ZONE_FILL_ALPHA, 0), dtype=np.uint8)
     for zone, poly in zip(zones, polys, strict=True):
         cv2.polylines(out, [poly], True, STATE_COLOURS[state_of(zone)], line)
-    for box in boxes:
+    for track in tracks:
+        box = track.box
         corners = (
             (round(box.x1 * width), round(box.y1 * height)),
             (round(box.x2 * width), round(box.y2 * height)),
         )
-        cv2.rectangle(out, corners[0], corners[1], BOX_COLOUR, line)
+        missing = (kit or {}).get(track.track_id)
+        cv2.rectangle(out, corners[0], corners[1], KIT_COLOUR if missing else BOX_COLOUR, line)
+        if missing:
+            text = ", ".join(f"No {name.lower()}" for name in missing)
+            _tag(
+                out,
+                text,
+                (corners[0][0] + 4, max(bar + 4, corners[0][1] - 6)),
+                LABEL_FONT * scale * 0.5,
+                KIT_COLOUR,
+                1,
+            )
     for zone, poly in zip(zones, polys, strict=True):
         x = int(min(max(poly[:, 0].min() + 6 * scale, 4), width * 0.4))
         y = int(min(max(poly[:, 1].min() + 28 * scale, bar + 24 * scale), height - 6))
@@ -183,9 +202,12 @@ class DetectionWriter:
         zones: Sequence[ZoneDef],
         counts: Sequence[ZoneCount],
         when: datetime,
+        kit: Mapping[int, Sequence[str]] | None = None,
     ) -> None:
         try:
-            frame = render(image, tracks, zones, counts, self.camera_name, when, self.max_width, self.blur)
+            frame = render(
+                image, tracks, zones, counts, self.camera_name, when, self.max_width, self.blur, kit
+            )
             write_jpeg(frame, self.path, self.quality)
         except (OSError, cv2.error):
             log.exception("detection frame not written")
@@ -197,13 +219,14 @@ class DetectionWriter:
         zones: Sequence[ZoneDef],
         counts: Sequence[ZoneCount],
         when: datetime,
+        kit: Mapping[int, Sequence[str]] | None = None,
     ) -> bool:
         """Draw and write in the thread pool. False (and nothing done) while the last write still runs."""
         if self.busy:
             return False
         self.busy = True
         future = asyncio.get_running_loop().run_in_executor(
-            None, self.write, image, tracks, zones, counts, when
+            None, self.write, image, tracks, zones, counts, when, kit
         )
         future.add_done_callback(self._release)
         return True

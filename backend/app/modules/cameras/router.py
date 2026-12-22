@@ -13,7 +13,7 @@ from backend.app.core.deps import db_session
 from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import CAMERAS_EDIT, CAMERAS_VIEW
-from backend.app.modules.cameras import wizard
+from backend.app.modules.cameras import restream, wizard
 from backend.app.modules.cameras.schemas import (
     CameraCreate,
     CameraEnable,
@@ -62,6 +62,7 @@ async def create_camera(body: CameraCreate, principal: Edit, session: Db) -> JSO
     camera = await wizard.create_from_wizard(
         session, await _site(session), body, actor_label=principal.username, actor_user_id=principal.user_id
     )
+    await restream.sync(camera)
     return ok(CameraOut.of(camera), status.HTTP_201_CREATED)
 
 
@@ -96,6 +97,7 @@ async def enable_camera(
         actor_label=principal.username,
         actor_user_id=principal.user_id,
     )
+    await restream.sync(camera)
     return ok(CameraOut.of(camera))
 
 
@@ -110,4 +112,5 @@ async def disable_camera(camera_id: uuid.UUID, principal: Edit, session: Db) -> 
         actor_label=principal.username,
         actor_user_id=principal.user_id,
     )
+    await restream.sync(camera)
     return ok(CameraOut.of(camera))

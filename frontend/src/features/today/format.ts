@@ -12,12 +12,29 @@ export function clockSeconds(ms: number): string {
   return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-export function stateLabel(state: StateName): string {
+/** Clock time for today, or "20 Dec, 13:35" for any other day. */
+export function clockOn(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  if (d.toDateString() === now.toDateString()) return clock(iso);
+  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${clock(iso)}`;
+}
+
+export function stateLabel(state: StateName, restricted = false): string {
+  if (restricted && (state === "covered" || state === "over_limit")) {
+    return t(state === "covered" ? "today.state.restrictedClear" : "today.state.restrictedInside");
+  }
   return t(`today.state.${state}` as TextKey);
+}
+
+/** A restricted zone allows nobody: Clear when empty, an alarm when someone is inside. */
+export function zoneStateLabel(zone: Pick<ZoneState, "state" | "max_people">): string {
+  return stateLabel(zone.state, zone.max_people === 0);
 }
 
 const MEASURE_TITLES: Record<string, TextKey> = {
   people_in_zone: "today.problems.title.people_in_zone",
+  people_still_in_zone: "today.problems.title.people_still_in_zone",
+  people_missing_ppe: "today.problems.title.people_missing_ppe",
   camera_health: "today.problems.title.camera_health",
 };
 
@@ -44,7 +61,7 @@ export function explain(incident: Incident, zones: ZoneState[]): ProblemText {
   return {
     title: tf(titleKey, { zone }),
     detail: detailKey ? tf(detailKey, vars) : "",
-    since: tf("today.problems.since", { time: clock(incident.condition_since) }),
+    since: tf("today.problems.since", { time: clockOn(incident.condition_since) }),
   };
 }
 

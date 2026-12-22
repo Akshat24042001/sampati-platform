@@ -194,3 +194,13 @@ vision_watermarks = Table(
     _stamp("last_ts", nullable=False),
     PrimaryKeyConstraint("site_id", "camera_id", name="pk_vision_watermarks"),
 )
+
+# The published version number vision has loaded, so the screens can say when cameras are updated.
+vision_status = Table(
+    "vision_status",
+    metadata,
+    Column("site_id", Uuid(), nullable=False),
+    Column("loaded_version", Integer(), nullable=False),
+    _stamp("updated_at", nullable=False),
+    PrimaryKeyConstraint("site_id", name="pk_vision_status"),
+)

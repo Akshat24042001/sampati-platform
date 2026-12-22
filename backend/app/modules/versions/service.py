@@ -11,11 +11,12 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.errors import ConflictError, NotFoundError
+from backend.app.modules.health import service as vision_health
 from backend.app.modules.logs import service as audit
 from backend.app.modules.rules import service as rules
 from backend.app.modules.rules.models import PUBLISHED, ConfigVersion
 from backend.app.modules.versions.diff import diff_items
-from backend.app.modules.versions.schemas import ChangesOut, ItemChange, VersionOut
+from backend.app.modules.versions.schemas import ChangesOut, ItemChange, VersionOut, VisionVersionOut
 from backend.app.modules.zones import service as zones
 
 ENTITY = "config_version"
@@ -58,6 +59,12 @@ async def changes(session: AsyncSession, site_id: uuid.UUID) -> ChangesOut:
         return ChangesOut(base=base.number if base else None, draft=None, changes=[])
     found = await _changes(session, base, draft)
     return ChangesOut(base=base.number if base else None, draft=draft.number, changes=found)
+
+
+async def vision_version(session: AsyncSession, site_id: uuid.UUID) -> VisionVersionOut:
+    base = await rules.latest_published(session, site_id)
+    loaded = await vision_health.loaded_version(session, site_id)
+    return VisionVersionOut(published=base.number if base else None, loaded=loaded)
 
 
 async def _require_draft(session: AsyncSession, site_id: uuid.UUID) -> ConfigVersion:

@@ -17,9 +17,17 @@ from backend.app.core.errors import AppError, ConflictError, NotFoundError
 from backend.app.core.security import utcnow
 from backend.app.modules.cameras import service as cameras
 from backend.app.modules.logs import service as audit
+from backend.app.modules.ppe import service as ppe
 from backend.app.modules.rules import repository
 from backend.app.modules.rules.models import DRAFT, PUBLISHED, ConfigVersion, Rule
-from backend.app.modules.rules.schemas import CAMERA_MEASURE, MEASURES, ZONE_MEASURE, RuleIn, RuleOut
+from backend.app.modules.rules.schemas import (
+    CAMERA_MEASURE,
+    MEASURES,
+    PPE_MEASURE,
+    ZONE_MEASURES,
+    RuleIn,
+    RuleOut,
+)
 from contracts.rules import RuleDef
 
 VERSION_ENTITY = "config_version"
@@ -188,6 +196,7 @@ def rule_out(row: Rule) -> RuleOut:
         measure=d.measure,
         zone_ids=list(d.zone_ids),
         camera_ids=list(d.camera_ids),
+        items=list(d.items),
         compare=d.compare.value,
         value=d.value,
         for_seconds=d.for_seconds,
@@ -201,11 +210,16 @@ async def _check_targets(
 ) -> None:
     if body.measure not in MEASURES:
         raise AppError("That measure is not known.", REFUSED)
-    if body.measure == ZONE_MEASURE:
+    if body.measure in ZONE_MEASURES:
         if not body.zone_ids:
             raise AppError("Pick a zone for this rule.", REFUSED)
         if any(z not in zone_keys for z in body.zone_ids):
             raise AppError("A zone of this rule was not found.", REFUSED)
+    if body.measure == PPE_MEASURE:
+        if not body.items:
+            raise AppError("Pick at least one safety kit item.", REFUSED)
+        if not await ppe.items_exist(session, site_id, body.items):
+            raise AppError("A safety kit item of this rule was not found.", REFUSED)
     if body.measure == CAMERA_MEASURE:
         if not body.camera_ids:
             raise AppError("Pick a camera for this rule.", REFUSED)
@@ -220,8 +234,9 @@ def _rule_def(rule_key: uuid.UUID, number: int, body: RuleIn) -> RuleDef:
         version=number,
         name=body.name.strip() or body.name,
         measure=body.measure,
-        zone_ids=tuple(str(z) for z in body.zone_ids) if body.measure == ZONE_MEASURE else (),
+        zone_ids=tuple(str(z) for z in body.zone_ids) if body.measure in ZONE_MEASURES else (),
         camera_ids=tuple(str(c) for c in body.camera_ids) if body.measure == CAMERA_MEASURE else (),
+        items=tuple(str(i) for i in dict.fromkeys(body.items)) if body.measure == PPE_MEASURE else (),
         compare=body.compare,
         value=body.value,
         for_seconds=body.for_seconds,

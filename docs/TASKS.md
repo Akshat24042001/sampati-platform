@@ -256,6 +256,8 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 ## Later phases (one line each; detail written before the phase starts)
 - P3-09 (moved from Phase 3 on 2026-12-20, one camera at 5 checks/s runs fine) Picture preparation on the graphics card; re-run the benchmark. R17, D23
 - [x] P4-01 Sentence rule builder (people in zone, templates, D35). R23
+- [x] P4-08 People not moving in a zone (`people_still_in_zone`, zone count only, D34, D37); rule builder "No movement" template, seconds or minutes.
+- [x] P4-09 Safety kit check, Preview (`people_missing_ppe`, D34, D38): items screen, Test on a camera, rule items, "Safety kit" template, orange "No helmet" in the detection view.
 - P4-02 Remaining measures: longest stay, time since last person, line crossings. R24
 - P4-03 Schedules, shifts, holidays, midnight crossing. R40
 - P4-04 Replay on clips and on 24 h of counts. R5

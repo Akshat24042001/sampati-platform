@@ -18,30 +18,38 @@
 
 /* Design tokens copied from docs/ui-reference.html. Components use these names only. */
 @theme {
-  --color-paper: #f5f8fc;
+  --color-paper: #f6f7f9;
   --color-card: #ffffff;
-  --color-line: #dce4ee;
-  --color-ink: #0f1e33;
-  --color-soft: #52627a;
-  --color-forest: #1d5fd1;
-  --color-forest2: #174ba6;
-  --color-ok: #2e7d4f;
-  --color-short: #c7821a;
-  --color-bad: #c0392b;
-  --color-unknown: #8a96a6;
-  --color-okbg: #e4f4ea;
-  --color-shortbg: #fdf0d8;
-  --color-badbg: #fbe5e2;
-  --color-ok-text: #1e6a3d;
-  --color-short-text: #7a4a06;
-  --color-bad-text: #9b2a1e;
+  --color-line: #e6e8ec;
+  --color-ink: #111827;
+  --color-soft: #5b6472;
+  --color-forest: #4f46e5;
+  --color-forest2: #4338ca;
+  --color-ok: #16a34a;
+  --color-short: #d97706;
+  --color-bad: #dc2626;
+  --color-unknown: #6b7280;
+  --color-okbg: #ecfdf3;
+  --color-shortbg: #fff7e6;
+  --color-badbg: #fef2f2;
+  --color-ok-text: #166534;
+  --color-short-text: #92400e;
+  --color-bad-text: #991b1b;
   --color-on-forest: #ffffff;
   --color-on-short: #1d1406;
   --color-white: #ffffff;
+  --color-nav: #111318;
+  --color-nav-active: #1e222a;
+  --color-nav-text: #c9ced6;
+  --color-nav-accent: #6366f1;
+  --color-unknown-bg: #f3f4f6;
+  --color-unknown-text: #374151;
+  --color-tile: #0b0d10;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
   --font-ui: "Instrument Sans Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", Consolas, monospace;
   --radius-control: 6px;
-  --radius-card: 8px;
+  --radius-card: 12px;
   --spacing-nav: 208px;
 }
 

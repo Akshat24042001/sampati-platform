@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { t, tf } from "@/lib/i18n";
-import { clock, stateLabel } from "@/features/today/format";
+import { clockOn, zoneStateLabel } from "@/features/today/format";
 import type { Incident, ZoneState } from "@/features/today/types";
 import { addLines, incidentEntries, peopleText, ruleSeconds, secondsLeft, zoneLines, type FeedEntry, type FeedLine, type Rule } from "./feed";
 
@@ -78,12 +78,12 @@ export function NowCards({ zones, rules, incidents = [] }: { zones: ZoneState[];
           <div key={z.zone_key} className="rounded-card border border-line bg-card p-3">
             <b className="block text-[15px]">{z.name}</b>
             <span className="block text-sm">
-              {[z.state === "unknown" ? null : peopleText(z.count), stateLabel(z.state)].filter(Boolean).join(", ")}
-              {z.since && ` ${tf("live.since", { time: clock(z.since) })}`}
+              {[z.state === "unknown" ? null : peopleText(z.count), zoneStateLabel(z)].filter(Boolean).join(", ")}
+              {z.since && ` ${tf("live.since", { time: clockOn(z.since) })}`}
             </span>
             {alert && (
               <span role="alert" className="block text-sm font-semibold text-bad">
-                {tf("live.alertOpen", { time: clock(alert.opened_at) })}
+                {tf("live.alertOpen", { time: clockOn(alert.opened_at) })}
               </span>
             )}
             {left !== null && (

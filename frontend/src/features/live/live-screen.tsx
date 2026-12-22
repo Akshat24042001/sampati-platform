@@ -27,7 +27,7 @@ import { DetectionTile } from "./detection-tile";
 import { ActivityFeed, useActivityFeed, useRules } from "./activity-feed";
 import type { ZoneState } from "@/features/today/types";
 
-const COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-1 sm:grid-cols-2", 3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" };
+const COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-1 sm:grid-cols-2", 3: "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" };
 const RTSP_KIND = "rtsp";
 
 function Tile({ camera, mode, zones }: { camera: Camera; mode: ViewMode; zones: ZoneState[] }) {
@@ -148,7 +148,7 @@ export function LiveScreen() {
         <p><b>{t("live.emptyTitle")}</b> {t("live.emptyNext")}</p>
       )}
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className={`grid gap-3 ${COLUMNS[columnsFor(size)]}`}>
+        <div className={`grid content-start gap-3 ${COLUMNS[columnsFor(size)]}`}>
           {shown.map((camera) => (
             <div key={camera.id} className="relative">
               <div

@@ -17,7 +17,11 @@ from vision.debug_frame import DetectionWriter, detection_path
 from vision.detect.base import Detector
 from vision.health.checker import HealthChecker
 from vision.measures import MeasureInput
+from vision.measures.still_watch import StillWatcher
 from vision.pipeline import FrameResult, Pipeline
+from vision.ppe.checker import KitCounts, PpeChecker
+from vision.ppe.hub import PpeHub
+from vision.ppe.watch import kit_wants
 from vision.rules.engine import RuleEngine
 from vision.setup_reader import CameraSetup
 from vision.sources.base import Frame, VideoSource
@@ -58,6 +62,7 @@ class CameraRunner:
         media_dir: Path,
         detector: Detector,
         detection_dir: Path | None = None,
+        ppe: PpeHub | None = None,
     ) -> None:
         self.camera = camera
         self._cam_id = str(camera.camera_id)
@@ -71,8 +76,12 @@ class CameraRunner:
         self._engine = RuleEngine(narrow_rules(rules, self._cam_id, {z.zone_id for z in zones}), self._clock)
         self._health = HealthChecker(self._cam_id, camera.health)
         self._tracker = ByteTrackTracker()
+        self._still = StillWatcher(camera.still)
         self._counters = [ZoneCounter(z, zone_smoothing[z.zone_id]) for z in zones]
         self._owned = [z for z in zones if z.camera_ids[0] == self._cam_id]
+        # Safety kit (D38): zones and item sets named by `people_missing_ppe` rules.
+        self._ppe = None if ppe is None else PpeChecker(ppe)
+        self._kit = kit_wants(self.rules)
         self._pipeline = Pipeline(None, self._health, detector, self._tracker, self._counters)
         self._open: set[tuple[str, str]] = set()
         self._detection = (
@@ -96,11 +105,16 @@ class CameraRunner:
         return list(self._zones)
 
     @property
+    def detector(self) -> Detector:
+        return self._detector
+
+    @property
     def rules(self) -> tuple[RuleDef, ...]:
         return self._engine.rules
 
     def replace_rules(self, rules: Sequence[RuleDef]) -> None:
         self._engine.replace_rules(narrow_rules(rules, self._cam_id, {z.zone_id for z in self._zones}))
+        self._kit = kit_wants(self.rules)
 
     def replace_setup(
         self, zones: Sequence[ZoneDef], zone_smoothing: dict[str, float], rules: Sequence[RuleDef]
@@ -120,6 +134,7 @@ class CameraRunner:
             counters.append(kept if reuse and kept is not None else ZoneCounter(zone, window))
         self._zones, self._smoothing, self._counters = list(zones), zone_smoothing, counters
         self._owned = [z for z in zones if z.camera_ids[0] == self._cam_id]
+        self._kit = kit_wants(self.rules)
         self._pipeline.replace_counters(counters)
 
     async def run(self, source: VideoSource) -> None:
@@ -159,14 +174,21 @@ class CameraRunner:
     def _show(self, res: FrameResult) -> None:
         """Detection view: hand the checked frame to the thread pool unless the last write still runs."""
         if self._detection is not None:
-            self._detection.submit(res.frame.image, res.tracks, self._zones, res.counts, datetime.now())
+            kit = {} if self._ppe is None else self._ppe.labels(res.frame.meta.ts)
+            self._detection.submit(res.frame.image, res.tracks, self._zones, res.counts, datetime.now(), kit)
 
     async def _apply(
         self, ts: datetime, health: CameraHealth, counts: list[ZoneCount], res: FrameResult | None
     ) -> None:
         self._clock.set(ts)
         zone_counts = {c.zone_id: c for c in counts}
-        inp = MeasureInput(ts=ts, zone_counts=zone_counts, camera_health={self._cam_id: health})
+        inp = MeasureInput(
+            ts=ts,
+            zone_counts=zone_counts,
+            camera_health={self._cam_id: health},
+            still_counts=self._still_counts(health, res),
+            kit_counts=self._kit_counts(ts, health, res),
+        )
         await self._record(ts, health, zone_counts, res)
         for firing in self._engine.evaluate(inp):
             await self._fire(firing, res, zone_counts, health)
@@ -175,6 +197,25 @@ class CameraRunner:
             if key in self._open:
                 self._open.discard(key)
                 await self._store.resolve_open(key[0], key[1], ts)
+
+    def _still_counts(self, health: CameraHealth, res: FrameResult | None) -> dict[str, int | None]:
+        """People not moving per zone. Only these numbers leave the watcher (D34)."""
+        if not health.healthy:
+            self._still.reset()
+        elif res is not None:
+            meta = res.frame.meta
+            self._still.observe(meta.ts, res.tracks, meta.width, meta.height)
+        return {z.zone_id: self._still.count_in(z.polygon) for z in self._zones}
+
+    def _kit_counts(self, ts: datetime, health: CameraHealth, res: FrameResult | None) -> KitCounts:
+        """Safety kit (D38): start a check when due; per watched zone and item, people missing it."""
+        if self._ppe is None:
+            return {}
+        if not health.healthy:
+            self._ppe.reset()
+        elif res is not None:
+            self._ppe.observe(ts, res.frame.image, res.tracks, self._zones, frozenset(self._kit))
+        return self._ppe.counts(ts, self._kit)
 
     async def _record(
         self,

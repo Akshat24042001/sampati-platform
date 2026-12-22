@@ -30,7 +30,7 @@ export function DetectionTileView({
   age: number | null;
 }) {
   return (
-    <figure className="relative aspect-video overflow-hidden rounded-control bg-black">
+    <figure className="relative aspect-video overflow-hidden rounded-card bg-tile">
       {state === "showing" && src && (
         // A live picture that updates by itself; there is nothing to optimise here.
         // eslint-disable-next-line @next/next/no-img-element
@@ -42,7 +42,7 @@ export function DetectionTileView({
           {t("live.detectionStale")}
         </p>
       )}
-      <figcaption className="absolute bottom-1 left-1 rounded-control bg-black/60 px-1.5 py-0.5 text-sm text-white">
+      <figcaption className="absolute left-1 top-1 max-w-[calc(100%-0.5rem)] truncate whitespace-nowrap rounded-card bg-tile/60 px-1.5 py-0.5 text-xs text-white">
         {name}
         {state === "showing" && age !== null && ` - ${tf("live.checkedAgo", { seconds: Math.round(age) })}`}
       </figcaption>

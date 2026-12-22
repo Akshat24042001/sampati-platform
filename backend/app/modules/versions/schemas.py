@@ -62,3 +62,10 @@ class ChangesOut(BaseModel):
 
 class PublishIn(BaseModel):
     note: str | None = Field(default=None, max_length=MAX_NOTE)
+
+
+class VisionVersionOut(BaseModel):
+    """`published` is the version that should be running; `loaded` is what vision says it runs."""
+
+    published: int | None
+    loaded: int | None

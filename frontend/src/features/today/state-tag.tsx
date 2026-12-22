@@ -12,6 +12,11 @@ const TAG: Record<StateName, string> = {
 };
 
 /** Colour always comes with a word. */
-export function StateTag({ state }: { state: StateName }) {
-  return <span className={cn("rounded-control px-2 py-0.5 text-sm font-semibold", TAG[state])}>{stateLabel(state)}</span>;
+export function StateTag({ state, restricted = false }: { state: StateName; restricted?: boolean }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold", TAG[state])}>
+      <span aria-hidden className="size-2 rounded-full bg-current" />
+      {stateLabel(state, restricted)}
+    </span>
+  );
 }

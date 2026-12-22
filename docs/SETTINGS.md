@@ -75,6 +75,11 @@ Shown under "Advanced". Used for stay time and line crossings.
 | `zone.colour`, `zone.name` | Display | Z | | | A | I |
 | `zone.feet_dots_kept` | Recent foot dots kept per camera (positions only) | S | 200 | 10 to 2000 | A | I |
 | `count.smoothing_seconds` | Count is the middle value over this time, so one missed picture changes nothing | S, C, Z | 3 | 1 to 30 | A | D |
+| `still.window_seconds` | A person counts as not moving after staying in about one spot this long (people not moving in zone). Keep it short: the rule time is added on top | S, C | 4 | 2 to 600 | A | D |
+| `still.move_limit` | How far the feet may shift and still count as not moving, as a part of the picture height | S, C | 0.05 | 0.01 to 0.3 | A | D |
+| `ppe.check_seconds` | Safety kit check (Preview): how often a camera with a kit rule checks the people in those zones. Never under 15 s on the CPU | S | 5 | 2 to 600 | A | I |
+| `ppe.min_score` | Safety kit check: how sure the model must be before an item counts as worn | S | 0.30 | 0.05 to 0.95 | A | I |
+| `ppe.max_people_per_check` | Safety kit check: most people checked per camera in one go, largest first | S | 4 | 1 to 20 | A | I |
 | `count.partly_seen` | When one of two cameras can't see: use the other one, or show Can't see | Z | use other | use other, unknown | A | D |
 
 Zone shapes are drawn on a picture. Shapes are stored as fractions of the picture, so they survive a change of stream or resolution.

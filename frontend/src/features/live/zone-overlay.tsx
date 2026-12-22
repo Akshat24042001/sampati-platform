@@ -1,5 +1,5 @@
 import { tf } from "@/lib/i18n";
-import { stateLabel } from "@/features/today/format";
+import { zoneStateLabel } from "@/features/today/format";
 import type { StateName, ZoneState } from "@/features/today/types";
 
 const STROKE: Record<StateName, string> = {
@@ -18,7 +18,7 @@ export function ZoneOverlay({ zones }: { zones: ZoneState[] }) {
     <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
       {zones.map((zone) => {
         const points = zone.polygon.map((p) => `${p.x * PERCENT},${p.y * PERCENT}`).join(" ");
-        const label = tf("live.zoneLine", { name: zone.name, state: stateLabel(zone.state) });
+        const label = tf("live.zoneLine", { name: zone.name, state: zoneStateLabel(zone) });
         return (
           <polygon key={zone.zone_key} points={points} fill="none" className={STROKE[zone.state]} strokeWidth={0.6}>
             <title>{label}</title>
@@ -34,7 +34,7 @@ export function ZoneLabels({ zones }: { zones: ZoneState[] }) {
     <ul className="absolute bottom-1 left-1 flex flex-col gap-0.5 text-sm">
       {zones.map((zone) => (
         <li key={zone.zone_key} className="rounded-control bg-black/60 px-1.5 py-0.5 text-white">
-          {tf("live.zoneLine", { name: zone.name, state: stateLabel(zone.state) })}
+          {tf("live.zoneLine", { name: zone.name, state: zoneStateLabel(zone) })}
         </li>
       ))}
     </ul>

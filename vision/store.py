@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import uuid
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import and_, select, update
@@ -268,6 +268,18 @@ class Store:
             )
             await conn.execute(stmt)
         self._feet_next[camera_id] = (start + len(rows)) % keep
+
+    async def loaded_version(self, number: int) -> None:
+        """Tell the backend which published version is now running."""
+        table = t.vision_status
+        now = datetime.now(UTC)
+        stmt = insert(table).values(site_id=self._site, loaded_version=number, updated_at=now)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[table.c.site_id],
+            set_={"loaded_version": stmt.excluded.loaded_version, "updated_at": stmt.excluded.updated_at},
+        )
+        async with self._engine.begin() as conn:
+            await conn.execute(stmt)
 
     async def watermark(self, camera_id: uuid.UUID, ts: datetime) -> None:
         """Last frame time handled for the camera (R55). Never moves backwards."""

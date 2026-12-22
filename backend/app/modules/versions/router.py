@@ -14,7 +14,7 @@ from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import RULES_MANAGE
 from backend.app.modules.settings import service as settings_service
 from backend.app.modules.versions import service
-from backend.app.modules.versions.schemas import ChangesOut, PublishIn, VersionOut
+from backend.app.modules.versions.schemas import ChangesOut, PublishIn, VersionOut, VisionVersionOut
 
 router = APIRouter(prefix="/versions", tags=["versions"])
 
@@ -25,6 +25,11 @@ Db = Annotated[AsyncSession, Depends(db_session)]
 @router.get("", response_model=Envelope[list[VersionOut]])
 async def list_versions(_: Manage, session: Db) -> JSONResponse:
     return ok(await service.list_versions(session, await settings_service.require_site(session)))
+
+
+@router.get("/vision", response_model=Envelope[VisionVersionOut])
+async def vision_version(_: Manage, session: Db) -> JSONResponse:
+    return ok(await service.vision_version(session, await settings_service.require_site(session)))
 
 
 @router.get("/draft/changes", response_model=Envelope[ChangesOut])

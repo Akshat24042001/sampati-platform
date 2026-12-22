@@ -4,7 +4,7 @@ import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n";
-import { applyTemplate, COMPARES, problem, SEVERITIES, TEMPLATES, type Compare, type RuleForm, type Severity, type TemplateId } from "./sentence";
+import { applyTemplate, COMPARES, MEASURES, PPE_MEASURE, problem, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
 
 export interface ZoneChoice {
   id: string;
@@ -14,6 +14,8 @@ export interface ZoneChoice {
 interface Props {
   form: RuleForm;
   zones: ZoneChoice[];
+  /** Safety kit items a rule may name (switched on only). */
+  kitItems?: ZoneChoice[];
   saving: boolean;
   error: string | null;
   onChange: (form: RuleForm) => void;
@@ -25,8 +27,8 @@ interface Props {
 const SELECT = "min-h-11 rounded-control border border-line bg-card px-2 text-sm font-semibold";
 const NUMBER = "w-20 min-h-11 text-center font-semibold";
 
-/** "When people in [zone] is [fewer than] [1] for [3] minutes, alert with [high]" as dropdowns. */
-export function RuleBuilder({ form, zones, saving, error, onChange, onSave, onDelete, onCancel }: Props) {
+/** "When [people in] [zone] is [fewer than] [1] for [3] minutes, alert with [high]" as dropdowns. */
+export function RuleBuilder({ form, zones, kitItems = [], saving, error, onChange, onSave, onDelete, onCancel }: Props) {
   const set = (patch: Partial<RuleForm>): void => onChange({ ...form, ...patch });
   const zoneName = zones.find((z) => z.id === form.zoneId)?.name ?? "";
   const blocked = problem(form);
@@ -49,6 +51,11 @@ export function RuleBuilder({ form, zones, saving, error, onChange, onSave, onDe
       </div>
       <p className="flex flex-wrap items-center gap-2 text-base">
         <span>{t("rules.when")}</span>
+        <select aria-label={t("rules.measureLabel")} className={SELECT} value={form.measure} onChange={(e) => set({ measure: e.target.value as ZoneMeasure })}>
+          {MEASURES.map((m) => (
+            <option key={m} value={m}>{t(`rules.measure.${m}`)}</option>
+          ))}
+        </select>
         <select aria-label={t("rules.zone")} className={SELECT} value={form.zoneId} onChange={(e) => set({ zoneId: e.target.value })}>
           <option value="">{t("rules.pickZone")}</option>
           {zones.map((z) => (
@@ -63,8 +70,13 @@ export function RuleBuilder({ form, zones, saving, error, onChange, onSave, onDe
         </select>
         <Input aria-label={t("rules.valueLabel")} inputMode="numeric" className={NUMBER} value={form.value} onChange={(e) => set({ value: e.target.value })} />
         <span>{t("rules.peopleFor")}</span>
-        <Input aria-label={t("rules.minutesLabel")} inputMode="decimal" className={NUMBER} value={form.minutes} onChange={(e) => set({ minutes: e.target.value })} />
-        <span>{t("rules.minutesThen")}</span>
+        <Input aria-label={t("rules.minutesLabel")} inputMode="decimal" className={NUMBER} value={form.duration} onChange={(e) => set({ duration: e.target.value })} />
+        <select aria-label={t("rules.unitLabel")} className={SELECT} value={form.unit} onChange={(e) => set({ unit: e.target.value as Unit })}>
+          {UNITS.map((u) => (
+            <option key={u} value={u}>{t(`rules.unit.${u}`)}</option>
+          ))}
+        </select>
+        <span>{t("rules.then")}</span>
         <select aria-label={t("rules.severityLabel")} className={SELECT} value={form.severity} onChange={(e) => set({ severity: e.target.value as Severity })}>
           {SEVERITIES.map((s) => (
             <option key={s} value={s}>{t(`rules.severity.${s}`)}</option>
@@ -72,6 +84,9 @@ export function RuleBuilder({ form, zones, saving, error, onChange, onSave, onDe
         </select>
         <Info text={t("rules.sentenceHelp")} />
       </p>
+      {form.measure === PPE_MEASURE ? (
+        <KitPicker items={kitItems} picked={form.items} onChange={(items) => set({ items })} />
+      ) : null}
       <Input aria-label={t("rules.name")} placeholder={t("rules.name")} value={form.name} onChange={(e) => set({ name: e.target.value })} />
       {blocked ? <p className="text-sm text-soft">{t(blocked)}</p> : null}
       {error ? <p role="alert" className="text-sm text-bad">{error}</p> : null}
@@ -81,5 +96,24 @@ export function RuleBuilder({ form, zones, saving, error, onChange, onSave, onDe
         <Button type="button" onClick={onCancel}>{t("rules.cancel")}</Button>
       </div>
     </form>
+  );
+}
+
+/** The safety kit items the rule asks for. A person missing any one of them counts. */
+function KitPicker({ items, picked, onChange }: { items: ZoneChoice[]; picked: string[]; onChange: (ids: string[]) => void }) {
+  const toggle = (id: string): void => onChange(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
+  if (items.length === 0) return <p className="text-sm text-soft">{t("rules.noItems")}</p>;
+  return (
+    <fieldset className="flex flex-wrap items-center gap-3">
+      <legend className="mb-1 flex items-center gap-2 text-sm text-soft">
+        {t("rules.itemsLabel")} <Info text={t("rules.itemsHelp")} />
+      </legend>
+      {items.map((i) => (
+        <label key={i.id} className="flex min-h-11 items-center gap-2">
+          <input type="checkbox" checked={picked.includes(i.id)} onChange={() => toggle(i.id)} />
+          {i.name}
+        </label>
+      ))}
+    </fieldset>
   );
 }

@@ -132,7 +132,7 @@ describe("activity feed", () => {
   });
   it("writes a line for a new incident once, named after its rule", () => {
     const incident = { id: "i1", rule_key: "r1", subject_id: "z1", opened_at: new Date(2026, 11, 20, 12, 33).toISOString() } as Incident;
-    expect(incidentLines(new Set(), [incident], [RULE], [zone("empty")])).toEqual(["12:33 Alert: Nobody on the office floor"]);
+    expect(incidentLines(new Set(), [incident], [RULE], [zone("empty")])).toEqual(["20 Dec, 12:33 Alert: Nobody on the office floor"]);
     expect(incidentLines(new Set(["i1"]), [incident], [RULE], [zone("empty")])).toEqual([]);
   });
   it("keeps the newest on top and only the last 50", () => {
@@ -163,11 +163,11 @@ describe("open alerts", () => {
   const empty = { ...zone("empty"), since: opened } as ZoneState;
   it("the Now card says the alert is open instead of counting down", () => {
     const html = renderToString(<NowCards zones={[empty]} rules={[RULE]} incidents={[incident]} />);
-    expect(html).toContain("Alert open since 12:30");
+    expect(html).toContain("Alert open since 20 Dec, 12:30");
     expect(html).not.toContain("Alert is due");
     expect(html).not.toMatch(/Alert in \d+ s/);
   });
   it("on load an open incident becomes a feed line with its real time", () => {
-    expect(incidentLines(new Set(), [incident], [RULE], [empty])).toEqual(["12:30 Alert: Nobody on the office floor"]);
+    expect(incidentLines(new Set(), [incident], [RULE], [empty])).toEqual(["20 Dec, 12:30 Alert: Nobody on the office floor"]);
   });
 });

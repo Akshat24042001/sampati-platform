@@ -87,3 +87,23 @@ def test_submit_skips_while_the_last_write_runs(tmp_path: Path) -> None:
 
     asyncio.run(scenario())
     assert (tmp_path / "c1.jpg").stat().st_size > 0
+
+
+def test_a_restricted_zone_reads_clear_or_someone_inside() -> None:
+    from vision.debug_frame import _label
+
+    zone = _zone().model_copy(update={"min_people": 0, "max_people": 0})
+    assert _label(zone, _count(ZoneState.COVERED, 0)) == "Office floor: Clear"
+    assert _label(zone, _count(ZoneState.OVER_LIMIT, 2)) == "Office floor: Someone inside"
+    assert _label(_zone(), _count(ZoneState.COVERED, 1)) == "Office floor: 1 person, Covered"
+
+
+def test_a_person_missing_kit_gets_an_orange_box_and_label() -> None:
+    image = _source()
+    plain = render(image, [_track()], [_zone()], [], "Gate", NOW, max_width=400)
+    kit = render(image, [_track()], [_zone()], [], "Gate", NOW, max_width=400, kit={1: ["Helmet"]})
+    x2, y2 = round(BOX.x2 * 400), round(BOX.y2 * 200)
+    assert tuple(plain[y2 - 1, x2 - 20]) == (255, 255, 255)
+    assert tuple(kit[y2 - 1, x2 - 20]) == (240, 120, 20)
+    other = render(image, [_track()], [_zone()], [], "Gate", NOW, max_width=400, kit={2: ["Helmet"]})
+    assert np.array_equal(plain, other)

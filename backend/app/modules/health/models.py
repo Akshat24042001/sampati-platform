@@ -8,7 +8,13 @@ from datetime import datetime
 from sqlalchemy.orm import Mapped
 
 from backend.app.core.database import Base
-from contracts.db.tables import camera_health_periods, vision_watermarks, zone_samples, zone_state_periods
+from contracts.db.tables import (
+    camera_health_periods,
+    vision_status,
+    vision_watermarks,
+    zone_samples,
+    zone_state_periods,
+)
 
 
 class ZoneSample(Base):
@@ -48,3 +54,11 @@ class VisionWatermark(Base):
     site_id: Mapped[uuid.UUID]
     camera_id: Mapped[uuid.UUID]
     last_ts: Mapped[datetime]
+
+
+class VisionStatus(Base):
+    __table__ = vision_status
+
+    site_id: Mapped[uuid.UUID]
+    loaded_version: Mapped[int]
+    updated_at: Mapped[datetime]

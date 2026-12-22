@@ -114,3 +114,70 @@ def test_new_version_is_loaded_without_restart_and_a_broken_one_keeps_the_old() 
             task.cancel()
 
     asyncio.run(scenario())
+
+
+class CameraReader(FakeReader):
+    """A reader whose set of enabled cameras can change while the version number stays the same."""
+
+    def __init__(self, setup: Setup) -> None:
+        super().__init__([(1, setup)])
+        self.enabled = frozenset(c.camera_id for c in setup.cameras)
+
+    async def enabled_camera_ids(self, site_id: uuid.UUID) -> frozenset[uuid.UUID]:
+        return self.enabled
+
+
+def test_a_camera_switched_on_or_off_starts_and_stops_without_a_restart() -> None:
+    from dataclasses import replace
+
+    from vision.service import Fleet
+
+    bay = _zone("Bay")
+    first = _setup(1, [bay], [])
+    other = replace(CAM, camera_id=uuid.uuid4(), name="Gate")
+    both = replace(first, cameras=[CAM, other])
+    started: list[str] = []
+    stopped: list[str] = []
+
+    async def play(runner: CameraRunner) -> None:
+        started.append(runner.camera.name)
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            stopped.append(runner.camera.name)
+            raise
+
+    def make(setup: Setup) -> list[CameraRunner]:
+        return [
+            CameraRunner(
+                c, setup.site_id, [], {}, [], cast(Store, RecordingStore()), Path("."), FakeDetector([[]])
+            )
+            for c in setup.cameras
+        ]
+
+    runners = make(replace(first, cameras=[CAM]))
+    fleet = Fleet(runners, make, play)
+    reader = CameraReader(both)
+    loaded: list[int] = []
+
+    async def on_loaded(n: int) -> None:
+        loaded.append(n)
+
+    async def scenario() -> None:
+        fleet.start(runners[0])
+        reader.enabled = frozenset({CAM.camera_id, other.camera_id})
+        task = asyncio.create_task(
+            poll_versions(cast(SetupReader, reader), first.site_id, runners, first, fleet, on_loaded)
+        )
+        try:
+            await asyncio.sleep(FAST * 10)
+            assert sorted(started) == ["Cam", "Gate"] and len(runners) == 2 and loaded == [1]
+            reader.versions = [(1, replace(first, cameras=[other]))]
+            reader.enabled = frozenset({other.camera_id})
+            await asyncio.sleep(FAST * 10)
+            assert stopped == ["Cam"] and [r.camera.name for r in runners] == ["Gate"]
+        finally:
+            task.cancel()
+            fleet.stop()
+
+    asyncio.run(scenario())

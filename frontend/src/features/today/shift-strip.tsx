@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { t, tf } from "@/lib/i18n";
-import { clock, segments, stateLabel } from "./format";
+import { clock, clockOn, segments, zoneStateLabel } from "./format";
 import { StateTag } from "./state-tag";
 import type { StateName, ZoneState, ZoneStates } from "./types";
 
@@ -26,11 +26,11 @@ const STRIPES = "repeating-linear-gradient(45deg, var(--color-unknown) 0 4px, va
 
 function Bar({ zone, data }: { zone: ZoneState; data: ZoneStates }) {
   const parts = segments(zone.periods, data.day_start, data.now);
-  const since = zone.since ? clock(zone.since) : t("today.strip.noData");
+  const since = zone.since ? clockOn(zone.since) : t("today.strip.noData");
   return (
     <div
       role="img"
-      aria-label={tf("today.strip.label", { zone: zone.name, state: stateLabel(zone.state), time: since })}
+      aria-label={tf("today.strip.label", { zone: zone.name, state: zoneStateLabel(zone), time: since })}
       className="flex h-[22px] overflow-hidden rounded-control border border-line bg-card"
     >
       {parts.map((p) => (
@@ -74,7 +74,7 @@ export function ShiftStrip({ status, data, onRetry }: Props) {
           <div key={zone.zone_key} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-1.5 sm:grid-cols-[150px_1fr_92px]">
             <strong>{zone.name}</strong>
             <div className="order-last col-span-2 sm:order-none sm:col-span-1"><Bar zone={zone} data={data} /></div>
-            <StateTag state={zone.state} />
+            <StateTag state={zone.state} restricted={zone.max_people === 0} />
           </div>
         ))}
       </div>

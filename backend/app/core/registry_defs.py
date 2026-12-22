@@ -81,6 +81,13 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("zone.min_checks_per_second", "float", 0.0, "Z", lo=0, hi=10, kind=_D),
     _d("zone.feet_dots_kept", "int", 200, "S", lo=10, hi=2000),
     _d("count.smoothing_seconds", "float", 3.0, "SCZ", lo=1, hi=30, kind=_D),
+    # People not moving in a zone (D34, D37): zone-level count only, nothing per person is kept.
+    _d("still.window_seconds", "int", 4, "SC", lo=2, hi=600, kind=_D),
+    _d("still.move_limit", "float", 0.05, "SC", lo=0.01, hi=0.3, kind=_D),
+    # Safety kit check, Preview (D34, D38): zone-level count of people missing an item, nothing per person.
+    _d("ppe.check_seconds", "int", 5, "S", lo=2, hi=600),
+    _d("ppe.min_score", "float", 0.30, "S", lo=0.05, hi=0.95),
+    _d("ppe.max_people_per_check", "int", 4, "S", lo=1, hi=20),
     _d("count.partly_seen", "enum", "use_other", "Z", choices=("use_other", "unknown"), kind=_D),
     # 5. Camera health ("Can't see")
     _d("health.no_frame_seconds", "int", 10, "SC", lo=3, hi=120, kind=_D),

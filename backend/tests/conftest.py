@@ -15,6 +15,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from backend.app.core.config import ROOT_DIR, get_settings
+from backend.app.modules.cameras import restream
 
 START_COMMAND = (
     ".venv/Scripts/python tools/dev_env.py && "
@@ -82,3 +83,9 @@ def fresh_db() -> Iterator[str]:
     asyncio.run(_migrate(get_settings().database_url(owner=True, database=name)))
     yield name
     asyncio.run(_admin(f'DROP DATABASE "{name}" WITH (FORCE)'))
+
+
+@pytest.fixture(autouse=True)
+def _no_real_go2rtc(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never reach the go2rtc that may be running on this machine."""
+    monkeypatch.setattr(restream, "API", "127.0.0.1:9")

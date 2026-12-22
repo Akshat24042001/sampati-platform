@@ -61,6 +61,7 @@ def test_bad_rules_are_refused_and_nothing_is_saved(fresh_db: str) -> None:
             _rule(measure="helmet_missing"),
             _rule(zone_ids=[]),
             _rule(zone_ids=[str(uuid.uuid4())]),
+            _rule(measure="people_still_in_zone", zone_ids=[]),
             _rule(measure="camera_health", zone_ids=[], camera_ids=[str(uuid.uuid4())]),
             _rule(compare="about"),
             _rule(value=-1),
@@ -73,6 +74,19 @@ def test_bad_rules_are_refused_and_nothing_is_saved(fresh_db: str) -> None:
             assert r.status_code == 422 and r.json()["error"], body
         missing = await env.client.put(f"{URL}/{uuid.uuid4()}", json=_rule(), headers=admin)
         assert missing.status_code == 404
+
+    run(fresh_db, scenario)
+
+
+def test_people_not_moving_rule_needs_a_zone_and_keeps_it(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        _, admin = await setup_published(env)
+        body = _rule(name="Packing line", measure="people_still_in_zone", for_seconds=5, severity="medium")
+        made = await env.client.post(URL, json=body, headers=admin)
+        assert made.status_code == 201, made.text
+        data = made.json()["data"]
+        assert data["measure"] == "people_still_in_zone" and data["zone_ids"] == [str(ZONE_KEY)]
+        assert data["for_seconds"] == 5
 
     run(fresh_db, scenario)
 

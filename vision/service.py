@@ -17,9 +17,11 @@ import asyncio
 import logging
 import sys
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -29,6 +31,8 @@ from vision.clock import SystemClock
 from vision.config import ROOT_DIR, VisionConfig, load_config
 from vision.detect.base import Detector
 from vision.live_loop import go2rtc_url, run_live
+from vision.ppe.hub import PpeHub
+from vision.ppe.poller import start_ppe
 from vision.rules.engine import validate_rule
 from vision.setup_reader import Setup, SetupReader
 from vision.sources.latest import LatestFrameSource
@@ -91,35 +95,97 @@ def apply_setup(setup: Setup, runners: Sequence[CameraRunner]) -> None:
         runner.replace_setup(zones, setup.zone_smoothing, setup.rules)
 
 
+class Fleet:
+    """The live cameras running now. Starts a camera's loop when it is switched on and stops it when
+    it is switched off, without a restart. File cameras are not touched."""
+
+    def __init__(
+        self,
+        runners: list[CameraRunner],
+        make: Callable[[Setup], list[CameraRunner]],
+        play: Callable[[CameraRunner], Coroutine[Any, Any, None]],
+    ) -> None:
+        self.runners = runners
+        self._make = make
+        self._play = play
+        self._tasks: dict[uuid.UUID, asyncio.Task[None]] = {}
+
+    def start(self, runner: CameraRunner) -> None:
+        task = asyncio.create_task(self._play(runner))
+        task.add_done_callback(self._ended)
+        self._tasks[runner.camera.camera_id] = task
+
+    @staticmethod
+    def _ended(task: asyncio.Task[None]) -> None:
+        if not task.cancelled() and task.exception() is not None:
+            log.error("a camera loop stopped", exc_info=task.exception())
+
+    def sync(self, setup: Setup) -> None:
+        """Start the live cameras of `setup` that are not running and stop the ones that are not in it."""
+        wanted = {c.camera_id for c in setup.cameras if c.source_kind == "rtsp"}
+        for cam_id in set(self._tasks) - wanted:
+            self._tasks.pop(cam_id).cancel()
+            self.runners[:] = [r for r in self.runners if r.camera.camera_id != cam_id]
+            log.info("camera %s switched off, stopped", cam_id)
+        fresh = [c for c in setup.cameras if c.source_kind == "rtsp" and c.camera_id not in self._tasks]
+        for runner in self._make(replace(setup, cameras=fresh)):
+            self.runners.append(runner)
+            self.start(runner)
+            log.info("camera %s switched on, started", runner.camera.name)
+
+    def stop(self) -> None:
+        for task in self._tasks.values():
+            task.cancel()
+
+
 async def poll_versions(
-    reader: SetupReader, site_id: uuid.UUID, runners: Sequence[CameraRunner], current: Setup
+    reader: SetupReader,
+    site_id: uuid.UUID,
+    runners: Sequence[CameraRunner],
+    current: Setup,
+    fleet: Fleet | None = None,
+    on_loaded: Callable[[int], Awaitable[None]] | None = None,
 ) -> None:
-    """Pick up a newer published version without a restart (blueprint 4.4).
+    """Pick up a newer published version, or a camera switched on or off, without a restart (blueprint 4.4).
 
     Waits `vision.config_poll_seconds` between looks. A version that fails to load keeps the old
-    zones and rules running, is logged, and is not tried again until a newer one is published.
+    zones and rules running, is logged, and is not tried again until something newer changes.
     """
-    number, seconds, failed = current.version_number, current.poll_seconds, 0
+    number, seconds, failed = current.version_number, current.poll_seconds, None
+    known = frozenset(c.camera_id for c in current.cameras)
     while True:
         await asyncio.sleep(seconds)
         latest: int | None = None
+        enabled = known
         try:
             latest = await reader.latest_number(site_id)
-            if latest is None or latest <= number or latest == failed:
+            if fleet is not None:
+                enabled = await reader.enabled_camera_ids(site_id)
+            if latest is None or (latest <= number and enabled == known) or (latest, enabled) == failed:
                 continue
             setup = await reader.load(site_id)
             if setup is None:
                 continue
             apply_setup(setup, runners)
+            if fleet is not None:
+                fleet.sync(setup)
+            known = enabled
             number, seconds = setup.version_number, setup.poll_seconds
             log.info("loaded published version %d", number)
+            if on_loaded is not None:
+                await on_loaded(number)
         except Exception:
-            failed = latest or failed
+            failed = (latest, enabled)
             log.exception("could not load version %s, keeping version %d", latest, number)
 
 
 def make_runners(
-    setup: Setup, store: Store, media: Path, detectors: DetectorFactory, detection_dir: Path | None = None
+    setup: Setup,
+    store: Store,
+    media: Path,
+    detectors: DetectorFactory,
+    detection_dir: Path | None = None,
+    ppe: PpeHub | None = None,
 ) -> list[CameraRunner]:
     cache: dict[str, Detector] = {}
     runners: list[CameraRunner] = []
@@ -142,6 +208,7 @@ def make_runners(
                 media,
                 cache[cam.model],
                 detection_dir,
+                ppe,
             )
         )
     return runners
@@ -165,21 +232,54 @@ async def run_service(
         if site_id is None or setup is None:
             log.error("no site or no published version yet, nothing to run")
             return 1
+        store = Store(engine, site_id)
+        ppe = await start_ppe(engine)
         runners = make_runners(
-            setup, Store(engine, site_id), config.media_dir, detectors, config.detection_dir
+            setup, store, config.media_dir, detectors, config.detection_dir, ppe.hub if ppe else None
         )
         log.info("version %d, %d camera(s)", setup.version_number, len(runners))
-        poller = asyncio.create_task(poll_versions(reader, site_id, runners, setup))
+
+        async def report(number: int) -> None:
+            try:
+                await store.loaded_version(number)
+            except Exception:
+                log.exception("could not report the loaded version")
+
+        await report(setup.version_number)
+        fleet = Fleet(
+            runners,
+            lambda s: make_runners(
+                s, store, config.media_dir, detectors, config.detection_dir, ppe.hub if ppe else None
+            ),
+            lambda r: play_live(r, config),
+        )
+        poller = asyncio.create_task(poll_versions(reader, site_id, runners, setup, fleet, report))
+        kit_poller = None
+        if ppe is not None:
+
+            def person_detector(camera_id: uuid.UUID) -> Detector | None:
+                return next((r.detector for r in fleet.runners if r.camera.camera_id == camera_id), None)
+
+            kit = ppe.poll(site_id, person_detector, setup.poll_seconds, config.go2rtc_host)
+            kit_poller = asyncio.create_task(kit)
         try:
             files = [r for r in runners if r.camera.source_kind == "file"]
-            lives = [] if once_file else [r for r in runners if r.camera.source_kind == "rtsp"]
-            await asyncio.gather(*(play_file(r, loop) for r in files), *(play_live(r, config) for r in lives))
+            if not once_file:
+                for r in runners:
+                    if r.camera.source_kind == "rtsp":
+                        fleet.start(r)
+            await asyncio.gather(*(play_file(r, loop) for r in files))
             for r in runners:
                 log.info("camera %s: %d frames", r.camera.name, r.frames)
             if not once_file:
                 await asyncio.Event().wait()
         finally:
             poller.cancel()
+            if kit_poller is not None:
+                kit_poller.cancel()
+            if ppe is not None:
+                ppe.hub.close()
+            fleet.stop()
         return 0
     finally:
         if own:

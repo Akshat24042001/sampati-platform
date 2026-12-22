@@ -42,6 +42,8 @@ class RuleDef(_Frozen):
     measure: str = Field(min_length=1)
     zone_ids: tuple[str, ...] = ()
     camera_ids: tuple[str, ...] = ()
+    # Safety kit item ids for `people_missing_ppe` (D38); empty means every enabled item.
+    items: tuple[str, ...] = ()
     compare: Compare
     value: float = Field(ge=0)
     for_seconds: int = Field(ge=0)

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { useCameras } from "@/features/cameras/queries";
+import { enabledItems } from "@/features/ppe/form";
+import { usePpeItems } from "@/features/ppe/queries";
 import { t, tf } from "@/lib/i18n";
 import { useAuth } from "@/stores/auth";
 import { DraftBar } from "./draft-bar";
@@ -19,6 +21,8 @@ export function RulesScreen() {
   const cameras = useCameras();
   const zones = useAllZones((cameras.data ?? []).map((c) => c.id));
   const rules = useRules();
+  const kit = usePpeItems(canManage);
+  const kitItems = enabledItems(kit.data ?? []).map((i) => ({ id: i.id, name: i.name }));
   const save = useSaveRule();
   const remove = useDeleteRule();
   const [form, setForm] = useState<RuleForm | null>(null);
@@ -62,6 +66,7 @@ export function RulesScreen() {
         <RuleBuilder
           form={form}
           zones={zones}
+          kitItems={kitItems}
           saving={save.isPending}
           error={save.error?.message ?? remove.error?.message ?? null}
           onChange={setForm}

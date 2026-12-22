@@ -16,15 +16,15 @@ export function VideoTile({ id, name, zones }: { id: string; name: string; zones
   const video = useRef<HTMLVideoElement>(null);
   const status = useMse(id, video);
   return (
-    <figure className="relative aspect-video overflow-hidden rounded-control bg-black">
+    <figure className="relative aspect-video overflow-hidden rounded-card bg-tile">
       <video ref={video} muted playsInline className="h-full w-full object-contain" />
       <ZoneOverlay zones={zones} />
       <ZoneLabels zones={zones} />
-      <figcaption className="absolute left-1 top-1 rounded-control bg-black/60 px-1.5 py-0.5 text-sm text-white">
+      <figcaption className="absolute left-1 top-1 max-w-[calc(100%-0.5rem)] truncate whitespace-nowrap rounded-card bg-tile/60 px-1.5 py-0.5 text-xs text-white">
         {name}
       </figcaption>
       {status !== "playing" && (
-        <p role="status" className="absolute inset-x-2 top-8 rounded-control bg-black/70 p-2 text-sm text-white">
+        <p role="status" className="absolute inset-x-2 top-8 rounded-card bg-tile/70 p-2 text-sm text-white">
           {t(NOTE[status])}
         </p>
       )}

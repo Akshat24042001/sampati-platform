@@ -14,6 +14,10 @@ class MeasureInput:
     ts: AwareTime
     zone_counts: dict[str, ZoneCount] = field(default_factory=dict)
     camera_health: dict[str, CameraHealth] = field(default_factory=dict)
+    # zone id -> people not moving in it; missing or None is Unknown.
+    still_counts: dict[str, int | None] = field(default_factory=dict)
+    # zone id -> item set -> people missing at least one of them (D38); missing or None is Unknown.
+    kit_counts: dict[str, dict[frozenset[str], int | None]] = field(default_factory=dict)
 
 
 class Measure(Protocol):

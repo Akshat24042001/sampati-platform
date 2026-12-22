@@ -9,8 +9,12 @@ from pydantic import BaseModel, Field
 from contracts.rules import Compare, Severity
 
 # Measures a rule can use today. Each one is a plugin in vision/measures.
-MEASURES = ("people_in_zone", "camera_health")
+MEASURES = ("people_in_zone", "people_still_in_zone", "people_missing_ppe", "camera_health")
 ZONE_MEASURE = "people_in_zone"
+STILL_MEASURE = "people_still_in_zone"  # people not moving in a zone (D34)
+PPE_MEASURE = "people_missing_ppe"  # people without safety kit items, Preview (D34, D38)
+ZONE_MEASURES = (ZONE_MEASURE, STILL_MEASURE, PPE_MEASURE)
+MAX_ITEMS = 20
 CAMERA_MEASURE = "camera_health"
 MAX_VALUE = 200
 MAX_SECONDS = 86_400
@@ -23,6 +27,8 @@ class RuleIn(BaseModel):
     measure: str
     zone_ids: list[uuid.UUID] = Field(default_factory=list)
     camera_ids: list[uuid.UUID] = Field(default_factory=list)
+    # Safety kit item ids, only for people_missing_ppe (at least one there).
+    items: list[uuid.UUID] = Field(default_factory=list, max_length=MAX_ITEMS)
     compare: Compare
     value: float = Field(ge=0, le=MAX_VALUE)
     for_seconds: int = Field(ge=0, le=MAX_SECONDS)
@@ -36,6 +42,7 @@ class RuleOut(BaseModel):
     measure: str
     zone_ids: list[str]
     camera_ids: list[str] = Field(default_factory=list)
+    items: list[str] = Field(default_factory=list)
     compare: str
     value: float
     for_seconds: int
