@@ -43,7 +43,7 @@ export function AddressStep({ form, editing, onChange }: Props) {
             placeholder={f.key === "password" && editing ? t("cameras.address.passwordKeep") : undefined}
             onChange={(e) => onChange({ ...form, [f.key]: e.target.value })}
           />
-          {f.help && <p className="text-[13px] text-soft">{t(f.help)}</p>}
+          {f.help && <p className="text-sm text-soft">{t(f.help)}</p>}
         </div>
       ))}
     </div>

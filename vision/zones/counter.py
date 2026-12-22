@@ -84,7 +84,24 @@ def zone_state(count: int | None, zone: ZoneDef) -> ZoneState:
 class ZoneCounter:
     def __init__(self, zone: ZoneDef, window_seconds: float) -> None:
         self._zone = zone
+        self._window = window_seconds
         self._smoothers = {cam: MedianSmoother(window_seconds) for cam in zone.camera_ids}
+
+    @property
+    def zone(self) -> ZoneDef:
+        return self._zone
+
+    def retarget(self, zone: ZoneDef, window_seconds: float) -> bool:
+        """Take new limits or a new name and keep the counts, when the shape and cameras are the same."""
+        same = (
+            zone.zone_id == self._zone.zone_id
+            and zone.polygon == self._zone.polygon
+            and zone.camera_ids == self._zone.camera_ids
+            and window_seconds == self._window
+        )
+        if same:
+            self._zone = zone
+        return same
 
     def observe(self, camera_id: str, ts: datetime, boxes: Sequence[Box] | None) -> None:
         """`boxes=None` means the camera is unhealthy at ts: it contributes unknown."""

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useCameras } from "@/features/cameras/queries";
+import { DraftBar } from "@/features/rules/draft-bar";
 import { t, tf } from "@/lib/i18n";
 import { useAuth } from "@/stores/auth";
 import { draftOf, newDraft, type Draft } from "./editor";
@@ -43,7 +44,7 @@ function Editor({ cameraId, canManage, cameraOn }: { cameraId: string; canManage
           feet={feet.data ?? []}
           onChange={(polygon) => draft && setDraft({ ...draft, polygon })}
         />
-        <p className="text-xs text-muted-foreground">{tf("zones.feetNote", { n: feet.data?.length ?? 0 })}</p>
+        <p className="text-sm text-soft">{tf("zones.feetNote", { n: feet.data?.length ?? 0 })}</p>
       </div>
       <div className="flex flex-col gap-3">
         {zones.data ? (
@@ -81,11 +82,14 @@ export function ZonesScreen() {
   return (
     <>
       <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("zones.title")}</h1>
+      <div className="mb-3">
+        <DraftBar />
+      </div>
       <div className="mb-3 flex flex-col gap-1">
         <label htmlFor="zone-camera" className="text-sm font-medium">{t("zones.pickCamera")}</label>
         <select
           id="zone-camera"
-          className="h-9 max-w-xs rounded-control border border-input bg-background px-2 text-sm"
+          className="min-h-11 max-w-xs rounded-control border border-line bg-card px-2 text-sm"
           value={cameraId ?? ""}
           onChange={(e) => setCameraId(e.target.value || null)}
         >

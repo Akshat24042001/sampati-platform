@@ -6,7 +6,7 @@ export function Input({ className, type = "text", ...props }: React.ComponentPro
     <input
       type={type}
       className={cn(
-        "w-full rounded-control border border-line bg-card px-3 py-2 text-ink placeholder:text-soft",
+        "min-h-11 w-full rounded-control border border-line bg-card px-3 py-2 text-base text-ink placeholder:text-soft",
         className,
       )}
       {...props}

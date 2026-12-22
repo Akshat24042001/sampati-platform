@@ -31,7 +31,7 @@ export function ZoneOverlay({ zones }: { zones: ZoneState[] }) {
 
 export function ZoneLabels({ zones }: { zones: ZoneState[] }) {
   return (
-    <ul className="absolute bottom-1 left-1 flex flex-col gap-0.5 text-xs">
+    <ul className="absolute bottom-1 left-1 flex flex-col gap-0.5 text-sm">
       {zones.map((zone) => (
         <li key={zone.zone_key} className="rounded-control bg-black/60 px-1.5 py-0.5 text-white">
           {tf("live.zoneLine", { name: zone.name, state: stateLabel(zone.state) })}

@@ -47,6 +47,10 @@ class RuleEngine:
         self._state: dict[tuple[str, str], _State] = {}
         self.replace_rules(rules)
 
+    @property
+    def rules(self) -> tuple[RuleDef, ...]:
+        return self._rules
+
     def replace_rules(self, rules: Sequence[RuleDef]) -> None:
         for rule in rules:
             validate_rule(rule)

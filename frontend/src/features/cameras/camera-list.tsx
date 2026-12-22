@@ -37,7 +37,7 @@ const DOT: Record<Exclude<Health, "none">, string> = {
 export function HealthDot({ health }: { health: Health }) {
   if (health === "none") return null;
   return (
-    <span className="flex items-center gap-1.5 text-[13px]">
+    <span className="flex items-center gap-1.5 text-sm">
       <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", DOT[health])} />
       {t(`cameras.health.${health}`)}
     </span>
@@ -64,14 +64,14 @@ function Row({ camera, health, canEdit, confirming, onEdit, onSwitchOff, onAskOn
         <b className="text-[15px]">{camera.name}</b>
         <span
           className={cn(
-            "rounded-control px-2 py-0.5 text-xs font-semibold",
+            "rounded-control px-2 py-0.5 text-sm font-semibold",
             camera.enabled ? "bg-okbg text-ok-text" : "bg-line text-soft",
           )}
         >
           {camera.enabled ? t("cameras.on") : t("cameras.off")}
         </span>
         <HealthDot health={health} />
-        {!isRtsp && <span className="text-[13px] text-soft">{t("cameras.fileCamera")}</span>}
+        {!isRtsp && <span className="text-sm text-soft">{t("cameras.fileCamera")}</span>}
         <span className="ml-auto flex gap-2">
           {isRtsp && <Button onClick={onEdit}>{t("cameras.edit")}</Button>}
           {isRtsp && (
@@ -124,7 +124,7 @@ export function CameraList(p: Props) {
       {p.cameras.length === 0 ? (
         <Card>
           <p className="font-semibold">{t("cameras.emptyTitle")}</p>
-          <p className="text-[13px] text-soft">{t("cameras.emptyNext")}</p>
+          <p className="text-sm text-soft">{t("cameras.emptyNext")}</p>
         </Card>
       ) : (
         <ul className="flex flex-col gap-2.5">

@@ -8,10 +8,10 @@ interface Props {
 /** The required privacy tick. Used by the wizard and when switching a camera on. */
 export function PrivacyBox({ checked, onChange }: Props) {
   return (
-    <label className="flex items-start gap-2.5 text-[13px] font-semibold">
+    <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold">
       <input
         type="checkbox"
-        className="mt-0.5 size-4"
+        className="size-5 shrink-0"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />

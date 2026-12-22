@@ -57,7 +57,7 @@ export function TodayScreen() {
         <ShiftStrip status={status(zones)} data={zones.data} onRetry={() => void zones.refetch()} />
         <TrustCard data={zones.data} updatedAt={zones.dataUpdatedAt} />
       </div>
-      <p className="mt-[18px] text-[13px] text-soft">{t("aidOnly")}</p>
+      <p className="mt-[18px] text-sm text-soft">{t("aidOnly")}</p>
     </>
   );
 }

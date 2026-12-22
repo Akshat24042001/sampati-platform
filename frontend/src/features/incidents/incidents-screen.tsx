@@ -20,12 +20,12 @@ export function IncidentRow({ incident, zones, onOpen }: { incident: Incident; z
       <button
         type="button"
         onClick={onOpen}
-        className="grid w-full cursor-pointer grid-cols-[4rem_10rem_1fr_auto] items-center gap-3 border-b border-line px-4 py-3 text-left last:border-b-0"
+        className="grid min-h-11 w-full cursor-pointer grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 sm:grid-cols-[4rem_10rem_1fr_auto] border-b border-line px-4 py-3 text-left last:border-b-0"
       >
         <span>{clock(incident.opened_at)}</span>
         <span className="font-semibold">{zone}</span>
-        <span className="text-[13px] text-soft">{text.detail}</span>
-        <span className="text-[13px] font-semibold">{t(`incidents.status.${incident.status as Status}`)}</span>
+        <span className="col-span-2 text-sm text-soft sm:col-span-1">{text.detail}</span>
+        <span className="text-sm font-semibold">{t(`incidents.status.${incident.status as Status}`)}</span>
       </button>
     </li>
   );
@@ -63,7 +63,7 @@ export function IncidentsScreen() {
   return (
     <>
       <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("incidents.title")}</h1>
-      <div role="group" aria-label={t("incidents.filter")} className="mb-3 flex gap-2">
+      <div role="group" aria-label={t("incidents.filter")} className="mb-3 flex flex-wrap gap-2">
         {STATUSES.map((s) => (
           <Button key={s} variant={s === status ? "primary" : "default"} aria-pressed={s === status} onClick={() => { setStatus(s); setPage(1); setOpenId(null); }}>
             {t(`incidents.status.${s}`)}

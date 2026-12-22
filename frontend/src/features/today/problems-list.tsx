@@ -33,18 +33,18 @@ function Row({ incident, zones, pending, onAcknowledge }: {
     <li className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-line px-4 py-3 last:border-b-0">
       <div>
         <strong>{text.title}</strong>
-        <div className="text-[13px] text-soft">
+        <div className="text-sm text-soft">
           {text.detail} {text.since}
           {severity ? ` · ${t(severity)}` : ""}
         </div>
         {acknowledged && incident.acknowledged_by && (
-          <div className="text-[13px] text-ok-text">
+          <div className="text-sm text-ok-text">
             {tf("today.problems.acknowledgedBy", { name: incident.acknowledged_by })}
           </div>
         )}
       </div>
       {acknowledged ? (
-        <span className="text-[13px] font-semibold text-ok-text">{t("today.problems.acknowledged")}</span>
+        <span className="text-sm font-semibold text-ok-text">{t("today.problems.acknowledged")}</span>
       ) : (
         <Button variant="primary" disabled={pending} onClick={() => onAcknowledge(incident.id)}>
           {pending ? t("today.problems.acknowledging") : t("today.problems.acknowledge")}

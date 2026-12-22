@@ -42,7 +42,7 @@ export function DetectionTileView({
           {t("live.detectionStale")}
         </p>
       )}
-      <figcaption className="absolute bottom-1 left-1 rounded-control bg-black/60 px-1.5 py-0.5 text-xs text-white">
+      <figcaption className="absolute bottom-1 left-1 rounded-control bg-black/60 px-1.5 py-0.5 text-sm text-white">
         {name}
         {state === "showing" && age !== null && ` - ${tf("live.checkedAgo", { seconds: Math.round(age) })}`}
       </figcaption>

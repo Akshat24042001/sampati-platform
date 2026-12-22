@@ -121,6 +121,40 @@ async def feet(session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID) 
     return await repository.feet(session, site_id, camera_id)
 
 
+async def copy_zones(session: AsyncSession, source: ConfigVersion, target: ConfigVersion) -> int:
+    """Copy the zones of one version, with their cameras, into another. Zone keys stay the same."""
+    copied = 0
+    for old in await repository.list_for_version(session, source.id):
+        row = Zone(
+            site_id=target.site_id,
+            config_version_id=target.id,
+            zone_key=old.zone_key,
+            name=old.name,
+            polygon=old.polygon,
+            min_people=old.min_people,
+            max_people=old.max_people,
+        )
+        await repository.add(session, row, await repository.camera_ids(session, old.id))
+        copied += 1
+    return copied
+
+
+async def delete_for_version(session: AsyncSession, version_id: uuid.UUID) -> None:
+    """Remove every zone of a draft (used when the draft is discarded)."""
+    await versions.require_draft(session, version_id)
+    for row in await repository.list_for_version(session, version_id):
+        await repository.delete(session, row)
+
+
+async def snapshots(session: AsyncSession, version_id: uuid.UUID) -> dict[uuid.UUID, dict[str, object]]:
+    """Each zone of a version as plain values, for See changes."""
+    out: dict[uuid.UUID, dict[str, object]] = {}
+    for row in await repository.list_for_version(session, version_id):
+        cams = sorted(str(c) for c in await repository.camera_ids(session, row.id))
+        out[row.zone_key] = {**_snapshot(row), "camera_ids": cams}
+    return out
+
+
 async def ensure_draft(
     session: AsyncSession, site_id: uuid.UUID, *, actor_label: str, actor_user_id: uuid.UUID | None
 ) -> ConfigVersion:
@@ -132,19 +166,7 @@ async def ensure_draft(
         session, site_id, actor_label=actor_label, actor_user_id=actor_user_id
     )
     published = await versions.latest_published(session, site_id)
-    copied = 0
-    for old in await repository.list_for_version(session, published.id) if published else []:
-        row = Zone(
-            site_id=site_id,
-            config_version_id=draft.id,
-            zone_key=old.zone_key,
-            name=old.name,
-            polygon=old.polygon,
-            min_people=old.min_people,
-            max_people=old.max_people,
-        )
-        await repository.add(session, row, await repository.camera_ids(session, old.id))
-        copied += 1
+    copied = await copy_zones(session, published, draft) if published else 0
     rule_count = await versions.copy_rules(session, published, draft) if published else 0
     await audit.record(
         session,

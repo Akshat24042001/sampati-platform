@@ -18,7 +18,7 @@ export interface Draft {
   maxPeople: string;
 }
 
-export const newDraft = (): Draft => ({ id: null, name: "", polygon: [], minPeople: "1", maxPeople: "" });
+export const newDraft = (): Draft => ({ id: null, name: "", polygon: [], minPeople: "0", maxPeople: "" });
 
 export const draftOf = (zone: Zone): Draft => ({
   id: zone.id,
@@ -54,4 +54,23 @@ export function canSave(draft: Draft): boolean {
 export function limits(draft: Draft): { min_people: number; max_people: number | null } {
   const max = draft.maxPeople.trim() === "" ? null : count(draft.maxPeople);
   return { min_people: count(draft.minPeople), max_people: Number.isNaN(max) ? null : max };
+}
+
+export const ZONE_TYPES = ["normal", "restricted", "staffed"] as const;
+export type ZoneType = (typeof ZONE_TYPES)[number];
+
+/** People needed and allowed for each zone type. Restricted: nobody allowed. Staffed: at least one. */
+export function typeLimits(type: ZoneType): Pick<Draft, "minPeople" | "maxPeople"> {
+  if (type === "restricted") return { minPeople: "0", maxPeople: "0" };
+  if (type === "staffed") return { minPeople: "1", maxPeople: "" };
+  return { minPeople: "0", maxPeople: "" };
+}
+
+/** The type that matches the limits typed in, or null when they are custom. */
+export function zoneType(draft: Draft): ZoneType | null {
+  const found = ZONE_TYPES.find((type) => {
+    const l = typeLimits(type);
+    return l.minPeople === draft.minPeople.trim() && l.maxPeople === draft.maxPeople.trim();
+  });
+  return found ?? null;
 }

@@ -55,12 +55,12 @@ function CameraRow({ id, name }: { id: string; name: string }) {
         value={shown}
         onChange={(e) => { setText(e.target.value); save.reset(); }}
       />
-      <span className="text-[13px] text-soft">{t("settings.perSecond")}</span>
+      <span className="text-sm text-soft">{t("settings.perSecond")}</span>
       <Button variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate(value)}>
         {t("settings.save")}
       </Button>
-      {save.isSuccess && <span role="status" className="text-[13px]">{t("settings.saved")}</span>}
-      {save.isError && <span role="alert" className="text-[13px]">{t("settings.saveFailed")}</span>}
+      {save.isSuccess && <span role="status" className="text-sm">{t("settings.saved")}</span>}
+      {save.isError && <span role="alert" className="text-sm">{t("settings.saveFailed")}</span>}
     </li>
   );
 }

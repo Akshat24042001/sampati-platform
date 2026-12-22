@@ -41,7 +41,7 @@ export function ZoneCanvas({ pictureUrl, polygon, others, feet, onChange }: Prop
         if (dragging !== null) onChange(moveCorner(polygon, dragging, fraction(e.clientX, e.clientY)));
       }}
       onPointerUp={() => setDragging(null)}
-      onPointerLeave={() => setDragging(null)}
+      onPointerCancel={() => setDragging(null)}
     >
       {pictureUrl ? (
         // A frozen picture from the camera, so a plain img is right here.
@@ -64,14 +64,17 @@ export function ZoneCanvas({ pictureUrl, polygon, others, feet, onChange }: Prop
           key={i}
           type="button"
           aria-label={tf("zones.corner", { n: i + 1 })}
-          className="absolute size-4 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-full border-2 border-white bg-ok"
+          className="absolute flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-move touch-none items-center justify-center"
           style={{ left: `${p.x * PERCENT}%`, top: `${p.y * PERCENT}%` }}
           onPointerDown={(e) => {
             e.stopPropagation();
+            e.currentTarget.setPointerCapture?.(e.pointerId);
             setDragging(i);
           }}
           onClick={(e) => e.stopPropagation()}
-        />
+        >
+          <span aria-hidden className="size-4 rounded-full border-2 border-white bg-ok" />
+        </button>
       ))}
     </div>
   );

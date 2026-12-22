@@ -20,7 +20,7 @@ export function VideoTile({ id, name, zones }: { id: string; name: string; zones
       <video ref={video} muted playsInline className="h-full w-full object-contain" />
       <ZoneOverlay zones={zones} />
       <ZoneLabels zones={zones} />
-      <figcaption className="absolute left-1 top-1 rounded-control bg-black/60 px-1.5 py-0.5 text-xs text-white">
+      <figcaption className="absolute left-1 top-1 rounded-control bg-black/60 px-1.5 py-0.5 text-sm text-white">
         {name}
       </figcaption>
       {status !== "playing" && (

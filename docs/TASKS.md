@@ -255,11 +255,11 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 
 ## Later phases (one line each; detail written before the phase starts)
 - P3-09 (moved from Phase 3 on 2026-12-20, one camera at 5 checks/s runs fine) Picture preparation on the graphics card; re-run the benchmark. R17, D23
-- P4-01 Sentence rule builder. R23
+- [x] P4-01 Sentence rule builder (people in zone, templates, D35). R23
 - P4-02 Remaining measures: longest stay, time since last person, line crossings. R24
 - P4-03 Schedules, shifts, holidays, midnight crossing. R40
 - P4-04 Replay on clips and on 24 h of counts. R5
-- P4-05 Draft, publish, see changes, undo, hot reload confirm. R25, R26
+- [~] P4-05 Draft, publish, see changes, undo, hot reload (D36). Left: on-screen confirm that vision loaded it. R25, R26
 - P4-07 Capacity check before publish, using the box benchmark. R64
 - P4-06 Gate: publish and undo without restart, 50 staged events at least 95%. R5, R26
 - P5-01 Worker and jobs table. R32

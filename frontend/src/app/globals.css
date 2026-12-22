@@ -18,24 +18,24 @@
 
 /* Design tokens copied from docs/ui-reference.html. Components use these names only. */
 @theme {
-  --color-paper: #f5f2ea;
-  --color-card: #fffdf8;
-  --color-line: #ddd7c9;
-  --color-ink: #1d2620;
-  --color-soft: #5e675f;
-  --color-forest: #1f3d2e;
-  --color-forest2: #2c5240;
-  --color-ok: #3f7d58;
-  --color-short: #c98a2b;
-  --color-bad: #a8452e;
-  --color-unknown: #9a9c94;
-  --color-okbg: #e3eee4;
-  --color-shortbg: #f8ebd3;
-  --color-badbg: #f5dfd8;
-  --color-ok-text: #285a3c;
-  --color-short-text: #7a4f0d;
-  --color-bad-text: #84301c;
-  --color-on-forest: #dce6de;
+  --color-paper: #f5f8fc;
+  --color-card: #ffffff;
+  --color-line: #dce4ee;
+  --color-ink: #0f1e33;
+  --color-soft: #52627a;
+  --color-forest: #1d5fd1;
+  --color-forest2: #174ba6;
+  --color-ok: #2e7d4f;
+  --color-short: #c7821a;
+  --color-bad: #c0392b;
+  --color-unknown: #8a96a6;
+  --color-okbg: #e4f4ea;
+  --color-shortbg: #fdf0d8;
+  --color-badbg: #fbe5e2;
+  --color-ok-text: #1e6a3d;
+  --color-short-text: #7a4a06;
+  --color-bad-text: #9b2a1e;
+  --color-on-forest: #ffffff;
   --color-on-short: #1d1406;
   --color-white: #ffffff;
   --font-ui: "Instrument Sans Variable", system-ui, sans-serif;

@@ -27,9 +27,9 @@ export function TrustCard({ data, updatedAt }: Props) {
             </div>
           )}
           {found.unseen.map((zone) => (
-            <p key={zone} className="mt-2.5 text-[13px] text-soft">{tf("today.trust.cantSee", { zone })}</p>
+            <p key={zone} className="mt-2.5 text-sm text-soft">{tf("today.trust.cantSee", { zone })}</p>
           ))}
-          {found.unseen.length === 0 && <p className="mt-2.5 text-[13px] text-soft">{t("today.trust.allSeen")}</p>}
+          {found.unseen.length === 0 && <p className="mt-2.5 text-sm text-soft">{t("today.trust.allSeen")}</p>}
         </>
       ) : (
         <p className="text-soft">{t("today.trust.noZones")}</p>

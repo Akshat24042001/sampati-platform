@@ -22,13 +22,13 @@ const UNKNOWN_REASON = "other";
 
 export function Stepper({ current }: { current: WizardStep }) {
   return (
-    <ol aria-label={t("cameras.steps.label")} className="mb-4 flex flex-wrap gap-2 text-[13px]">
+    <ol aria-label={t("cameras.steps.label")} className="mb-4 flex flex-wrap gap-2 text-sm">
       {STEPS.map((s, i) => (
         <li
           key={s.id}
           aria-current={s.id === current ? "step" : undefined}
           className={cn(
-            "rounded-control border border-line px-2.5 py-1",
+            "rounded-control border border-line px-2.5 py-1.5",
             s.id === current ? "bg-forest font-semibold text-white" : "bg-card text-soft",
           )}
         >

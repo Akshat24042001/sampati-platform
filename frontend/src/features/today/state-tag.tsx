@@ -13,5 +13,5 @@ const TAG: Record<StateName, string> = {
 
 /** Colour always comes with a word. */
 export function StateTag({ state }: { state: StateName }) {
-  return <span className={cn("rounded-control px-2 py-0.5 text-xs font-semibold", TAG[state])}>{stateLabel(state)}</span>;
+  return <span className={cn("rounded-control px-2 py-0.5 text-sm font-semibold", TAG[state])}>{stateLabel(state)}</span>;
 }

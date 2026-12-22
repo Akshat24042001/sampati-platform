@@ -30,7 +30,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto mt-24 w-full max-w-sm px-4">
+    <main className="mx-auto mt-10 w-full sm:mt-24 max-w-sm px-4">
       <Card>
         <h1 className="mb-4 text-[25px] font-semibold tracking-tight">{t("login.title")}</h1>
         <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-3.5">

@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { t, tf } from "@/lib/i18n";
-import { canSave, MIN_CORNERS, removeCorner, type Draft } from "./editor";
+import { Info } from "@/components/info";
+import { canSave, MIN_CORNERS, removeCorner, typeLimits, ZONE_TYPES, zoneType, type Draft } from "./editor";
 
 interface Props {
   draft: Draft;
@@ -27,14 +28,23 @@ export function ZoneForm({ draft, saving, error, onChange, onSave, onDelete, onC
         onSave();
       }}
     >
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-soft">
         {draft.polygon.length < MIN_CORNERS ? tf("zones.needCorners", { n: MIN_CORNERS }) : t("zones.dragHelp")}
       </p>
       <div className="flex flex-col gap-1">
         <Label htmlFor="zone-name">{t("zones.name")}</Label>
         <Input id="zone-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm">{t("zones.type")}</span>
+        {ZONE_TYPES.map((type) => (
+          <Button key={type} type="button" variant={zoneType(draft) === type ? "primary" : "default"} onClick={() => set(typeLimits(type))}>
+            {t(`zones.types.${type}`)}
+          </Button>
+        ))}
+        <Info text={t("zones.typeHelp")} />
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1">
           <Label htmlFor="zone-min">{t("zones.minPeople")}</Label>
           <Input id="zone-min" inputMode="numeric" value={draft.minPeople} onChange={(e) => set({ minPeople: e.target.value })} />
@@ -53,7 +63,7 @@ export function ZoneForm({ draft, saving, error, onChange, onSave, onDelete, onC
         {draft.id !== null ? <Button type="button" onClick={onDelete}>{t("zones.delete")}</Button> : null}
         <Button type="button" onClick={onCancel}>{t("zones.cancel")}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">{t("zones.draftNote")}</p>
+      <p className="text-sm text-soft">{t("zones.draftNote")}</p>
     </form>
   );
 }

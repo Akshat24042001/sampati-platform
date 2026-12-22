@@ -1,12 +1,13 @@
-"""Versions (draft or published) and the rules inside them (blueprint 4.4).
+"""Versions (draft or published) and the rules inside them (blueprint 4.3, 4.4).
 
-Draft editing, testing and undo are built later (P4-05). Now: make a draft, add to it, publish it.
+Rules are edited in the draft only. The versions module publishes, undoes and discards.
 """
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
@@ -14,12 +15,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.errors import AppError, ConflictError, NotFoundError
 from backend.app.core.security import utcnow
+from backend.app.modules.cameras import service as cameras
 from backend.app.modules.logs import service as audit
 from backend.app.modules.rules import repository
 from backend.app.modules.rules.models import DRAFT, PUBLISHED, ConfigVersion, Rule
+from backend.app.modules.rules.schemas import CAMERA_MEASURE, MEASURES, ZONE_MEASURE, RuleIn, RuleOut
 from contracts.rules import RuleDef
 
 VERSION_ENTITY = "config_version"
+REFUSED = 422
 RULE_ENTITY = "rule"
 
 
@@ -141,9 +145,15 @@ def parse_rule(row: Rule) -> RuleDef:
 
 
 async def publish(
-    session: AsyncSession, version_id: uuid.UUID, *, actor_label: str, actor_user_id: uuid.UUID | None = None
+    session: AsyncSession,
+    version_id: uuid.UUID,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID | None = None,
+    note: str | None = None,
 ) -> ConfigVersion:
     version = await require_draft(session, version_id)
+    version.note = note
     version.status = PUBLISHED
     version.published_by = actor_label
     version.published_at = utcnow()
@@ -156,6 +166,145 @@ async def publish(
         actor_user_id=actor_user_id,
         actor_label=actor_label,
         site_id=version.site_id,
-        new_value={"number": version.number},
+        new_value={"number": version.number, "note": note},
     )
     return version
+
+
+async def list_versions(session: AsyncSession, site_id: uuid.UUID) -> Sequence[ConfigVersion]:
+    return await repository.list_versions(session, site_id)
+
+
+async def drop_draft_rules_and_version(session: AsyncSession, version: ConfigVersion) -> None:
+    """Delete a draft and its rules. Zones go first, through the zones service."""
+    await repository.delete_version(session, (await require_draft(session, version.id)))
+
+
+def rule_out(row: Rule) -> RuleOut:
+    d = parse_rule(row)
+    return RuleOut(
+        rule_key=row.rule_key,
+        name=row.name,
+        measure=d.measure,
+        zone_ids=list(d.zone_ids),
+        camera_ids=list(d.camera_ids),
+        compare=d.compare.value,
+        value=d.value,
+        for_seconds=d.for_seconds,
+        severity=d.severity.value,
+        cooldown_seconds=d.cooldown_seconds,
+    )
+
+
+async def _check_targets(
+    session: AsyncSession, site_id: uuid.UUID, body: RuleIn, zone_keys: set[uuid.UUID]
+) -> None:
+    if body.measure not in MEASURES:
+        raise AppError("That measure is not known.", REFUSED)
+    if body.measure == ZONE_MEASURE:
+        if not body.zone_ids:
+            raise AppError("Pick a zone for this rule.", REFUSED)
+        if any(z not in zone_keys for z in body.zone_ids):
+            raise AppError("A zone of this rule was not found.", REFUSED)
+    if body.measure == CAMERA_MEASURE:
+        if not body.camera_ids:
+            raise AppError("Pick a camera for this rule.", REFUSED)
+        for camera_id in body.camera_ids:
+            if not await cameras.exists(session, site_id, camera_id):
+                raise AppError("A camera of this rule was not found.", REFUSED)
+
+
+def _rule_def(rule_key: uuid.UUID, number: int, body: RuleIn) -> RuleDef:
+    return RuleDef(
+        rule_id=str(rule_key),
+        version=number,
+        name=body.name.strip() or body.name,
+        measure=body.measure,
+        zone_ids=tuple(str(z) for z in body.zone_ids) if body.measure == ZONE_MEASURE else (),
+        camera_ids=tuple(str(c) for c in body.camera_ids) if body.measure == CAMERA_MEASURE else (),
+        compare=body.compare,
+        value=body.value,
+        for_seconds=body.for_seconds,
+        severity=body.severity,
+        cooldown_seconds=body.cooldown_seconds,
+    )
+
+
+async def create_in_draft(
+    session: AsyncSession,
+    draft: ConfigVersion,
+    body: RuleIn,
+    zone_keys: set[uuid.UUID],
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID | None,
+) -> Rule:
+    await _check_targets(session, draft.site_id, body, zone_keys)
+    rule = _rule_def(uuid.uuid4(), draft.number, body)
+    return await add_rule(session, draft.id, rule, actor_label=actor_label, actor_user_id=actor_user_id)
+
+
+async def _draft_rule(session: AsyncSession, draft: ConfigVersion, rule_key: uuid.UUID) -> Rule:
+    await require_draft(session, draft.id)
+    row = await repository.get_rule(session, draft.id, rule_key)
+    if row is None:
+        raise NotFoundError("That rule was not found.")
+    return row
+
+
+async def update_in_draft(
+    session: AsyncSession,
+    draft: ConfigVersion,
+    rule_key: uuid.UUID,
+    body: RuleIn,
+    zone_keys: set[uuid.UUID],
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID | None,
+) -> Rule:
+    row = await _draft_rule(session, draft, rule_key)
+    await _check_targets(session, draft.site_id, body, zone_keys)
+    old = dict(row.body)
+    new = _rule_def(rule_key, draft.number, body).model_dump(mode="json", by_alias=True)
+    row.name, row.body = new["name"], new
+    await session.flush()
+    await _audit_rule(session, draft, "rule.update", rule_key, actor_label, actor_user_id, old, new)
+    return row
+
+
+async def delete_in_draft(
+    session: AsyncSession,
+    draft: ConfigVersion,
+    rule_key: uuid.UUID,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID | None,
+) -> None:
+    row = await _draft_rule(session, draft, rule_key)
+    old = dict(row.body)
+    await repository.delete_rule(session, row)
+    new = {"version": draft.number}
+    await _audit_rule(session, draft, "rule.delete", rule_key, actor_label, actor_user_id, old, new)
+
+
+async def _audit_rule(
+    session: AsyncSession,
+    draft: ConfigVersion,
+    action: str,
+    rule_key: uuid.UUID,
+    actor_label: str,
+    actor_user_id: uuid.UUID | None,
+    old: dict[str, Any],
+    new: dict[str, Any],
+) -> None:
+    await audit.record(
+        session,
+        action=action,
+        entity_type=RULE_ENTITY,
+        entity_id=str(rule_key),
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        site_id=draft.site_id,
+        old_value=old,
+        new_value=new,
+    )

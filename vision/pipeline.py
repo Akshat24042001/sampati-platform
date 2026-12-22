@@ -45,22 +45,27 @@ class Pipeline:
         self._tracker = tracker
         self._counters = list(zone_counters)
 
+    def replace_counters(self, zone_counters: Sequence[ZoneCounter]) -> None:
+        """New zones from a newly published version. One list swap, so a running step sees old or new."""
+        self._counters = list(zone_counters)
+
     def step(self, frame: Frame) -> FrameResult:
         meta = frame.meta
+        counters = self._counters
         health = self._health.observe(frame)
         tracks: list[Track] = []
         if health.healthy:
             detections = self._detector.detect(frame.image)
             tracks = self._tracker.update(detections, meta.width, meta.height)
             boxes = [t.box for t in tracks]
-            for counter in self._counters:
+            for counter in counters:
                 counter.observe(meta.camera_id, meta.ts, boxes)
         else:
             # Unknown, never zero: the zone counters drop their samples for this camera.
             self._tracker.reset()
-            for counter in self._counters:
+            for counter in counters:
                 counter.observe(meta.camera_id, meta.ts, None)
-        counts = [counter.snapshot(meta.ts) for counter in self._counters]
+        counts = [counter.snapshot(meta.ts) for counter in counters]
         return FrameResult(frame=frame, health=health, tracks=tracks, counts=counts)
 
     def stalled(self, now: datetime) -> tuple[CameraHealth, list[ZoneCount]]:
@@ -69,11 +74,12 @@ class Pipeline:
         Nothing is counted and nothing is zero: the smoothers only hold old samples, which expire.
         """
         health = self._health.tick(now)
+        counters = self._counters
         if not health.healthy:
             self._tracker.reset()
-            for counter in self._counters:
+            for counter in counters:
                 counter.observe(health.camera_id, now, None)
-        return health, [counter.snapshot(now) for counter in self._counters]
+        return health, [counter.snapshot(now) for counter in counters]
 
     def run(self) -> Generator[FrameResult]:
         """Open the source, yield one result per frame until it ends, then close it."""

@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
+from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -64,3 +65,24 @@ async def rule_key_exists(session: AsyncSession, site_id: uuid.UUID, rule_key: u
         select(Rule.id).where(Rule.site_id == site_id, Rule.rule_key == rule_key).limit(1)
     )
     return found is not None
+
+
+async def get_rule(session: AsyncSession, version_id: uuid.UUID, rule_key: uuid.UUID) -> Rule | None:
+    stmt = select(Rule).where(Rule.config_version_id == version_id, Rule.rule_key == rule_key)
+    return await session.scalar(stmt)
+
+
+async def delete_rule(session: AsyncSession, rule: Rule) -> None:
+    await session.delete(rule)
+    await session.flush()
+
+
+async def delete_version(session: AsyncSession, version: ConfigVersion) -> None:
+    await session.execute(sa_delete(Rule).where(Rule.config_version_id == version.id))
+    await session.delete(version)
+    await session.flush()
+
+
+async def list_versions(session: AsyncSession, site_id: uuid.UUID) -> Sequence[ConfigVersion]:
+    stmt = select(ConfigVersion).where(ConfigVersion.site_id == site_id).order_by(ConfigVersion.number.desc())
+    return (await session.scalars(stmt)).all()

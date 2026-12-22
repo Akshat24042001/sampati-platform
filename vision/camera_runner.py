@@ -91,13 +91,42 @@ class CameraRunner:
         self.last_ts: datetime | None = None
         self.frames = 0
 
+    @property
+    def zones(self) -> list[ZoneDef]:
+        return list(self._zones)
+
+    @property
+    def rules(self) -> tuple[RuleDef, ...]:
+        return self._engine.rules
+
     def replace_rules(self, rules: Sequence[RuleDef]) -> None:
         self._engine.replace_rules(narrow_rules(rules, self._cam_id, {z.zone_id for z in self._zones}))
+
+    def replace_setup(
+        self, zones: Sequence[ZoneDef], zone_smoothing: dict[str, float], rules: Sequence[RuleDef]
+    ) -> None:
+        """A newly published version: new zones and rules without a restart (blueprint 4.4).
+
+        Rules are checked first; if they fail, nothing changes. A zone with the same shape keeps
+        its counts, so a limit change does not flash Can't see.
+        """
+        self._engine.replace_rules(narrow_rules(rules, self._cam_id, {z.zone_id for z in zones}))
+        old = {c.zone.zone_id: c for c in self._counters}
+        counters: list[ZoneCounter] = []
+        for zone in zones:
+            kept = old.get(zone.zone_id)
+            window = zone_smoothing[zone.zone_id]
+            reuse = kept is not None and kept.retarget(zone, window)
+            counters.append(kept if reuse and kept is not None else ZoneCounter(zone, window))
+        self._zones, self._smoothing, self._counters = list(zones), zone_smoothing, counters
+        self._owned = [z for z in zones if z.camera_ids[0] == self._cam_id]
+        self._pipeline.replace_counters(counters)
 
     async def run(self, source: VideoSource) -> None:
         """Play the source to its end. The pipeline runs in a thread so other cameras keep going."""
         await self.start()
-        results = Pipeline(source, self._health, self._detector, self._tracker, self._counters).run()
+        self._pipeline = Pipeline(source, self._health, self._detector, self._tracker, self._counters)
+        results = self._pipeline.run()
         try:
             while (res := await asyncio.to_thread(next, results, None)) is not None:
                 await self._handle(res)
@@ -159,7 +188,9 @@ class CameraRunner:
         await self._store.camera_health(self.camera.camera_id, ts, health.healthy, reason)
         save = self._last_save is None or (ts - self._last_save).total_seconds() >= SAVE_EVERY_SECONDS
         for zone in self._owned:
-            zc = zone_counts[zone.zone_id]
+            zc = zone_counts.get(zone.zone_id)
+            if zc is None:  # a check started before a new version arrived; the next one has it
+                continue
             key = uuid.UUID(zone.zone_id)
             await self._store.zone_state(key, ts, zc.state.value)
             changed = self._last_counts.get(zone.zone_id, -1) != zc.count

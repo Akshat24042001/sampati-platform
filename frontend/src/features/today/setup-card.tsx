@@ -21,7 +21,7 @@ export function setupSteps(cameras: Camera[], zones: ZoneState[], ruleCount: num
   return [
     { label: "today.setup.cameras", href: "/cameras/", done: on.length > 0 },
     { label: "today.setup.zones", href: "/zones/", done: on.length > 0 && on.every((c) => zonesOf(c.id, zones).length > 0) },
-    { label: "today.setup.rule", href: "/zones/", done: ruleCount > 0 },
+    { label: "today.setup.rule", href: "/rules/", done: ruleCount > 0 },
   ];
 }
 
@@ -38,7 +38,7 @@ export function SetupCard({ steps }: { steps: SetupStep[] }) {
           <li key={s.label} className="flex items-center gap-2">
             <span aria-hidden>{s.done ? "\u2713" : "\u25CB"}</span>
             <span className={s.done ? "text-soft" : "font-semibold"}>{t(s.label)}</span>
-            {!s.done && <Link href={s.href} className="ml-auto text-[13px] font-semibold underline">{t("today.setup.open")}</Link>}
+            {!s.done && <Link href={s.href} className="ml-auto text-sm font-semibold underline">{t("today.setup.open")}</Link>}
           </li>
         ))}
       </ul>

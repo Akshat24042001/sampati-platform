@@ -63,7 +63,7 @@ describe("save to draft", () => {
     expect(url).toBe("/api/v1/zones");
     expect(init?.method).toBe("POST");
     expect(JSON.parse(String(init?.body))).toEqual({
-      camera_id: "c1", name: "Bay", polygon: SQUARE, min_people: 1, max_people: null,
+      camera_id: "c1", name: "Bay", polygon: SQUARE, min_people: 0, max_people: null,
     });
   });
   it("sends an existing zone with PATCH", async () => {

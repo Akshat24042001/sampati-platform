@@ -93,7 +93,7 @@ Event tables are defined once in `contracts/db/tables.py`; a third database role
 Vision service (reads the published setup, writes zone samples, state and health periods, incidents with a head-blurred
 snapshot under `local/media/<site>/<date>/`, and a watermark per camera). Needs the `backend` extra installed (database
 driver) and the dev database up: `.venv/Scripts/python -m vision.service --once-file` plays each file camera once and
-exits; without `--once-file` it keeps polling for a newer published version (`SAMPATI_VISION_POLL_SECONDS`, default 10);
+exits; without `--once-file` it keeps polling for a newer published version (setting `vision.config_poll_seconds`, default 5) and swaps zones and rules without a restart;
 `--loop` replays the clips. `rtsp` cameras are read from go2rtc at `rtsp://127.0.0.1:8554/<camera id>` (`SAMPATI_VISION_GO2RTC_HOST`, `SAMPATI_VISION_GO2RTC_RTSP_PORT`; no login) and are left out by `--once-file`. Env: `SAMPATI_DB_*`, `SAMPATI_VISION_USER`/`PASSWORD`, `SAMPATI_MEDIA_DIR` (default `local/media`).
 
 Live video (P3-04): go2rtc 1.11.0 is the only reader of each camera. Put `go2rtc.exe` in `local/bin/` (git-ignored; see

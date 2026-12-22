@@ -27,7 +27,7 @@ import { DetectionTile } from "./detection-tile";
 import { ActivityFeed, useActivityFeed, useRules } from "./activity-feed";
 import type { ZoneState } from "@/features/today/types";
 
-const COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
+const COLUMNS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-1 sm:grid-cols-2", 3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" };
 const RTSP_KIND = "rtsp";
 
 function Tile({ camera, mode, zones }: { camera: Camera; mode: ViewMode; zones: ZoneState[] }) {
@@ -46,7 +46,7 @@ export function OffTile({ name }: { name: string }) {
       <span className="flex items-center gap-1.5">
         {t("live.off")} <Info text={t("live.offInfo")} />
       </span>
-      <Link href="/cameras/" className="text-[13px] font-semibold underline">{t("nav.cameras")}</Link>
+      <Link href="/cameras/" className="text-sm font-semibold underline">{t("nav.cameras")}</Link>
     </div>
   );
 }
@@ -57,7 +57,7 @@ export function NoZoneChip() {
     <Link
       href="/zones/"
       title={t("live.noZoneInfo")}
-      className="absolute right-1 top-1 z-10 rounded-control bg-short-text px-1.5 py-0.5 text-xs font-semibold text-white"
+      className="absolute right-1 top-1 z-10 rounded-control bg-short-text px-1.5 py-0.5 text-sm font-semibold text-white"
     >
       {t("live.noZone")}
     </Link>

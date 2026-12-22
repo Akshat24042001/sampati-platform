@@ -41,7 +41,7 @@ export function IncidentDetail({ incident, zones, canAct, picture, busy, failed,
       ) : (
         <p role="status" className="text-soft">{picture.status === "loading" ? t("incidents.loading") : t("incidents.noPicture")}</p>
       )}
-      {mark && <p className="text-[13px]">{tf("incidents.marked", { mark: t(mark) })}</p>}
+      {mark && <p className="text-sm">{tf("incidents.marked", { mark: t(mark) })}</p>}
       {failed && <p role="alert" className="text-bad-text">{t("incidents.failed")}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {buttons.acknowledge && <Button variant="primary" disabled={busy} onClick={() => onAct("acknowledge")}>{t("incidents.acknowledge")}</Button>}

@@ -66,7 +66,7 @@ export function useSaveZone(cameraId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (draft: Draft) => saveZone(cameraId, draft),
-    onSuccess: () => client.invalidateQueries({ queryKey: zonesKey(cameraId) }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: zonesKey(cameraId) }), client.invalidateQueries({ queryKey: ["versions"] })]),
   });
 }
 
@@ -74,6 +74,6 @@ export function useDeleteZone(cameraId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteZone(id),
-    onSuccess: () => client.invalidateQueries({ queryKey: zonesKey(cameraId) }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: zonesKey(cameraId) }), client.invalidateQueries({ queryKey: ["versions"] })]),
   });
 }

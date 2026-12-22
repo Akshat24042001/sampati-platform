@@ -291,3 +291,12 @@ people in a zone who barely moved for a set time; no identity, no per-person sco
 safety kit check marked Preview (admin types items; the zone counts people missing them). Per-worker
 working or idle time stays out. Remote access goes through Tailscale with `tailscale serve` (HTTPS inside
 the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
+
+
+## D35. Zone colour follows its rules; new zones are Normal (P4-01, 2026-12-22)
+- Vision tightens each zone's people needed and allowed with its `people_in_zone` rules before counting (`vision/zones/limits.py`): "more than 0" makes it a restricted zone (anyone inside is Over limit, red), "fewer than 1" makes it a staffed post (nobody is Empty, red). Conflicting rules keep the zone's own limits and log a warning. No new zone state.
+- A new zone starts Normal (needed 0, no limit), so an empty office floor shows green, not red. The zone form has three type buttons (Normal, Restricted, Must be staffed) that only set the two numbers.
+
+## D36. Publish, undo and hot reload (P4-05, 2026-12-22)
+- Versions live in a `versions` module with no tables of its own (it calls the rules and zones services). Undo publishes a copy of an older version as a new number; it is refused while a draft is open. Discard deletes the draft rows. Publish refuses a rule pointing at a removed zone. `config_versions.note` added (migration 0011). Permission: existing `rules.manage` (Owner, Admin).
+- Vision polls every `vision.config_poll_seconds` (registry, default 5; the `SAMPATI_VISION_POLL_SECONDS` env var is gone), loads the whole setup, checks every rule first, then swaps zones and rules in each camera. A failed version is logged, the old one keeps running and that number is not retried. Zones with an unchanged shape keep their counts. Not yet: telling the admin on screen that vision loaded it, and cameras switched on after start still need a restart.

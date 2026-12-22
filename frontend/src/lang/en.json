@@ -11,7 +11,10 @@
     "cameras": "Cameras",
     "settings": "Settings",
     "signOut": "Sign out",
-    "zones": "Zones"
+    "more": "More",
+    "mobileLabel": "Main tabs",
+    "zones": "Zones",
+    "rules": "Rules"
   },
   "login": {
     "title": "Sign in",
@@ -309,6 +312,114 @@
     "published": "Showing the published version.",
     "feetNote": "Orange dots show where people recently stood ({n} kept). Positions only.",
     "cameraOff": "Camera is off",
-    "noPicture": "No picture"
+    "noPicture": "No picture",
+    "type": "Zone type",
+    "typeHelp": "Normal shows green. Restricted shows red when anyone is inside. Staffed shows red when nobody is there.",
+    "types": {
+      "normal": "Normal",
+      "restricted": "Restricted",
+      "staffed": "Must be staffed"
+    }
+  },
+  "rules": {
+    "title": "Rules",
+    "help": "A rule watches a zone and raises an alert when something is wrong for too long.",
+    "none": "No rules yet. Add one, or start from a template.",
+    "add": "Add rule",
+    "edit": "Change",
+    "save": "Save to draft",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "name": "Rule name (optional)",
+    "templates": "Quick start",
+    "templatesHelp": "A template fills in the sentence. You can change any part before saving.",
+    "template": {
+      "restricted": "Restricted area",
+      "staffed": "Post must be staffed",
+      "crowded": "Too many people"
+    },
+    "templateName": {
+      "restricted": "Nobody allowed in {zone}",
+      "staffed": "{zone} must be staffed",
+      "crowded": "Too many people in {zone}"
+    },
+    "when": "When people in",
+    "is": "are",
+    "peopleFor": "people for",
+    "minutesThen": "minutes, alert with",
+    "sentenceHelp": "0 minutes means alert at once. A restricted area is more than 0 people. An unattended post is fewer than 1.",
+    "zone": "Zone",
+    "pickZone": "Pick a zone",
+    "compareLabel": "Compare",
+    "valueLabel": "People",
+    "minutesLabel": "Minutes",
+    "severityLabel": "Severity",
+    "compare": {
+      "lt": "fewer than",
+      "lte": "at most",
+      "gt": "more than",
+      "gte": "at least",
+      "eq": "exactly"
+    },
+    "severity": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+    },
+    "sentence": "When people in {zone} are {compare} {value} {time}, alert with {severity} priority",
+    "atOnce": "at once",
+    "forMinutes": "for {n} min",
+    "someZone": "a zone",
+    "needZone": "Pick a zone.",
+    "badValue": "People must be a whole number from 0 to 200.",
+    "badMinutes": "Minutes must be from 0 to 1440.",
+    "inDraft": "You are changing draft {n}. Cameras keep the published rules until you publish.",
+    "draftBar": "Draft",
+    "draftCount": "Draft: {n} changes",
+    "draftHelp": "Changes are saved in a draft. Cameras use them only after Publish.",
+    "seeChanges": "See changes",
+    "hideChanges": "Hide changes",
+    "note": "Note (optional)",
+    "publish": "Publish",
+    "discard": "Discard",
+    "discardSure": "Throw away all changes in the draft?",
+    "published": "Published. Cameras pick it up in a few seconds.",
+    "noChanges": "Nothing changed yet.",
+    "what": "What",
+    "before": "Before",
+    "after": "After",
+    "kind": {
+      "zone": "Zone",
+      "rule": "Rule"
+    },
+    "change": {
+      "added": "added",
+      "removed": "removed",
+      "changed": "changed"
+    },
+    "field": {
+      "name": "Name",
+      "polygon": "Shape",
+      "min_people": "People needed",
+      "max_people": "People allowed",
+      "camera_ids": "Cameras",
+      "measure": "Measure",
+      "zone_ids": "Zones",
+      "compare": "Compare",
+      "value": "People",
+      "for_seconds": "Seconds",
+      "severity": "Severity",
+      "cooldown_seconds": "Quiet time (seconds)"
+    },
+    "noLimit": "No limit",
+    "corners": "{n} corners",
+    "versions": "Versions",
+    "versionsHelp": "Every publish makes a new version. Undo brings an older one back as a new version.",
+    "versionN": "Version {n}",
+    "inUse": "In use",
+    "undo": "Undo to this version",
+    "undoSure": "Bring back version {n} for all cameras?",
+    "undoNote": "Back to version {n}",
+    "undoBlocked": "Publish or discard the draft first."
   }
 }

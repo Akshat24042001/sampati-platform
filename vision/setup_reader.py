@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from contracts.rules import RuleDef
 from contracts.vision import Point, ZoneDef
 from vision.health.checker import HealthConfig
+from vision.zones.limits import apply_rule_limits
 
 log = logging.getLogger(__name__)
 
@@ -41,6 +42,8 @@ KEY_CONNECT = "camera.connect_timeout_seconds"
 KEY_READ = "camera.read_timeout_seconds"
 KEY_FIRST_WAIT = "camera.reconnect_first_wait_seconds"
 KEY_MAX_WAIT = "camera.reconnect_max_wait_seconds"
+KEY_POLL = "vision.config_poll_seconds"
+DEFAULT_POLL_SECONDS = 5.0  # vision.config_poll_seconds
 DEFAULT_CONNECT_SECONDS = 10.0
 DEFAULT_READ_SECONDS = 10.0
 DEFAULT_FIRST_WAIT_SECONDS = 2.0
@@ -68,6 +71,7 @@ SETTING_KEYS = (
     KEY_READ,
     KEY_FIRST_WAIT,
     KEY_MAX_WAIT,
+    KEY_POLL,
     *HEALTH_KEYS,
 )
 SETUP_TABLES = (
@@ -137,6 +141,7 @@ class Setup:
     zones: list[ZoneDef]
     zone_smoothing: dict[str, float]
     rules: list[RuleDef]
+    poll_seconds: float = DEFAULT_POLL_SECONDS
 
 
 def health_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> HealthConfig:
@@ -287,4 +292,5 @@ def build_setup(
         smoothing[zone.zone_id] = float(
             pick_setting(settings, KEY_SMOOTHING, DEFAULT_SMOOTHING_SECONDS, owner, row.zone_key)
         )
-    return Setup(site_id, number, cameras, zones, smoothing, rules)
+    poll = float(pick_setting(settings, KEY_POLL, DEFAULT_POLL_SECONDS))
+    return Setup(site_id, number, cameras, apply_rule_limits(zones, rules), smoothing, rules, poll)

@@ -77,17 +77,17 @@ export function NowCards({ zones, rules, incidents = [] }: { zones: ZoneState[];
         return (
           <div key={z.zone_key} className="rounded-card border border-line bg-card p-3">
             <b className="block text-[15px]">{z.name}</b>
-            <span className="block text-[13px]">
+            <span className="block text-sm">
               {[z.state === "unknown" ? null : peopleText(z.count), stateLabel(z.state)].filter(Boolean).join(", ")}
               {z.since && ` ${tf("live.since", { time: clock(z.since) })}`}
             </span>
             {alert && (
-              <span role="alert" className="block text-[13px] font-semibold text-bad">
+              <span role="alert" className="block text-sm font-semibold text-bad">
                 {tf("live.alertOpen", { time: clock(alert.opened_at) })}
               </span>
             )}
             {left !== null && (
-              <span role="timer" className="block text-[13px] font-semibold">
+              <span role="timer" className="block text-sm font-semibold">
                 {left > 0 ? tf("live.alertCountdown", { seconds: left }) : t("live.alertDue")}
               </span>
             )}
@@ -105,9 +105,9 @@ export function ActivityFeed({ lines, zones, rules, incidents }: { lines: FeedLi
       <div className="rounded-card border border-line bg-card p-3.5">
         <h2 className="mb-2 text-[15px] font-semibold">{t("live.feedTitle")}</h2>
         {lines.length === 0 ? (
-          <p className="text-[13px] text-soft">{t("live.feedEmpty")}</p>
+          <p className="text-sm text-soft">{t("live.feedEmpty")}</p>
         ) : (
-          <ul className="flex max-h-[50vh] flex-col gap-1.5 overflow-y-auto text-[13px]">
+          <ul className="flex max-h-[50vh] flex-col gap-1.5 overflow-y-auto text-sm">
             {lines.map((line) => (
               <li key={line.id}>{line.text}</li>
             ))}

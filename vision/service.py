@@ -29,6 +29,7 @@ from vision.clock import SystemClock
 from vision.config import ROOT_DIR, VisionConfig, load_config
 from vision.detect.base import Detector
 from vision.live_loop import go2rtc_url, run_live
+from vision.rules.engine import validate_rule
 from vision.setup_reader import Setup, SetupReader
 from vision.sources.latest import LatestFrameSource
 from vision.sources.pyav_source import PyAVSource
@@ -79,25 +80,42 @@ async def play_live(runner: CameraRunner, config: VisionConfig) -> None:
     await run_live(runner, factory, SystemClock())
 
 
+def apply_setup(setup: Setup, runners: Sequence[CameraRunner]) -> None:
+    """Swap every camera to the new zones and rules. Rules are checked for all first, so one bad
+    rule changes nothing anywhere."""
+    for rule in setup.rules:
+        validate_rule(rule)
+    for runner in runners:
+        cam_id = str(runner.camera.camera_id)
+        zones = [z for z in setup.zones if cam_id in z.camera_ids]
+        runner.replace_setup(zones, setup.zone_smoothing, setup.rules)
+
+
 async def poll_versions(
-    reader: SetupReader, site_id: uuid.UUID, runners: Sequence[CameraRunner], current: int, seconds: float
+    reader: SetupReader, site_id: uuid.UUID, runners: Sequence[CameraRunner], current: Setup
 ) -> None:
-    """Pick up a newer published version without a restart. A failed load keeps the old rules (R26)."""
+    """Pick up a newer published version without a restart (blueprint 4.4).
+
+    Waits `vision.config_poll_seconds` between looks. A version that fails to load keeps the old
+    zones and rules running, is logged, and is not tried again until a newer one is published.
+    """
+    number, seconds, failed = current.version_number, current.poll_seconds, 0
     while True:
         await asyncio.sleep(seconds)
+        latest: int | None = None
         try:
             latest = await reader.latest_number(site_id)
-            if latest is None or latest <= current:
+            if latest is None or latest <= number or latest == failed:
                 continue
-            loaded = await reader.load_rules(site_id)
-            if loaded is None:
+            setup = await reader.load(site_id)
+            if setup is None:
                 continue
-            for runner in runners:
-                runner.replace_rules(loaded[1])
-            current = loaded[0]
-            log.info("loaded published version %d", current)
+            apply_setup(setup, runners)
+            number, seconds = setup.version_number, setup.poll_seconds
+            log.info("loaded published version %d", number)
         except Exception:
-            log.exception("could not load the new version, keeping version %d", current)
+            failed = latest or failed
+            log.exception("could not load version %s, keeping version %d", latest, number)
 
 
 def make_runners(
@@ -151,9 +169,7 @@ async def run_service(
             setup, Store(engine, site_id), config.media_dir, detectors, config.detection_dir
         )
         log.info("version %d, %d camera(s)", setup.version_number, len(runners))
-        poller = asyncio.create_task(
-            poll_versions(reader, site_id, runners, setup.version_number, config.poll_seconds)
-        )
+        poller = asyncio.create_task(poll_versions(reader, site_id, runners, setup))
         try:
             files = [r for r in runners if r.camera.source_kind == "file"]
             lives = [] if once_file else [r for r in runners if r.camera.source_kind == "rtsp"]

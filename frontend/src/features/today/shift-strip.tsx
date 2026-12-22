@@ -65,15 +65,15 @@ export function ShiftStrip({ status, data, onRetry }: Props) {
   } else {
     body = (
       <div>
-        <div className="grid grid-cols-[150px_1fr_92px] gap-3 pb-1 font-mono text-xs text-soft">
+        <div className="hidden grid-cols-[150px_1fr_92px] gap-3 pb-1 font-mono sm:grid text-sm text-soft">
           <span />
           <span className="flex justify-between"><span>{clock(data.day_start)}</span><span>{t("today.strip.now")}</span></span>
           <span />
         </div>
         {data.zones.map((zone) => (
-          <div key={zone.zone_key} className="grid grid-cols-[150px_1fr_92px] items-center gap-3 py-1.5">
+          <div key={zone.zone_key} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-1.5 sm:grid-cols-[150px_1fr_92px]">
             <strong>{zone.name}</strong>
-            <Bar zone={zone} data={data} />
+            <div className="order-last col-span-2 sm:order-none sm:col-span-1"><Bar zone={zone} data={data} /></div>
             <StateTag state={zone.state} />
           </div>
         ))}

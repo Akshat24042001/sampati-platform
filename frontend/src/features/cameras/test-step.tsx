@@ -20,7 +20,7 @@ function Facts({ result }: { result: CameraTest }) {
     ["cameras.test.fps", fps],
   ];
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
       {rows.map(([label, value]) => (
         <div key={label} className="contents">
           <dt className="text-soft">{t(label)}</dt>
@@ -42,7 +42,7 @@ export function TestStep({ state, onTest }: Props) {
   return (
     <div className="flex flex-col gap-3.5">
       <h2 className="text-[15px] font-semibold">{t("cameras.test.title")}</h2>
-      <p className="text-[13px] text-soft">{t("cameras.test.intro")}</p>
+      <p className="text-sm text-soft">{t("cameras.test.intro")}</p>
       <div>
         <Button variant="primary" disabled={running} onClick={onTest}>
           {running ? t("cameras.test.running") : state.kind === "idle" ? t("cameras.test.run") : t("cameras.test.again")}
@@ -65,7 +65,7 @@ export function TestStep({ state, onTest }: Props) {
             />
           )}
           <Facts result={state.result} />
-          <p className="text-[13px] text-soft">{t("cameras.test.notStored")}</p>
+          <p className="text-sm text-soft">{t("cameras.test.notStored")}</p>
         </div>
       )}
     </div>

@@ -1,8 +1,33 @@
+"""Rule request and reply shapes (blueprint 4.3). A rule is checked data, never code."""
+
 from __future__ import annotations
 
 import uuid
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from contracts.rules import Compare, Severity
+
+# Measures a rule can use today. Each one is a plugin in vision/measures.
+MEASURES = ("people_in_zone", "camera_health")
+ZONE_MEASURE = "people_in_zone"
+CAMERA_MEASURE = "camera_health"
+MAX_VALUE = 200
+MAX_SECONDS = 86_400
+MAX_NAME = 200
+DEFAULT_COOLDOWN_SECONDS = 600
+
+
+class RuleIn(BaseModel):
+    name: str = Field(min_length=1, max_length=MAX_NAME)
+    measure: str
+    zone_ids: list[uuid.UUID] = Field(default_factory=list)
+    camera_ids: list[uuid.UUID] = Field(default_factory=list)
+    compare: Compare
+    value: float = Field(ge=0, le=MAX_VALUE)
+    for_seconds: int = Field(ge=0, le=MAX_SECONDS)
+    severity: Severity
+    cooldown_seconds: int = Field(default=DEFAULT_COOLDOWN_SECONDS, ge=0, le=MAX_SECONDS)
 
 
 class RuleOut(BaseModel):
@@ -10,7 +35,17 @@ class RuleOut(BaseModel):
     name: str
     measure: str
     zone_ids: list[str]
+    camera_ids: list[str] = Field(default_factory=list)
     compare: str
     value: float
     for_seconds: int
     severity: str
+    cooldown_seconds: int = 0
+
+
+class RulesOut(BaseModel):
+    """The draft rules when a draft exists, else the published ones."""
+
+    version: int | None
+    is_draft: bool
+    rules: list[RuleOut]
