@@ -12,9 +12,9 @@ import { ZoneForm } from "./zone-form";
 
 const MANAGE_PERMISSION = "zones.manage";
 
-function Editor({ cameraId, canManage }: { cameraId: string; canManage: boolean }) {
+function Editor({ cameraId, canManage, cameraOn }: { cameraId: string; canManage: boolean; cameraOn: boolean }) {
   const zones = useZones(cameraId);
-  const picture = usePicture(cameraId);
+  const picture = usePicture(cameraOn ? cameraId : null);
   const feet = useFeet(cameraId);
   const save = useSaveZone(cameraId);
   const remove = useDeleteZone(cameraId);
@@ -34,7 +34,8 @@ function Editor({ cameraId, canManage }: { cameraId: string; canManage: boolean 
   return (
     <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
       <div className="flex flex-col gap-2">
-        {picture.isError ? <p role="alert" className="text-sm text-bad">{picture.error.message}</p> : null}
+        {!cameraOn ? <p role="status" className="text-sm">{t("zones.cameraOff")}</p> : null}
+        {cameraOn && picture.isError ? <p role="alert" className="text-sm text-bad">{t("zones.noPicture")}</p> : null}
         <ZoneCanvas
           pictureUrl={picture.data ?? null}
           polygon={draft?.polygon ?? []}
@@ -76,6 +77,7 @@ export function ZonesScreen() {
   const cameras = useCameras();
   const canManage = useAuth((s) => s.user?.permissions.includes(MANAGE_PERMISSION) ?? false);
   const [cameraId, setCameraId] = useState<string | null>(null);
+  const cameraOn = cameras.data?.find((c) => c.id === cameraId)?.enabled ?? true;
   return (
     <>
       <h1 className="mb-3.5 text-[25px] font-semibold tracking-tight">{t("zones.title")}</h1>
@@ -93,7 +95,7 @@ export function ZonesScreen() {
           ))}
         </select>
       </div>
-      {cameraId ? <Editor key={cameraId} cameraId={cameraId} canManage={canManage} /> : <p>{t("zones.pickFirst")}</p>}
+      {cameraId ? <Editor key={cameraId} cameraId={cameraId} canManage={canManage} cameraOn={cameraOn} /> : <p>{t("zones.pickFirst")}</p>}
     </>
   );
 }

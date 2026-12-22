@@ -265,7 +265,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - P5-01 Worker and jobs table. R32
 - P5-02 Telegram, email, WhatsApp Cloud API channels. R32
 - P5-03 Escalation, hourly cap, grouping, offline summary. R32, R33
-- P5-04 Incident review screen with keyboard keys and clips. R30
+- P5-04 Incident review screen with keyboard keys and clips. R30 (basics done: list, status filter, paging, blurred snapshot, acknowledge, resolve, marks; keys and clips still open)
 - P5-06 Catch-up jobs: gap detection, local buffer then recorder source, replay engine at low rate, found-after-restart incidents, timer carry-over, clock correction. R56, R57, R59, R60
 - P5-07 Late findings summary alert and "Found after restart" on Today. R58
 - P5-09 SMS (USB GSM modem) and phone call channels. R63
@@ -274,7 +274,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - PL-01 Pilot line: 5 office days, under 3 false alerts per camera per day.
 - P6-01 Reports with print, Excel, PDF, schedule.
 - P6-02 Roles grid and second login step. R38, R39
-- P6-03 Full settings screen generated from the registry, with bulk edit and an "i" help icon on every value. R19, R22, R65
+- P6-03 Full settings screen generated from the registry, with bulk edit and an "i" help icon on every value. R19, R22, R65 (basics done: grouped site-level values, "i" help, Changed badge, reset, Owner-only; bulk edit still open)
 - P6-04 Four logs screens and export.
 - P6-05 System health screen.
 - P6-06 Templates as data files. R27

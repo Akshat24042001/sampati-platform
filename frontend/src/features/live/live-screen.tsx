@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { t, tf } from "@/lib/i18n";
+import { zonesOf } from "@/features/cameras/health";
 import { useCameras } from "@/features/cameras/queries";
 import type { Camera } from "@/features/cameras/types";
 import { useLive, useProblems, useZoneStates } from "@/features/today/queries";
@@ -32,6 +35,32 @@ function Tile({ camera, mode, zones }: { camera: Camera; mode: ViewMode; zones: 
     <DetectionTile id={camera.id} name={camera.name} />
   ) : (
     <VideoTile id={camera.id} name={camera.name} zones={zones.filter((z) => z.camera_id === camera.id)} />
+  );
+}
+
+/** A grey tile for a camera that is switched off, with a way to switch it on. */
+export function OffTile({ name }: { name: string }) {
+  return (
+    <div className="flex aspect-video flex-col items-center justify-center gap-1 rounded-control bg-line text-soft">
+      <b>{name}</b>
+      <span className="flex items-center gap-1.5">
+        {t("live.off")} <Info text={t("live.offInfo")} />
+      </span>
+      <Link href="/cameras/" className="text-[13px] font-semibold underline">{t("nav.cameras")}</Link>
+    </div>
+  );
+}
+
+/** Small chip on a tile when the camera has no zone yet. */
+export function NoZoneChip() {
+  return (
+    <Link
+      href="/zones/"
+      title={t("live.noZoneInfo")}
+      className="absolute right-1 top-1 z-10 rounded-control bg-short-text px-1.5 py-0.5 text-xs font-semibold text-white"
+    >
+      {t("live.noZone")}
+    </Link>
   );
 }
 
@@ -70,7 +99,9 @@ export function LiveScreen() {
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
 
-  const watched = (cameras.data ?? []).filter((c) => c.enabled && c.source_kind === RTSP_KIND);
+  const real = (cameras.data ?? []).filter((c) => c.source_kind === RTSP_KIND);
+  const watched = real.filter((c) => c.enabled);
+  const switchedOff = real.filter((c) => !c.enabled);
   const size = resolveGrid(choice, watched.length);
   const pages = pageCount(watched.length, size);
   const shown = pageOf(watched, size, Math.min(page, pages - 1));
@@ -90,12 +121,13 @@ export function LiveScreen() {
           </Button>
         ))}
         {canDetect && (
-          <span role="group" aria-label={t("live.viewMode")} className="flex gap-2">
+          <span role="group" aria-label={t("live.viewMode")} className="flex items-center gap-2">
             {(["detection", "video"] as const).map((m) => (
               <Button key={m} variant={m === mode ? "primary" : "default"} aria-pressed={m === mode} onClick={() => setChosen(m)}>
                 {t(`live.${m}`)}
               </Button>
             ))}
+            <Info text={t(mode === "detection" ? "live.detectionInfo" : "live.videoInfo")} />
           </span>
         )}
         {pages > 1 && (
@@ -118,18 +150,21 @@ export function LiveScreen() {
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className={`grid gap-3 ${COLUMNS[columnsFor(size)]}`}>
           {shown.map((camera) => (
-            <div
-              key={camera.id}
-              role="button"
-              tabIndex={0}
-              aria-label={tf("live.openBig", { name: camera.name })}
-              className="cursor-pointer"
-              onClick={() => setOpen(camera.id)}
-              onKeyDown={(e) => { if (e.key === "Enter") setOpen(camera.id); }}
-            >
-              <Tile camera={camera} mode={mode} zones={zoneList} />
+            <div key={camera.id} className="relative">
+              <div
+                role="button"
+                tabIndex={0}
+                aria-label={tf("live.openBig", { name: camera.name })}
+                className="cursor-pointer"
+                onClick={() => setOpen(camera.id)}
+                onKeyDown={(e) => { if (e.key === "Enter") setOpen(camera.id); }}
+              >
+                <Tile camera={camera} mode={mode} zones={zoneList} />
+              </div>
+              {zones.isSuccess && zonesOf(camera.id, zoneList).length === 0 && <NoZoneChip />}
             </div>
           ))}
+          {switchedOff.map((c) => <OffTile key={c.id} name={c.name} />)}
         </div>
         <ActivityFeed lines={feed} zones={zoneList} rules={rules} incidents={problems.data} />
       </div>

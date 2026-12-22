@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -46,7 +47,7 @@ function CameraRow({ id, name }: { id: string; name: string }) {
   const valid = shown !== "" && Number.isFinite(value) && value >= (s.minimum ?? 0) && value <= (s.maximum ?? Infinity);
   return (
     <li className="flex flex-wrap items-center gap-3 border-t border-line py-2.5">
-      <b className="min-w-40 text-[15px]">{name}</b>
+      <b className="flex min-w-40 items-center gap-1.5 text-[15px]">{name} <Info text={s.help} /></b>
       <Input
         aria-label={`${name}: ${s.label}`}
         className="w-24"
@@ -60,10 +61,6 @@ function CameraRow({ id, name }: { id: string; name: string }) {
       </Button>
       {save.isSuccess && <span role="status" className="text-[13px]">{t("settings.saved")}</span>}
       {save.isError && <span role="alert" className="text-[13px]">{t("settings.saveFailed")}</span>}
-      <details className="basis-full text-[13px] text-soft">
-        <summary className="cursor-pointer">{t("settings.help")}</summary>
-        <p className="mt-1">{s.help}</p>
-      </details>
     </li>
   );
 }
@@ -75,8 +72,9 @@ export function CameraChecks() {
   if (!canEdit) return <p>{t("settings.ownerOnly")}</p>;
   return (
     <Card>
-      <h2 className="text-[17px] font-semibold">{t("settings.cameraChecks")}</h2>
-      <p className="mb-2 text-[13px] text-soft">{t("settings.cameraChecksIntro")}</p>
+      <h2 className="flex items-center gap-1.5 text-[17px] font-semibold">
+        {t("settings.cameraChecks")} <Info text={t("settings.cameraChecksIntro")} />
+      </h2>
       <ul>{(cameras.data ?? []).map((c) => <CameraRow key={c.id} id={c.id} name={c.name} />)}</ul>
     </Card>
   );

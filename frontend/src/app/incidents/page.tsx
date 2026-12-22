@@ -1,10 +1,10 @@
 import { AppShell } from "@/components/app-shell";
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { IncidentsScreen } from "@/features/incidents/incidents-screen";
 
 export default function IncidentsPage() {
   return (
     <AppShell>
-      <PlaceholderPage title="incidents.title" body="incidents.placeholder" />
+      <IncidentsScreen />
     </AppShell>
   );
 }

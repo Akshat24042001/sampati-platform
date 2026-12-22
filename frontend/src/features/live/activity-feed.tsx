@@ -17,9 +17,12 @@ async function fetchRules(): Promise<Rule[]> {
 }
 
 /** The published rules. They change rarely, so they are fetched once a minute at most. */
+export function useRulesQuery() {
+  return useQuery({ queryKey: ["rules"], queryFn: fetchRules, staleTime: 60_000 });
+}
+
 export function useRules(): Rule[] {
-  const query = useQuery({ queryKey: ["rules"], queryFn: fetchRules, staleTime: 60_000 });
-  return query.data ?? [];
+  return useRulesQuery().data ?? [];
 }
 
 /** Builds the feed from changes in zone states and new incidents. Nothing is invented between updates. */

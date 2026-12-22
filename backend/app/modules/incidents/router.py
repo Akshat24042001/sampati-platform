@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +25,7 @@ router = APIRouter(prefix="/incidents", tags=["incidents"])
 View = Annotated[Principal, Depends(require_permission(INCIDENTS_VIEW))]
 Act = Annotated[Principal, Depends(require_permission(INCIDENTS_ACT))]
 Db = Annotated[AsyncSession, Depends(db_session)]
+IMAGE_TYPE = "image/jpeg"
 IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", max_length=200)]
 
 
@@ -50,6 +52,18 @@ async def list_incidents(
 @router.get("/{incident_id}", response_model=Envelope[IncidentOut])
 async def get_incident(incident_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
     return ok(IncidentOut.model_validate(await service.get_incident(session, incident_id)))
+
+
+@router.get(
+    "/{incident_id}/snapshot",
+    response_model=None,
+    responses={200: {"content": {IMAGE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}},
+)
+async def snapshot(incident_id: uuid.UUID, _: View, session: Db) -> Response:
+    """The blurred picture saved when the incident opened. Needs login and `incidents.view`."""
+    path = await service.snapshot_file(session, incident_id)
+    body = await asyncio.to_thread(path.read_bytes)
+    return Response(body, media_type=IMAGE_TYPE, headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.post("/{incident_id}/acknowledge", response_model=Envelope[IncidentOut])

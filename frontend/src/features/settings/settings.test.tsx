@@ -1,0 +1,80 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { canReset, groupSettings, isChanged, locked, needsReason, parseValue, type Setting } from "./logic";
+import { SettingRow } from "./setting-row";
+
+const noop = (): void => undefined;
+const setting = (over: Partial<Setting> = {}): Setting =>
+  ({
+    key: "camera.checks_per_second", label: "Checks per second", help: "How many pictures.", type: "int", value: 2,
+    source: "default", default: 2, minimum: 1, maximum: 10, choices: [], levels: ["site", "camera"],
+    permission: "admin", kind: "immediate", risky: false, ...over,
+  }) as Setting;
+const row = (s: Setting, role = "Owner", failed = false) =>
+  renderToStaticMarkup(<SettingRow setting={s} role={role} busy={false} failed={failed} onSave={noop} onReset={noop} />);
+
+describe("settings list", () => {
+  it("groups site-level settings by area and skips the rest", () => {
+    const groups = groupSettings([
+      setting(), setting({ key: "camera.read_timeout_seconds" }), setting({ key: "zone.type", levels: ["zone"] }),
+      setting({ key: "health.x" }),
+    ]);
+    expect(groups.map((g) => [g.area, g.items.length])).toEqual([["camera", 2], ["health", 1]]);
+  });
+  it("marks changed values and allows reset only for site values", () => {
+    expect(isChanged(setting())).toBe(false);
+    expect(isChanged(setting({ source: "site" }))).toBe(true);
+    expect(canReset(setting({ source: "site" }))).toBe(true);
+    expect(canReset(setting({ source: "camera" }))).toBe(false);
+  });
+});
+
+describe("settings row", () => {
+  it("shows label, range and no badge or reset for a default value", () => {
+    const html = row(setting());
+    expect(html).toContain("Checks per second");
+    expect(html).toContain("1 to 10");
+    expect(html).toContain("How many pictures.");
+    expect(html).not.toContain("Changed");
+    expect(html).not.toContain("Reset to default");
+  });
+  it("shows Changed and Reset for a site value", () => {
+    const html = row(setting({ source: "site", value: 5 }));
+    expect(html).toContain("Changed");
+    expect(html).toContain("Reset to default");
+  });
+  it("is read only for an Admin on an Owner-only setting", () => {
+    const owner = setting({ permission: "owner" });
+    expect(locked(owner, "Admin")).toBe(true);
+    expect(locked(owner, "Owner")).toBe(false);
+    const html = row(owner, "Admin");
+    expect(html).toContain("Owner only");
+    expect(html).toContain("disabled");
+    expect(html).not.toContain(">Save<");
+  });
+  it("asks for a reason on a risky setting and shows a save failure", () => {
+    const risky = setting({ risky: true });
+    expect(needsReason(risky, " ")).toBe(true);
+    expect(needsReason(risky, "demo")).toBe(false);
+    expect(row(risky)).toContain("Reason");
+    expect(row(setting(), "Owner", true)).toContain("Could not save");
+  });
+});
+
+describe("checking what was typed", () => {
+  it("accepts numbers inside the range only", () => {
+    const s = setting();
+    expect(parseValue(s, "5")).toBe(5);
+    expect(parseValue(s, "0")).toBeNull();
+    expect(parseValue(s, "11")).toBeNull();
+    expect(parseValue(s, "")).toBeNull();
+    expect(parseValue(s, "2.5")).toBeNull();
+    expect(parseValue(setting({ type: "float" }), "2.5")).toBe(2.5);
+  });
+  it("handles on or off and choices", () => {
+    expect(parseValue(setting({ type: "bool" }), "false")).toBe(false);
+    const e = setting({ type: "enum", choices: ["sub", "main"] });
+    expect(parseValue(e, "main")).toBe("main");
+    expect(parseValue(e, "other")).toBeNull();
+  });
+});

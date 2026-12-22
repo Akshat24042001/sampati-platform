@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { t } from "@/lib/i18n";
+import { useZoneStates } from "@/features/today/queries";
 import { useAuth } from "@/stores/auth";
 import { CameraList } from "./camera-list";
 import { CameraWizard } from "./camera-wizard";
+import { cameraHealth } from "./health";
 import { useCameras, useSwitchCamera } from "./queries";
 import type { Camera } from "./types";
 
@@ -15,6 +17,7 @@ type Editing = { camera: Camera | null } | null;
 
 export function CamerasScreen() {
   const cameras = useCameras();
+  const zones = useZoneStates();
   const switcher = useSwitchCamera();
   const canEdit = useAuth((s) => s.user?.permissions.includes(EDIT_PERMISSION) ?? false);
   const [editing, setEditing] = useState<Editing>(null);
@@ -25,6 +28,8 @@ export function CamerasScreen() {
     switcher.mutate({ id, on });
   }
 
+  const zoneList = zones.data?.zones ?? [];
+  const health = Object.fromEntries((cameras.data ?? []).map((c) => [c.id, cameraHealth(c, zoneList)]));
   const status = cameras.isPending ? "loading" : cameras.isError ? "error" : "ready";
   return (
     <>
@@ -35,6 +40,7 @@ export function CamerasScreen() {
         <CameraList
           status={status}
           cameras={cameras.data ?? []}
+          health={health}
           canEdit={canEdit}
           confirmingId={confirmingId}
           failed={switcher.isError}

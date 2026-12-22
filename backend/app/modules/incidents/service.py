@@ -6,9 +6,11 @@ by itself (actor `system:vision`); this service is what people do through the AP
 
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +28,8 @@ ENTITY = "incident"
 NOT_FOUND_MESSAGE = "That incident was not found."
 ALREADY_ACKNOWLEDGED = "This incident is already acknowledged."
 ALREADY_RESOLVED = "This incident is already resolved."
+NO_SNAPSHOT_MESSAGE = "This incident has no picture."
+DEFAULT_MEDIA_DIR = Path(__file__).resolve().parents[4] / "local" / "media"
 
 
 async def _site(session: AsyncSession) -> uuid.UUID:
@@ -43,6 +47,23 @@ async def get_incident(session: AsyncSession, incident_id: uuid.UUID) -> Inciden
     if incident is None:
         raise NotFoundError(NOT_FOUND_MESSAGE)
     return incident
+
+
+def media_dir() -> Path:
+    return Path(os.environ.get("SAMPATI_MEDIA_DIR", str(DEFAULT_MEDIA_DIR))).resolve()
+
+
+async def snapshot_file(session: AsyncSession, incident_id: uuid.UUID) -> Path:
+    """The blurred snapshot file. Only files inside the media folder are ever served."""
+    incident = await get_incident(session, incident_id)
+    stored = await repository.snapshot_path(session, incident.id)
+    if stored is None:
+        raise NotFoundError(NO_SNAPSHOT_MESSAGE)
+    root = media_dir()
+    path = (root / stored).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise NotFoundError(NO_SNAPSHOT_MESSAGE)
+    return path
 
 
 def _check_acknowledge(incident: Incident) -> None:

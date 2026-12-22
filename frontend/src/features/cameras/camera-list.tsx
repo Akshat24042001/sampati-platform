@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import type { Health } from "./health";
 import { PrivacyBox } from "./privacy-box";
 import type { Camera } from "./types";
 
@@ -26,8 +27,26 @@ export function EnableConfirm({ onConfirm, onCancel }: { onConfirm: () => void; 
   );
 }
 
+const DOT: Record<Exclude<Health, "none">, string> = {
+  healthy: "bg-ok",
+  cantSee: "bg-bad",
+  off: "bg-unknown",
+};
+
+/** A coloured dot with its word beside it. Nothing for a camera we have no evidence about. */
+export function HealthDot({ health }: { health: Health }) {
+  if (health === "none") return null;
+  return (
+    <span className="flex items-center gap-1.5 text-[13px]">
+      <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", DOT[health])} />
+      {t(`cameras.health.${health}`)}
+    </span>
+  );
+}
+
 interface RowProps {
   camera: Camera;
+  health: Health;
   canEdit: boolean;
   confirming: boolean;
   onEdit: () => void;
@@ -37,7 +56,7 @@ interface RowProps {
   onCancelOn: () => void;
 }
 
-function Row({ camera, canEdit, confirming, onEdit, onSwitchOff, onAskOn, onConfirmOn, onCancelOn }: RowProps) {
+function Row({ camera, health, canEdit, confirming, onEdit, onSwitchOff, onAskOn, onConfirmOn, onCancelOn }: RowProps) {
   const isRtsp = camera.source_kind === "rtsp" && canEdit;
   return (
     <li className="rounded-card border border-line bg-card p-3.5">
@@ -51,6 +70,7 @@ function Row({ camera, canEdit, confirming, onEdit, onSwitchOff, onAskOn, onConf
         >
           {camera.enabled ? t("cameras.on") : t("cameras.off")}
         </span>
+        <HealthDot health={health} />
         {!isRtsp && <span className="text-[13px] text-soft">{t("cameras.fileCamera")}</span>}
         <span className="ml-auto flex gap-2">
           {isRtsp && <Button onClick={onEdit}>{t("cameras.edit")}</Button>}
@@ -69,6 +89,8 @@ function Row({ camera, canEdit, confirming, onEdit, onSwitchOff, onAskOn, onConf
 interface Props {
   status: Status;
   cameras: Camera[];
+  /** Camera id to health. A camera missing here shows no dot. */
+  health?: Record<string, Health>;
   canEdit: boolean;
   confirmingId: string | null;
   failed: boolean;
@@ -110,6 +132,7 @@ export function CameraList(p: Props) {
             <Row
               key={c.id}
               camera={c}
+              health={p.health?.[c.id] ?? "none"}
               canEdit={p.canEdit}
               confirming={p.confirmingId === c.id}
               onEdit={() => p.onEdit(c)}

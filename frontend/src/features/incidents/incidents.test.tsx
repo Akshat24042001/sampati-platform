@@ -1,0 +1,82 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import type { Incident, ZoneState } from "@/features/today/types";
+import { available, pagesFor } from "./actions";
+import { IncidentDetail } from "./incident-detail";
+import { IncidentRow } from "./incidents-screen";
+import { act } from "./queries";
+
+const noop = (): void => undefined;
+const incident = (over: Partial<Incident> = {}): Incident =>
+  ({
+    id: "i1", subject_id: "z1", measure: "people_in_zone", compare: "lt", threshold: 1, value: 0, status: "open",
+    severity: "high", opened_at: "2026-12-18T10:00:00Z", condition_since: "2026-12-18T09:55:00Z", mark: null, ...over,
+  }) as Incident;
+const zones = [{ zone_key: "z1", name: "Boiler room" } as ZoneState];
+
+const detail = (inc: Incident, canAct: boolean, picture: "loading" | "error" | "ready" = "ready", failed = false) =>
+  renderToStaticMarkup(
+    <IncidentDetail incident={inc} zones={zones} canAct={canAct} picture={{ status: picture, url: "blob:x" }}
+      busy={false} failed={failed} onAct={noop} onClose={noop} />,
+  );
+
+describe("incident buttons", () => {
+  it("shows none without incidents.act", () => {
+    expect(available(incident(), false)).toEqual({ acknowledge: false, resolve: false, marks: [] });
+    const html = detail(incident(), false);
+    expect(html).not.toContain("Acknowledge");
+    expect(html).not.toContain("Resolve");
+    expect(html).not.toContain("False alarm");
+  });
+  it("offers acknowledge, resolve and marks on an open incident", () => {
+    const html = detail(incident(), true);
+    for (const word of ["Acknowledge", "Resolve", "Real", "False alarm", "Unsure"]) expect(html).toContain(word);
+  });
+  it("hides acknowledge once acknowledged and everything but marks once resolved", () => {
+    expect(available(incident({ status: "acknowledged" }), true).acknowledge).toBe(false);
+    const done = available(incident({ status: "resolved" }), true);
+    expect(done.resolve).toBe(false);
+    expect(done.marks).toHaveLength(3);
+  });
+});
+
+describe("incident row and detail states", () => {
+  it("shows time, zone, sentence and status", () => {
+    const html = renderToStaticMarkup(<IncidentRow incident={incident()} zones={zones} onOpen={noop} />);
+    expect(html).toContain("Boiler room");
+    expect(html).toContain("Needs at least 1. 0 seen.");
+    expect(html).toContain("Open");
+  });
+  it("shows the picture when ready, a short line while loading or when missing", () => {
+    expect(detail(incident(), true)).toContain("<img");
+    expect(detail(incident(), true, "loading")).toContain("Loading");
+    const none = detail(incident(), true, "error");
+    expect(none).toContain("No picture");
+    expect(none).not.toContain("<img");
+  });
+  it("shows a failure and the mark", () => {
+    const html = detail(incident({ mark: "false_alert" }), true, "ready", true);
+    expect(html).toContain("Could not save");
+    expect(html).toContain("Marked: False alarm");
+  });
+  it("counts pages", () => {
+    expect(pagesFor(0, 20)).toBe(1);
+    expect(pagesFor(41, 20)).toBe(3);
+  });
+});
+
+describe("changing an incident", () => {
+  beforeEach(() => vi.restoreAllMocks());
+  it("sends an Idempotency-Key and the mark body", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ data: incident(), error: null }), { status: 200 }),
+    );
+    await act("i1", "false_alert", "key-1");
+    const [url, init] = spy.mock.calls[0] ?? [];
+    expect(String(url)).toContain("/incidents/i1/mark");
+    expect(init?.body).toBe(JSON.stringify({ mark: "false_alert" }));
+    expect((init?.headers as Record<string, string>)["Idempotency-Key"]).toBe("key-1");
+    await act("i1", "resolve", "key-2");
+    expect(String(spy.mock.calls[1]?.[0])).toContain("/incidents/i1/resolve");
+  });
+});

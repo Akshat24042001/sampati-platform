@@ -85,15 +85,49 @@
       "cantSee": "{zone} shows \"Can't see\", not \"Empty\", until its camera is clear again.",
       "allSeen": "Every zone is being watched.",
       "noZones": "No zones to check yet."
+    },
+    "setup": {
+      "title": "Set up",
+      "open": "Open",
+      "info": "Finish these steps so zones are watched.",
+      "cameras": "Cameras on",
+      "zones": "Every camera has a zone",
+      "rule": "A rule exists"
     }
   },
   "incidents": {
     "title": "Incidents",
-    "placeholder": "Incidents will show here."
+    "loading": "Loading",
+    "error": "Could not load.",
+    "retry": "Try again",
+    "empty": "Nothing here",
+    "filter": "Status",
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {pages}",
+    "status": {
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "resolved": "Resolved"
+    },
+    "pictureAlt": "Picture from the alert, heads blurred",
+    "noPicture": "No picture",
+    "close": "Close",
+    "acknowledge": "Acknowledge",
+    "resolve": "Resolve",
+    "markInfo": "Say whether this alert was right. Your answer is saved with it.",
+    "mark": {
+      "real": "Real",
+      "false_alert": "False alarm",
+      "unsure": "Unsure"
+    },
+    "marked": "Marked: {mark}",
+    "failed": "Could not save. Try again.",
+    "time": "Time",
+    "zone": "Zone"
   },
   "settings": {
     "title": "Settings",
-    "placeholder": "Settings will show here.",
     "cameraChecks": "Checks per camera",
     "cameraChecksIntro": "How many pictures each camera checks every second. Use 5 for a demo or a danger zone. A change is used after the checking service restarts.",
     "perSecond": "per second",
@@ -101,8 +135,30 @@
     "saved": "Saved",
     "saveFailed": "Could not save. Check the number and try again.",
     "loadFailed": "Could not load the settings.",
-    "help": "What is this?",
-    "ownerOnly": "Only an Owner can change settings."
+    "ownerOnly": "Only an Owner can change settings.",
+    "changed": "Changed",
+    "reset": "Reset to default",
+    "resetting": "Resetting",
+    "reason": "Reason",
+    "ownerRow": "Owner only",
+    "range": "{min} to {max}",
+    "loading": "Loading",
+    "retry": "Try again",
+    "yes": "On",
+    "no": "Off",
+    "default": "Default: {value}",
+    "areas": {
+      "access": "Sign in",
+      "buffer": "Recording buffer",
+      "camera": "Cameras",
+      "count": "Counting",
+      "detect": "Detection",
+      "detection": "Detection view",
+      "health": "Camera health",
+      "live": "Live",
+      "track": "Tracking",
+      "zone": "Zones"
+    }
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
@@ -180,6 +236,11 @@
       "save": "Save camera",
       "saving": "Saving",
       "saveFailed": "Could not save the camera."
+    },
+    "health": {
+      "healthy": "Healthy",
+      "cantSee": "Can't see",
+      "off": "Off"
     }
   },
   "live": {
@@ -198,7 +259,7 @@
     "lost": "Lost the picture. Reconnecting.",
     "needsH264": "This browser cannot play H.265 video. Ask your installer to set the camera's sub stream to H.264 in the camera's own settings.",
     "zoneLine": "{name}: {state}",
-    "detection": "Detection",
+    "detection": "People",
     "video": "Video",
     "viewMode": "What the tiles show",
     "detectionAlt": "{name}: what the system checked, with boxes around people",
@@ -218,7 +279,13 @@
     "since": "since {time}",
     "close": "Close",
     "openBig": "Open {name} full screen",
-    "alertOpen": "Alert open since {time}"
+    "alertOpen": "Alert open since {time}",
+    "detectionInfo": "Shows the people the system found, with a box around each.",
+    "videoInfo": "Shows the plain camera picture.",
+    "off": "Off",
+    "noZone": "No zone",
+    "noZoneInfo": "This camera has no zone yet. Open Zones to draw one.",
+    "offInfo": "This camera is switched off. Open Cameras to switch it on."
   },
   "zones": {
     "title": "Zones",
@@ -240,6 +307,8 @@
     "draftNote": "Saving changes the draft only. The zone is not watched until the draft is published.",
     "inDraft": "Showing draft version {n}.",
     "published": "Showing the published version.",
-    "feetNote": "Orange dots show where people recently stood ({n} kept). Positions only."
+    "feetNote": "Orange dots show where people recently stood ({n} kept). Positions only.",
+    "cameraOff": "Camera is off",
+    "noPicture": "No picture"
   }
 }

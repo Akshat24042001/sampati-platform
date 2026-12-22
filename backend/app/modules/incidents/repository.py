@@ -11,7 +11,7 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.paging import PageParams
-from backend.app.modules.incidents.models import Incident
+from backend.app.modules.incidents.models import Incident, IncidentMedia
 
 
 @dataclass(frozen=True)
@@ -60,4 +60,15 @@ async def get(
     query = select(Incident).where(Incident.id == incident_id, Incident.site_id == site_id)
     if lock:
         query = query.with_for_update()
+    return await session.scalar(query)
+
+
+async def snapshot_path(session: AsyncSession, incident_id: uuid.UUID) -> str | None:
+    """The stored path (relative to the media folder) of the incident's blurred snapshot, if any."""
+    query = (
+        select(IncidentMedia.path)
+        .where(IncidentMedia.incident_id == incident_id, IncidentMedia.kind == "snapshot")
+        .order_by(IncidentMedia.created_at)
+        .limit(1)
+    )
     return await session.scalar(query)
