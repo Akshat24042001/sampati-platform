@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 # Product defaults, copied from docs/SETTINGS.md (the backend registry holds the same numbers).
 DEFAULT_CHECKS_PER_SECOND = 2.0  # camera.checks_per_second
 DEFAULT_SMOOTHING_SECONDS = 3.0  # count.smoothing_seconds
+DEFAULT_HOLD_SECONDS = 4.0  # count.state_hold_seconds
 DEFAULT_MODEL = "nano"  # detect.model
 DEFAULT_HEAD_BLUR = True  # privacy.head_blur
 DEFAULT_FEET_KEPT = 200  # zone.feet_dots_kept
@@ -37,6 +38,7 @@ DEFAULT_QUALITY = 70  # detection.jpeg_quality
 DEFAULT_WIDTH = 960  # detection.max_width
 KEY_CHECKS = "camera.checks_per_second"
 KEY_SMOOTHING = "count.smoothing_seconds"
+KEY_HOLD = "count.state_hold_seconds"
 KEY_MODEL = "detect.model"
 KEY_HEAD_BLUR = "privacy.head_blur"
 KEY_CONNECT = "camera.connect_timeout_seconds"
@@ -155,6 +157,7 @@ class Setup:
     zone_smoothing: dict[str, float]
     rules: list[RuleDef]
     poll_seconds: float = DEFAULT_POLL_SECONDS
+    zone_hold: dict[str, float] = field(default_factory=dict)
 
 
 def health_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> HealthConfig:
@@ -312,6 +315,7 @@ def build_setup(
     known = {c.camera_id for c in cameras}
     zones: list[ZoneDef] = []
     smoothing: dict[str, float] = {}
+    hold: dict[str, float] = {}
     for row in zone_rows:
         cam_ids = [link.camera_id for link in links if link.zone_id == row.id and link.camera_id in known]
         if not cam_ids:
@@ -323,5 +327,8 @@ def build_setup(
         smoothing[zone.zone_id] = float(
             pick_setting(settings, KEY_SMOOTHING, DEFAULT_SMOOTHING_SECONDS, owner, row.zone_key)
         )
+        hold[zone.zone_id] = float(
+            pick_setting(settings, KEY_HOLD, DEFAULT_HOLD_SECONDS, owner, row.zone_key)
+        )
     poll = float(pick_setting(settings, KEY_POLL, DEFAULT_POLL_SECONDS))
-    return Setup(site_id, number, cameras, apply_rule_limits(zones, rules), smoothing, rules, poll)
+    return Setup(site_id, number, cameras, apply_rule_limits(zones, rules), smoothing, rules, poll, hold)

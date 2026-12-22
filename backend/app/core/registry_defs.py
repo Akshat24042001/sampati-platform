@@ -81,6 +81,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("zone.min_checks_per_second", "float", 0.0, "Z", lo=0, hi=10, kind=_D),
     _d("zone.feet_dots_kept", "int", 200, "S", lo=10, hi=2000),
     _d("count.smoothing_seconds", "float", 3.0, "SCZ", lo=1, hi=30, kind=_D),
+    _d("count.state_hold_seconds", "float", 4.0, "SCZ", lo=0, hi=60, kind=_D),
     # People not moving in a zone (D34, D37): zone-level count only, nothing per person is kept.
     _d("still.window_seconds", "int", 4, "SC", lo=2, hi=600, kind=_D),
     _d("still.move_limit", "float", 0.05, "SC", lo=0.01, hi=0.3, kind=_D),

@@ -82,16 +82,20 @@ def zone_state(count: int | None, zone: ZoneDef) -> ZoneState:
 
 
 class ZoneCounter:
-    def __init__(self, zone: ZoneDef, window_seconds: float) -> None:
+    def __init__(self, zone: ZoneDef, window_seconds: float, hold_seconds: float = 0.0) -> None:
         self._zone = zone
         self._window = window_seconds
+        self._hold = timedelta(seconds=hold_seconds)
         self._smoothers = {cam: MedianSmoother(window_seconds) for cam in zone.camera_ids}
+        # Held result: a known state must last `hold_seconds` before it replaces another known state.
+        self._held: tuple[int | None, ZoneState] | None = None
+        self._pending: tuple[ZoneState, datetime] | None = None
 
     @property
     def zone(self) -> ZoneDef:
         return self._zone
 
-    def retarget(self, zone: ZoneDef, window_seconds: float) -> bool:
+    def retarget(self, zone: ZoneDef, window_seconds: float, hold_seconds: float | None = None) -> bool:
         """Take new limits or a new name and keep the counts, when the shape and cameras are the same."""
         same = (
             zone.zone_id == self._zone.zone_id
@@ -101,6 +105,8 @@ class ZoneCounter:
         )
         if same:
             self._zone = zone
+            if hold_seconds is not None:
+                self._hold = timedelta(seconds=hold_seconds)
         return same
 
     def observe(self, camera_id: str, ts: datetime, boxes: Sequence[Box] | None) -> None:
@@ -114,10 +120,22 @@ class ZoneCounter:
     def snapshot(self, now: datetime) -> ZoneCount:
         per_camera = {cam: s.value(now) for cam, s in self._smoothers.items()}
         count, partly = combine_cameras(per_camera)
-        return ZoneCount(
-            zone_id=self._zone.zone_id,
-            ts=now,
-            count=count,
-            state=zone_state(count, self._zone),
-            partly_seen=partly,
-        )
+        count, state = self._steady(count, zone_state(count, self._zone), now)
+        return ZoneCount(zone_id=self._zone.zone_id, ts=now, count=count, state=state, partly_seen=partly)
+
+    def _steady(self, count: int | None, state: ZoneState, now: datetime) -> tuple[int | None, ZoneState]:
+        """Hold a known state until a different known state has lasted the hold time.
+
+        Unknown always shows at once (Can't see is never hidden), and the first known state after
+        Unknown shows at once too (the smoother already waited a full window).
+        """
+        held = self._held
+        if state is ZoneState.UNKNOWN or held is None or held[1] is ZoneState.UNKNOWN or state is held[1]:
+            self._held, self._pending = (count, state), None
+            return count, state
+        if self._pending is None or self._pending[0] is not state:
+            self._pending = (state, now)
+        if now - self._pending[1] >= self._hold:
+            self._held, self._pending = (count, state), None
+            return count, state
+        return held

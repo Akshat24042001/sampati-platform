@@ -74,6 +74,7 @@ Shown under "Advanced". Used for stay time and line crossings.
 | `zone.min_checks_per_second` | Faster checking this zone needs | Z | 0 (use camera) | 0 to 10 | A | D |
 | `zone.colour`, `zone.name` | Display | Z | | | A | I |
 | `zone.feet_dots_kept` | Recent foot dots kept per camera (positions only) | S | 200 | 10 to 2000 | A | I |
+| `count.state_hold_seconds` | A zone changes state only after the new state lasts this long; Can't see shows at once | S, C, Z | 4 | 0 to 60 | A | D |
 | `count.smoothing_seconds` | Count is the middle value over this time, so one missed picture changes nothing | S, C, Z | 3 | 1 to 30 | A | D |
 | `still.window_seconds` | A person counts as not moving after staying in about one spot this long (people not moving in zone). Keep it short: the rule time is added on top | S, C | 4 | 2 to 600 | A | D |
 | `still.move_limit` | How far the feet may shift and still count as not moving, as a part of the picture height | S, C | 0.05 | 0.01 to 0.3 | A | D |

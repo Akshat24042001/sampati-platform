@@ -92,7 +92,7 @@ def apply_setup(setup: Setup, runners: Sequence[CameraRunner]) -> None:
     for runner in runners:
         cam_id = str(runner.camera.camera_id)
         zones = [z for z in setup.zones if cam_id in z.camera_ids]
-        runner.replace_setup(zones, setup.zone_smoothing, setup.rules)
+        runner.replace_setup(zones, setup.zone_smoothing, setup.rules, setup.zone_hold)
 
 
 class Fleet:
@@ -209,6 +209,7 @@ def make_runners(
                 cache[cam.model],
                 detection_dir,
                 ppe,
+                setup.zone_hold,
             )
         )
     return runners

@@ -63,6 +63,7 @@ class CameraRunner:
         detector: Detector,
         detection_dir: Path | None = None,
         ppe: PpeHub | None = None,
+        zone_hold: dict[str, float] | None = None,
     ) -> None:
         self.camera = camera
         self._cam_id = str(camera.camera_id)
@@ -77,7 +78,10 @@ class CameraRunner:
         self._health = HealthChecker(self._cam_id, camera.health)
         self._tracker = ByteTrackTracker()
         self._still = StillWatcher(camera.still)
-        self._counters = [ZoneCounter(z, zone_smoothing[z.zone_id]) for z in zones]
+        self._hold = zone_hold or {}
+        self._counters = [
+            ZoneCounter(z, zone_smoothing[z.zone_id], self._hold.get(z.zone_id, 0.0)) for z in zones
+        ]
         self._owned = [z for z in zones if z.camera_ids[0] == self._cam_id]
         # Safety kit (D38): zones and item sets named by `people_missing_ppe` rules.
         self._ppe = None if ppe is None else PpeChecker(ppe)
@@ -117,7 +121,11 @@ class CameraRunner:
         self._kit = kit_wants(self.rules)
 
     def replace_setup(
-        self, zones: Sequence[ZoneDef], zone_smoothing: dict[str, float], rules: Sequence[RuleDef]
+        self,
+        zones: Sequence[ZoneDef],
+        zone_smoothing: dict[str, float],
+        rules: Sequence[RuleDef],
+        zone_hold: dict[str, float] | None = None,
     ) -> None:
         """A newly published version: new zones and rules without a restart (blueprint 4.4).
 
@@ -130,8 +138,9 @@ class CameraRunner:
         for zone in zones:
             kept = old.get(zone.zone_id)
             window = zone_smoothing[zone.zone_id]
-            reuse = kept is not None and kept.retarget(zone, window)
-            counters.append(kept if reuse and kept is not None else ZoneCounter(zone, window))
+            hold = (zone_hold or {}).get(zone.zone_id, 0.0)
+            reuse = kept is not None and kept.retarget(zone, window, hold)
+            counters.append(kept if reuse and kept is not None else ZoneCounter(zone, window, hold))
         self._zones, self._smoothing, self._counters = list(zones), zone_smoothing, counters
         self._owned = [z for z in zones if z.camera_ids[0] == self._cam_id]
         self._kit = kit_wants(self.rules)

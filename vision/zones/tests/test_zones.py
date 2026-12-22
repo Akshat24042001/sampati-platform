@@ -203,3 +203,47 @@ def test_one_simulated_hour_is_fast() -> None:
         zc.snapshot(clock.now())
         clock.advance(0.2)
     assert time.process_time() - t0 < 1.0
+
+
+def _feed(zc: ZoneCounter, clock: FakeClock, seconds: float, people: int) -> list[ZoneState]:
+    """Feed `seconds` of frames at 5 per second with `people` inside; return the states seen."""
+    states = []
+    for _ in range(int(seconds * 5)):
+        zc.observe("a", clock.now(), [person(0.5, 0.5)] * people)
+        states.append(zc.snapshot(clock.now()).state)
+        clock.advance(0.2)
+    return states
+
+
+def test_a_short_flicker_does_not_change_a_steady_zone() -> None:
+    clock = FakeClock(START)
+    zc = ZoneCounter(zone(), 1.0, hold_seconds=4.0)
+    assert _feed(zc, clock, 3, 1)[-1] is ZoneState.COVERED
+    # Two seconds of missed detections: the median turns Empty, the held state stays Covered.
+    assert set(_feed(zc, clock, 2, 0)) == {ZoneState.COVERED}
+    assert set(_feed(zc, clock, 3, 1)) == {ZoneState.COVERED}
+
+
+def test_a_lasting_change_shows_after_the_hold_time() -> None:
+    clock = FakeClock(START)
+    zc = ZoneCounter(zone(), 1.0, hold_seconds=4.0)
+    _feed(zc, clock, 3, 1)
+    states = _feed(zc, clock, 8, 0)
+    first_empty = states.index(ZoneState.EMPTY)
+    assert 4.0 <= first_empty / 5 <= 6.0  # hold plus the smoothing window
+    assert states[-1] is ZoneState.EMPTY
+
+
+def test_cant_see_shows_at_once_whatever_the_hold() -> None:
+    clock = FakeClock(START)
+    zc = ZoneCounter(zone(), 1.0, hold_seconds=30.0)
+    _feed(zc, clock, 3, 1)
+    zc.observe("a", clock.now(), None)
+    assert zc.snapshot(clock.now()).state is ZoneState.UNKNOWN
+
+
+def test_hold_zero_keeps_the_old_behaviour() -> None:
+    clock = FakeClock(START)
+    zc = ZoneCounter(zone(), 1.0, hold_seconds=0.0)
+    _feed(zc, clock, 3, 1)
+    assert _feed(zc, clock, 2, 0)[-1] is ZoneState.EMPTY
