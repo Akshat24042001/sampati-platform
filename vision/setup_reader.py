@@ -101,8 +101,10 @@ SETUP_TABLES = (
     "zone_cameras",
     "rules",
     "setting_values",
+    "permits",
 )
 PUBLISHED = "published"
+DEFAULT_TIMEZONE = "Asia/Kolkata"  # sites.timezone default; rule windows are read in it (D42)
 
 
 @dataclass(frozen=True)
@@ -165,6 +167,7 @@ class Setup:
     rules: list[RuleDef]
     poll_seconds: float = DEFAULT_POLL_SECONDS
     zone_hold: dict[str, float] = field(default_factory=dict)
+    timezone: str = DEFAULT_TIMEZONE
 
 
 def health_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> HealthConfig:
@@ -255,6 +258,25 @@ class SetupReader:
             row = (await conn.execute(query)).one()
         return int(row[0]), str(row[1])
 
+    async def site_timezone(self, site_id: uuid.UUID) -> str:
+        sites = self._tables["sites"]
+        async with self._engine.connect() as conn:
+            found = await conn.scalar(select(sites.c.timezone).where(sites.c.id == site_id))
+        return str(found) if found else DEFAULT_TIMEZONE
+
+    async def open_permit_zones(self, site_id: uuid.UUID, now: datetime) -> frozenset[str]:
+        """Zone keys with a permit to work open right now (a cheap look, for the poll, D43).
+
+        Open means not closed and not past its end time, so expiry needs no job.
+        """
+        permits = self._tables["permits"]
+        query = select(permits.c.zone_key).where(
+            permits.c.site_id == site_id, permits.c.closed_at.is_(None), permits.c.valid_until > now
+        )
+        async with self._engine.connect() as conn:
+            rows = (await conn.execute(query)).all()
+        return frozenset(str(r.zone_key) for r in rows)
+
     async def load_rules(self, site_id: uuid.UUID) -> tuple[int, list[RuleDef]] | None:
         """The newest published version number and its rules, or None when nothing is published."""
         rules = self._tables["rules"]
@@ -293,7 +315,8 @@ class SetupReader:
             settings = await self._settings(conn, site_id)
         loaded = await self.load_rules(site_id)
         assert loaded is not None
-        return build_setup(site_id, int(version.number), cam_rows, zone_rows, links, settings, loaded[1])
+        setup = build_setup(site_id, int(version.number), cam_rows, zone_rows, links, settings, loaded[1])
+        return replace(setup, timezone=await self.site_timezone(site_id))
 
 
 def build_setup(

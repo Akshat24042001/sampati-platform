@@ -6,6 +6,8 @@ import { useState, type ReactNode } from "react";
 import {
   Bell,
   Camera,
+  ChartColumn,
+  FileCheck,
   HardHat,
   LayoutDashboard,
   ListChecks,
@@ -35,9 +37,11 @@ const NAV: NavItem[] = [
   { href: "/", label: "nav.today", icon: LayoutDashboard },
   { href: "/live/", label: "nav.live", icon: MonitorPlay },
   { href: "/incidents/", label: "nav.incidents", icon: Bell },
+  { href: "/reports/", label: "nav.reports", icon: ChartColumn },
   { href: "/cameras/", label: "nav.cameras", icon: Camera },
   { href: "/zones/", label: "nav.zones", icon: Shapes },
   { href: "/rules/", label: "nav.rules", icon: ListChecks },
+  { href: "/permits/", label: "nav.permits", icon: FileCheck },
   { href: "/ppe/", label: "nav.ppe", icon: HardHat },
   { href: "/settings/", label: "nav.settings", icon: Settings },
 ];

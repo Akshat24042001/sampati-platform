@@ -18,7 +18,7 @@ import { PendingBanner, usePending } from "@/features/versions/pending-banner";
 import { deleteRule, saveRule, useAllZones, useRules } from "./queries";
 import { RuleBuilder } from "./rule-builder";
 import { ruleIcon } from "./rule-icon";
-import { bodyOf, emptyForm, formOf, sentence, type RuleBody, type RuleForm } from "./sentence";
+import { bodyOf, emptyForm, formOf, fullSentence, type RuleBody, type RuleForm } from "./sentence";
 import { VersionsList } from "./versions-list";
 
 const MANAGE_PERMISSION = "rules.manage";
@@ -124,7 +124,7 @@ export function RulesScreen() {
                   key={r.rule_key}
                   icon={<IconBox><Icon className="size-5" aria-hidden /></IconBox>}
                   title={<span>{r.name}</span>}
-                  sub={sentence(f, zoneName(f.zoneId))}
+                  sub={fullSentence(f, zoneName(f.zoneId))}
                 >
                   <Badge tone={sev.tone}>{t(sev.text)}</Badge>
                   {canManage ? (

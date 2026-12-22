@@ -184,3 +184,12 @@ describe("how a person counts as inside", () => {
     expect(feet).toContain("Saving");
   });
 });
+
+describe("permit badge", () => {
+  const OTHER: Zone = { id: "z2", name: "Store", polygon: [{ x: 0.5, y: 0.6 }, { x: 0.7, y: 0.4 }, { x: 0.6, y: 0.9 }], min_people: 0, max_people: 0 };
+  it("shows Permit open only on zones with an open permit", () => {
+    const html = renderToStaticMarkup(<ZoneList zones={[OTHER]} permitZones={new Set([OTHER.id])} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
+    expect(html).toContain("Permit open");
+    expect(renderToStaticMarkup(<ZoneList zones={[OTHER]} permitZones={new Set()} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />)).not.toContain("Permit open");
+  });
+});

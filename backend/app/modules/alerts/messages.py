@@ -60,6 +60,10 @@ def _people(facts: Facts, subject: str) -> str:
     """A headline, then one line with what was seen and what the rule allows."""
     lower = facts.threshold if facts.compare == Compare.LT.value else facts.threshold + 1
     upper = facts.threshold if facts.compare == Compare.GT.value else facts.threshold - 1
+    if facts.compare == Compare.EQ.value:
+        if facts.threshold == 1:
+            return f"Only one person in {subject}\n1 person seen. Nobody should work here alone."
+        return f"Exactly {facts.threshold:g} people in {subject}\n{_seen(facts.value)} seen."
     if SOMEONE_IN.get(facts.compare) == facts.threshold:
         return f"Someone entered {subject}\n{_seen(facts.value)} seen inside. Nobody is allowed here."
     if NOBODY_IN.get(facts.compare) == facts.threshold:

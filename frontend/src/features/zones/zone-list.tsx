@@ -17,6 +17,8 @@ interface Props {
   busy: boolean;
   onSelect: (zone: Zone) => void;
   onDelete: (zone: Zone) => void;
+  /** Zone keys with an open permit to work (D43). */
+  permitZones?: Set<string>;
 }
 
 export function summaryText(zone: Zone): string {
@@ -25,7 +27,7 @@ export function summaryText(zone: Zone): string {
 }
 
 /** The zones of this camera: colour, name, type and people rule, with Edit and Delete. */
-export function ZoneList({ zones, selectedId, canManage, busy, onSelect, onDelete }: Props) {
+export function ZoneList({ zones, selectedId, canManage, busy, onSelect, onDelete, permitZones }: Props) {
   if (zones.length === 0) {
     return <Empty icon={<Shapes className="size-8" aria-hidden />} title={t("zones.none")} sub={canManage ? t("zones.noneSub") : undefined} />;
   }
@@ -40,6 +42,7 @@ export function ZoneList({ zones, selectedId, canManage, busy, onSelect, onDelet
               <span className="flex items-center gap-2">
                 <span className="truncate font-semibold">{z.name}</span>
                 <Badge tone={BADGE[tone]}>{t(`zones.types.${tone}`)}</Badge>
+                {permitZones?.has(z.id) ? <Badge tone="dark">{t("permits.zoneBadge")}</Badge> : null}
               </span>
               <span className="block truncate text-xs text-soft">{summaryText(z)}</span>
             </button>

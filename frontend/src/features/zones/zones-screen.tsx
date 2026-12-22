@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useCameras } from "@/features/cameras/queries";
+import { zonesWithPermit } from "@/features/permits/logic";
+import { usePermits } from "@/features/permits/queries";
 import { useRules } from "@/features/rules/queries";
 import { notifyApplied, useApply } from "@/features/versions/apply";
 import { PendingBanner, usePending } from "@/features/versions/pending-banner";
@@ -32,6 +34,7 @@ function Editor({ cameraId, canManage, cameraOn }: { cameraId: string; canManage
   const picture = usePicture(cameraOn ? cameraId : null);
   const feet = useFeet(cameraId);
   const rules = useRules();
+  const permitZones = zonesWithPermit(usePermits().data ?? []);
   const pending = usePending();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [drawing, setDrawing] = useState(false);
@@ -181,7 +184,7 @@ function Editor({ cameraId, canManage, cameraOn }: { cameraId: string; canManage
             />
           ) : (
             <>
-              <ZoneList zones={saved} selectedId={null} canManage={canManage} busy={busy || pending} onSelect={select} onDelete={(z) => void onDelete(z)} />
+              <ZoneList zones={saved} permitZones={permitZones} selectedId={null} canManage={canManage} busy={busy || pending} onSelect={select} onDelete={(z) => void onDelete(z)} />
               {saved.length > 0 && canManage ? <p className="mt-3 text-xs text-soft">{t("zones.selectHint")}</p> : null}
             </>
           )}

@@ -60,6 +60,7 @@ function peopleTitle(incident: Incident): TextKey | null {
   if ((compare === "lt" && threshold === 1) || (compare === "lte" && threshold === 0)) return "today.problems.title.nobodyThere";
   if (compare === "gt" || compare === "gte") return "today.problems.title.tooMany";
   if (compare === "lt" || compare === "lte") return "today.problems.title.tooFew";
+  if (compare === "eq") return threshold === 1 ? "today.problems.title.onlyOne" : "today.problems.title.exactly";
   return null;
 }
 
@@ -77,6 +78,8 @@ function peopleDetail(incident: Incident): string | null {
   const upper = compare === "gt" ? threshold : threshold - 1;
   if (key === "today.problems.title.someoneIn") return tf("today.problems.people.someoneIn", { seen: seen(value) });
   if (key === "today.problems.title.nobodyThere") return tf("today.problems.people.nobodyThere", { min: lower });
+  if (key === "today.problems.title.onlyOne") return t("today.problems.people.onlyOne");
+  if (key === "today.problems.title.exactly") return tf("today.problems.people.exactly", { seen: seen(value) });
   if (key === "today.problems.title.tooMany") return tf("today.problems.people.tooMany", { seen: seen(value), max: upper });
   return tf("today.problems.people.tooFew", { seen: seen(value), min: lower });
 }
@@ -88,7 +91,7 @@ export function explain(incident: Incident, zones: ZoneState[]): ProblemText {
   const detailKey = COMPARE_TEXT[incident.compare];
   const vars = { limit: incident.threshold, value: incident.value };
   return {
-    title: tf(titleKey, { zone }),
+    title: tf(titleKey, { zone, count: incident.threshold }),
     detail: peopleDetail(incident) ?? (detailKey ? tf(detailKey, vars) : ""),
     since: tf("today.problems.since", { time: clockOn(incident.condition_since) }),
   };

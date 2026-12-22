@@ -19,7 +19,7 @@ import sys
 import uuid
 from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -93,6 +93,7 @@ def apply_setup(setup: Setup, runners: Sequence[CameraRunner]) -> None:
         cam_id = str(runner.camera.camera_id)
         zones = [z for z in setup.zones if cam_id in z.camera_ids]
         runner.replace_setup(zones, setup.zone_smoothing, setup.rules, setup.zone_hold)
+        runner.set_timezone(setup.timezone)
         cam = next((c for c in setup.cameras if c.camera_id == runner.camera.camera_id), None)
         if cam is not None:
             runner.replace_still(cam.still)
@@ -141,6 +142,13 @@ class Fleet:
             task.cancel()
 
 
+async def refresh_permits(reader: SetupReader, site_id: uuid.UUID, runners: Sequence[CameraRunner]) -> None:
+    """Hand every camera the zones with an open permit to work (D43). No version reload needed."""
+    zones = await reader.open_permit_zones(site_id, datetime.now(UTC))
+    for runner in runners:
+        runner.set_open_permits(zones)
+
+
 async def poll_versions(
     reader: SetupReader,
     site_id: uuid.UUID,
@@ -163,6 +171,7 @@ async def poll_versions(
         latest: int | None = None
         enabled = known
         try:
+            await refresh_permits(reader, site_id, runners)
             latest = await reader.latest_number(site_id)
             if fleet is not None:
                 enabled = await reader.enabled_camera_ids(site_id)
@@ -219,6 +228,7 @@ def make_runners(
                 detection_dir,
                 ppe,
                 setup.zone_hold,
+                setup.timezone,
             )
         )
     return runners
@@ -248,6 +258,7 @@ async def run_service(
             setup, store, config.media_dir, detectors, config.detection_dir, ppe.hub if ppe else None
         )
         log.info("version %d, %d camera(s)", setup.version_number, len(runners))
+        await refresh_permits(reader, site_id, runners)
 
         async def report(number: int) -> None:
             try:

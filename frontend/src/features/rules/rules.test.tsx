@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { valueText } from "./changes";
 import { ChangeList } from "./change-list";
 import { RuleBuilder } from "./rule-builder";
-import { applyTemplate, bodyOf, durationText, emptyForm, formOf, problem, sentence, type Rule } from "./sentence";
+import { applyTemplate, bodyOf, comparesFor, durationText, emptyForm, formOf, fullSentence, problem, sentence, type Rule } from "./sentence";
+import { crossesMidnight, daysText, windowText } from "./window";
 import { typeLimits, zoneType, newDraft } from "@/features/zones/editor";
 
 const noop = (): void => undefined;
@@ -64,7 +65,7 @@ describe("sentence builder", () => {
   it("reads a saved rule back into the sentence", () => {
     const rule: Rule = {
       rule_key: "r1", name: "Boiler", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
-      compare: "lt", value: 1, for_seconds: 180, severity: "medium", cooldown_seconds: 60,
+      compare: "lt", value: 1, for_seconds: 180, severity: "medium", cooldown_seconds: 60, permit: "any",
     };
     expect(formOf(rule)).toMatchObject({ id: "r1", duration: "3", unit: "min", value: "1", cooldown: 60 });
     expect(formOf({ ...rule, for_seconds: 30 })).toMatchObject({ duration: "30", unit: "s" });
@@ -124,8 +125,58 @@ describe("safety kit rule", () => {
   it("reads saved items back", () => {
     const rule: Rule = {
       rule_key: "r2", name: "Helmets", measure: "people_missing_ppe", zone_ids: ["z1"], camera_ids: [], items: ["h"],
-      compare: "gt", value: 0, for_seconds: 10, severity: "high", cooldown_seconds: 600,
+      compare: "gt", value: 0, for_seconds: 10, severity: "high", cooldown_seconds: 600, permit: "any",
     };
     expect(formOf(rule)).toMatchObject({ measure: "people_missing_ppe", items: ["h"] });
+  });
+});
+
+describe("exactly, time windows and permits", () => {
+  const night = { on: true, days: [0, 1, 2, 3, 4, 5], start: "22:00", end: "06:00" };
+  it("offers exactly only for 1 or more and blocks exactly 0", () => {
+    expect(comparesFor("0")).not.toContain("eq");
+    expect(comparesFor("1")).toContain("eq");
+    expect(problem({ ...emptyForm("z1"), compare: "eq", value: "0" })).toBe("rules.eqNeedsOne");
+    const one = { ...emptyForm("z1"), compare: "eq" as const, value: "1", duration: "30", unit: "s" as const };
+    expect(problem(one)).toBeNull();
+    expect(sentence(one, "Tank")).toBe("When people in Tank are exactly 1 for 30 s, alert with high priority");
+  });
+  it("says days and times plainly, with next day past midnight", () => {
+    expect(daysText([0, 1, 2, 3, 4, 5])).toBe("Mon to Sat");
+    expect(daysText([0, 1, 2, 3, 4, 5, 6])).toBe("Every day");
+    expect(daysText([5, 6])).toBe("Weekend");
+    expect(daysText([0, 2, 4])).toBe("Mon, Wed, Fri");
+    expect(windowText(night)).toBe("Mon to Sat, 22:00 to 06:00 next day");
+    expect(windowText({ days: [0], start: "09:00", end: "17:00" })).toBe("Mon, 09:00 to 17:00");
+    expect(crossesMidnight({ start: "09:00", end: "17:00" })).toBe(false);
+  });
+  it("sends the window and permit, and lists them in the sentence", () => {
+    const form = { ...emptyForm("z1"), window: night, permit: "without" as const };
+    expect(bodyOf(form, "Store")).toMatchObject({ window: { days: [0, 1, 2, 3, 4, 5], start: "22:00", end: "06:00" }, permit: "without" });
+    expect(bodyOf(emptyForm("z1"), "Store").window).toBeNull();
+    expect(fullSentence(form, "Store")).toBe(
+      "When people in Store are fewer than 1 for 3 min, alert with high priority, Mon to Sat, 22:00 to 06:00 next day, only without a permit",
+    );
+    expect(problem({ ...form, window: { ...night, days: [] } })).toBe("rules.window.needDays");
+  });
+  it("reads a saved window and permit back", () => {
+    const rule: Rule = {
+      rule_key: "r3", name: "Night", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
+      compare: "eq", value: 1, for_seconds: 30, severity: "high", cooldown_seconds: 600, permit: "with",
+      window: { days: [0], start: "22:00", end: "06:00" },
+    };
+    expect(formOf(rule)).toMatchObject({ permit: "with", window: { on: true, days: [0], start: "22:00", end: "06:00" } });
+  });
+  it("shows the When and Permit parts, with day chips when times are picked", () => {
+    const html = renderToStaticMarkup(
+      <RuleBuilder form={{ ...emptyForm("z1"), window: night }} zones={ZONES} saving={false} error={null} onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
+    );
+    for (const text of ["Only at certain times", "Mon", "Sun", "Every day", "Ends next day", "Only when no permit is open", "Only while a permit is open"]) {
+      expect(html).toContain(text);
+    }
+    const noZone = renderToStaticMarkup(
+      <RuleBuilder form={emptyForm("")} zones={ZONES} saving={false} error={null} onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
+    );
+    expect(noZone).not.toContain("Only while a permit is open");
   });
 });

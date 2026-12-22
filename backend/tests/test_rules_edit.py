@@ -68,6 +68,12 @@ def test_bad_rules_are_refused_and_nothing_is_saved(fresh_db: str) -> None:
             _rule(for_seconds=-5),
             _rule(severity="huge"),
             _rule(cooldown_seconds=-1),
+            _rule(compare="eq", value=0),
+            _rule(window={"days": [], "start": "22:00", "end": "06:00"}),
+            _rule(window={"days": [0, 0], "start": "22:00", "end": "06:00"}),
+            _rule(window={"days": [0], "start": "25:00", "end": "06:00"}),
+            _rule(permit="maybe"),
+            _rule(measure="camera_health", zone_ids=[], camera_ids=[str(uuid.uuid4())], permit="with"),
         ]
         for body in cases:
             r = await env.client.post(URL, json=body, headers=admin)
@@ -100,5 +106,21 @@ def test_supervisor_cannot_edit_rules(fresh_db: str) -> None:
         assert (await env.client.get(f"{URL}/edit", headers=headers)).status_code == 403
         async with env.factory() as session:
             assert await rules.get_draft(session, await site_id(env)) is None
+
+    run(fresh_db, scenario)
+
+
+def test_exactly_time_window_and_permit_are_saved(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        _, admin = await setup_published(env)
+        window = {"days": [5, 0, 1], "start": "22:00", "end": "06:00"}
+        body = _rule(name="Alone at night", compare="eq", value=1, window=window, permit="with")
+        made = await env.client.post(URL, json=body, headers=admin)
+        assert made.status_code == 201, made.text
+        data = made.json()["data"]
+        assert data["compare"] == "eq" and data["permit"] == "with"
+        assert data["window"] == {"days": [0, 1, 5], "start": "22:00", "end": "06:00"}
+        plain = (await env.client.post(URL, json=_rule(name="Plain"), headers=admin)).json()["data"]
+        assert plain["window"] is None and plain["permit"] == "any"
 
     run(fresh_db, scenario)

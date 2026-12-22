@@ -1,5 +1,6 @@
 import type { components } from "@/lib/api-types";
 import { t, tf, type TextKey } from "@/lib/i18n";
+import { alwaysOn, windowProblem, windowText, type Permit, type WindowForm } from "./window";
 
 export type Rule = components["schemas"]["RuleOut"];
 export type RulesReply = components["schemas"]["RulesOut"];
@@ -39,12 +40,16 @@ export interface RuleForm {
   cooldown: number;
   /** Safety kit item ids, used only by the safety kit measure. */
   items: string[];
+  /** When the rule is on (D42). */
+  window: WindowForm;
+  /** Permit to work on the zone (D43). */
+  permit: Permit;
 }
 
 export type TemplateId = "restricted" | "staffed" | "crowded" | "still" | "ppe";
 
 const PEOPLE = { measure: ZONE_MEASURE, unit: "min" } as const;
-export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "cooldown" | "items">> = {
+export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "cooldown" | "items" | "window" | "permit">> = {
   restricted: { ...PEOPLE, compare: "gt", value: "0", duration: "0", severity: "high" },
   staffed: { ...PEOPLE, compare: "lt", value: "1", duration: "3", severity: "high" },
   crowded: { ...PEOPLE, compare: "gt", value: "5", duration: "1", severity: "medium" },
@@ -54,7 +59,7 @@ export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "nam
 
 const isZoneMeasure = (m: string): m is ZoneMeasure => (MEASURES as readonly string[]).includes(m);
 
-export const emptyForm = (zoneId = ""): RuleForm => ({ id: null, name: "", zoneId, cooldown: DEFAULT_COOLDOWN_SECONDS, items: [], ...TEMPLATES.staffed });
+export const emptyForm = (zoneId = ""): RuleForm => ({ id: null, name: "", zoneId, cooldown: DEFAULT_COOLDOWN_SECONDS, items: [], window: alwaysOn(), permit: "any", ...TEMPLATES.staffed });
 
 /** A template fills the sentence. The zone stays as picked; the name says what the rule is for. */
 export function applyTemplate(form: RuleForm, id: TemplateId, zoneName: string): RuleForm {
@@ -76,6 +81,8 @@ export function formOf(rule: Rule): RuleForm {
     severity: rule.severity as Severity,
     cooldown: rule.cooldown_seconds ?? DEFAULT_COOLDOWN_SECONDS,
     items: rule.items ?? [],
+    window: rule.window ? { on: true, days: [...rule.window.days], start: rule.window.start, end: rule.window.end } : alwaysOn(),
+    permit: rule.permit ?? "any",
   };
 }
 
@@ -90,9 +97,10 @@ export function problem(form: RuleForm): TextKey | null {
   if (form.measure === PPE_MEASURE && form.items.length === 0) return "rules.needItems";
   const value = num(form.value);
   if (value === null || value < 0 || value > MAX_PEOPLE || !Number.isInteger(value)) return "rules.badValue";
+  if (form.compare === "eq" && value < 1) return "rules.eqNeedsOne";
   const seconds = secondsOf(form);
   if (seconds === null || seconds < 0 || seconds > MAX_SECONDS) return "rules.badMinutes";
-  return null;
+  return windowProblem(form.window);
 }
 
 /** The duration in whole seconds, or null when it is not a number. */
@@ -109,6 +117,12 @@ export function durationText(seconds: number): string {
   return tf("rules.forSeconds", { n: seconds });
 }
 
+/** "Exactly" is offered only when the number is 1 or more: exactly 0 is the same as "fewer than 1". */
+export function comparesFor(value: string): Compare[] {
+  const n = num(value);
+  return n !== null && n < 1 ? COMPARES.filter((c) => c !== "eq") : COMPARES;
+}
+
 export function bodyOf(form: RuleForm, zoneName: string): RuleBody {
   const name = form.name.trim() || sentence(form, zoneName);
   return {
@@ -122,10 +136,20 @@ export function bodyOf(form: RuleForm, zoneName: string): RuleBody {
     severity: form.severity,
     cooldown_seconds: form.cooldown,
     items: form.measure === PPE_MEASURE ? form.items : [],
+    window: form.window.on ? { days: form.window.days, start: form.window.start, end: form.window.end } : null,
+    permit: form.permit,
   };
 }
 
-/** The rule as one plain sentence, for the list. */
+/** The sentence with when it is on and the permit: "..., Mon to Sat, 22:00 to 06:00 next day, only without a permit". */
+export function fullSentence(form: RuleForm, zoneName: string): string {
+  const parts = [sentence(form, zoneName)];
+  if (form.window.on) parts.push(windowText(form.window));
+  if (form.permit !== "any") parts.push(t(`rules.permit.short.${form.permit}`));
+  return parts.join(", ");
+}
+
+/** The rule as one plain sentence, used as the name of an unnamed rule. */
 export function sentence(form: RuleForm, zoneName: string): string {
   const time = durationText(secondsOf(form) ?? 0);
   return tf("rules.sentence", {

@@ -195,5 +195,9 @@ def test_message_text() -> None:
     assert many == "Too many people in Window &lt;side&gt;\n5 people seen. Allowed up to 3."
     nobody = messages.meaning(_facts(compare="lt", threshold=1.0, value=0.0))
     assert nobody == "Nobody in Window &lt;side&gt;\nNobody seen. At least 1 should be here."
+    alone = messages.meaning(_facts(compare="eq", threshold=1.0, value=1.0))
+    assert alone == "Only one person in Window &lt;side&gt;\n1 person seen. Nobody should work here alone."
+    pair = messages.meaning(_facts(compare="eq", threshold=2.0, value=2.0))
+    assert pair == "Exactly 2 people in Window &lt;side&gt;\n2 people seen."
     done = messages.closed_text(_facts(resolved_at=datetime(2026, 12, 22, 4, 35, 8, tzinfo=UTC)))
     assert done == "✅ Cleared: Keep out (5 min 3 s)"

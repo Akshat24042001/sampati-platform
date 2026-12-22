@@ -112,6 +112,7 @@ Each rule is a sentence (blueprint 4.3) with its own fields: measure, zones, com
 | `rule.default_for_seconds` | Default "for how long" | S | 180 | 0 to 86400 | A | D |
 | `rule.default_cooldown_seconds` | Wait before the same rule can fire again | S, R | 600 | 0 to 86400 | A | D |
 | `rule.publish_requires_test` | Publish only after a test run | S | on | | O | D, risky |
+| `permits.max_hours` | Longest a permit to work on a zone can be opened for; it closes by itself at its end time (D43) | S | 8 | 1 to 72 | A | I |
 | `incident.auto_resolve_seconds` | Close an incident when the zone is fine again for | S, Z, R | 60 | 0 to 3600 | A | D |
 
 ## 7. Shifts and time
@@ -204,6 +205,7 @@ Roles and what each may see and do are edited on the roles grid.
 | `system.log_keep_days` | Keep system logs | S | 90 | O | I |
 | `system.backup_time`, `system.backup_keep`, `system.backup_target` | Nightly backup | S | 02:00, 14, local disk | O | I |
 | `vision.config_poll_seconds` | How fast a published change reaches the cameras | S | 5 | A | I |
+| `reports.max_days` | Longest period one report on the Reports screen covers (1 to 366 days) | S | 92 | A | I |
 | `vision.zone_sample_seconds` | How often counts are stored | S | 10 | A | D |
 
 ## 14. Fixed in code, never adjustable

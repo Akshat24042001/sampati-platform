@@ -8,6 +8,7 @@ import backend.app.modules.cameras.models
 import backend.app.modules.health.models
 import backend.app.modules.incidents.models
 import backend.app.modules.logs.models
+import backend.app.modules.permits.models
 import backend.app.modules.ppe.models
 import backend.app.modules.rules.models
 import backend.app.modules.settings.models

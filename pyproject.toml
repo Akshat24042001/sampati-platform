@@ -13,6 +13,7 @@ dependencies = [
     "trackers==2.7.1",
     "cryptography==51.0.1",
     "httpx==0.29.0",
+    "tzdata==2026.6",
     "onnxruntime-gpu[cuda,cudnn]==1.32.0",
 ]
 

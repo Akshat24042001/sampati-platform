@@ -259,7 +259,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - [x] P4-08 People not moving in a zone (`people_still_in_zone`, zone count only, D34, D37); rule builder "No movement" template, seconds or minutes.
 - [x] P4-09 Safety kit check, Preview (`people_missing_ppe`, D34, D38): items screen, Test on a camera, rule items, "Safety kit" template, orange "No helmet" in the detection view.
 - P4-02 Remaining measures: longest stay, time since last person, line crossings. R24
-- P4-03 Schedules, shifts, holidays, midnight crossing. R40
+- [x] P4-03 Schedules, shifts, holidays, midnight crossing. R40 (rule time windows with midnight crossing, D42; permits to work, D43; holidays and named shifts not built)
 - P4-04 Replay on clips and on 24 h of counts. R5
 - [~] P4-05 Draft, publish, see changes, undo, hot reload (D36). Left: on-screen confirm that vision loaded it. R25, R26
 - P4-07 Capacity check before publish, using the box benchmark. R64

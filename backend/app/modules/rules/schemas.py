@@ -6,7 +6,7 @@ import uuid
 
 from pydantic import BaseModel, Field
 
-from contracts.rules import Compare, Severity
+from contracts.rules import Compare, PermitNeed, RuleWindow, Severity
 
 # Measures a rule can use today. Each one is a plugin in vision/measures.
 MEASURES = ("people_in_zone", "people_still_in_zone", "people_missing_ppe", "camera_health")
@@ -34,6 +34,10 @@ class RuleIn(BaseModel):
     for_seconds: int = Field(ge=0, le=MAX_SECONDS)
     severity: Severity
     cooldown_seconds: int = Field(default=DEFAULT_COOLDOWN_SECONDS, ge=0, le=MAX_SECONDS)
+    # When the rule is on (D42); None means always. Times are in the site time zone.
+    window: RuleWindow | None = None
+    # Zone rules only (D43): any, only while no permit is open, or only while one is open.
+    permit: PermitNeed = "any"
 
 
 class RuleOut(BaseModel):
@@ -48,6 +52,8 @@ class RuleOut(BaseModel):
     for_seconds: int
     severity: str
     cooldown_seconds: int = 0
+    window: RuleWindow | None = None
+    permit: PermitNeed = "any"
 
 
 class RulesOut(BaseModel):

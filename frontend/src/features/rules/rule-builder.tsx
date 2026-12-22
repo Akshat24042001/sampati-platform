@@ -6,7 +6,8 @@ import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n";
 import { TEMPLATE_ICONS } from "./rule-icon";
-import { applyTemplate, COMPARES, MEASURES, PPE_MEASURE, problem, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
+import { PermitPart, WhenPart } from "./rule-when";
+import { applyTemplate, comparesFor, MEASURES, PPE_MEASURE, problem, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
 
 export interface ZoneChoice {
   id: string;
@@ -77,7 +78,7 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
         </Select>
         <span>{t("rules.is")}</span>
         <Select aria-label={t("rules.compareLabel")} value={form.compare} onChange={(e) => set({ compare: e.target.value as Compare })}>
-          {COMPARES.map((c) => (
+          {comparesFor(form.value).map((c) => (
             <option key={c} value={c}>{t(`rules.compare.${c}`)}</option>
           ))}
         </Select>
@@ -97,6 +98,8 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
         </Select>
         <Info text={t("rules.sentenceHelp")} />
       </p>
+      <WhenPart value={form.window} onChange={(window) => set({ window })} />
+      {form.zoneId !== "" ? <PermitPart value={form.permit} onChange={(permit) => set({ permit })} /> : null}
       {form.measure === PPE_MEASURE ? (
         <KitPicker items={kitItems} picked={form.items} onChange={(items) => set({ items })} />
       ) : null}

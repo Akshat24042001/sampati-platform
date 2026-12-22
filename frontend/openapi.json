@@ -124,6 +124,52 @@
         "title": "AuditEntryOut",
         "type": "object"
       },
+      "BusyZoneOut": {
+        "properties": {
+          "hours": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hours",
+            "type": "array"
+          },
+          "known_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Share"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "zone_key": {
+            "format": "uuid",
+            "title": "Zone Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_key",
+          "name",
+          "hours",
+          "known_share"
+        ],
+        "title": "BusyZoneOut",
+        "type": "object"
+      },
       "CameraCreate": {
         "description": "Wizard save. `privacy_confirmed` must be true or the API refuses.",
         "properties": {
@@ -569,6 +615,37 @@
         "title": "CameraUpdate",
         "type": "object"
       },
+      "CameraUptimeOut": {
+        "properties": {
+          "camera_id": {
+            "format": "uuid",
+            "title": "Camera Id",
+            "type": "string"
+          },
+          "healthy_share": {
+            "title": "Healthy Share",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "camera_id",
+          "name",
+          "healthy_share"
+        ],
+        "title": "CameraUptimeOut",
+        "type": "object"
+      },
       "ChangesOut": {
         "description": "Draft against the version in use. `base` is None when nothing was published yet.",
         "properties": {
@@ -620,6 +697,35 @@
         ],
         "title": "Compare",
         "type": "string"
+      },
+      "DayOut": {
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          },
+          "medium": {
+            "title": "Medium",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "high",
+          "medium",
+          "low"
+        ],
+        "title": "DayOut",
+        "type": "object"
       },
       "DetectionStatus": {
         "properties": {
@@ -900,6 +1006,37 @@
         "title": "Envelope[IncidentOut]",
         "type": "object"
       },
+      "Envelope_InsightsOut_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsightsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "data",
+          "error"
+        ],
+        "title": "Envelope[InsightsOut]",
+        "type": "object"
+      },
       "Envelope_NoneType_": {
         "properties": {
           "data": {
@@ -985,6 +1122,37 @@
           "error"
         ],
         "title": "Envelope[Page[IncidentOut]]",
+        "type": "object"
+      },
+      "Envelope_PermitOut_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PermitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "data",
+          "error"
+        ],
+        "title": "Envelope[PermitOut]",
         "type": "object"
       },
       "Envelope_PpeItemOut_": {
@@ -1392,6 +1560,41 @@
           "error"
         ],
         "title": "Envelope[list[CameraOut]]",
+        "type": "object"
+      },
+      "Envelope_list_PermitOut__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PermitOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "data",
+          "error"
+        ],
+        "title": "Envelope[list[PermitOut]]",
         "type": "object"
       },
       "Envelope_list_PpeItemOut__": {
@@ -1802,6 +2005,88 @@
         "title": "IncidentOut",
         "type": "object"
       },
+      "InsightsOut": {
+        "description": "Local days `from_day` to `to_day` (both included) in the site time zone.",
+        "properties": {
+          "busy_hours": {
+            "items": {
+              "$ref": "#/components/schemas/BusyZoneOut"
+            },
+            "title": "Busy Hours",
+            "type": "array"
+          },
+          "by_type": {
+            "items": {
+              "$ref": "#/components/schemas/KindOut"
+            },
+            "title": "By Type",
+            "type": "array"
+          },
+          "by_zone": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneAlertsOut"
+            },
+            "title": "By Zone",
+            "type": "array"
+          },
+          "camera_uptime": {
+            "items": {
+              "$ref": "#/components/schemas/CameraUptimeOut"
+            },
+            "title": "Camera Uptime",
+            "type": "array"
+          },
+          "from_day": {
+            "format": "date",
+            "title": "From Day",
+            "type": "string"
+          },
+          "per_day": {
+            "items": {
+              "$ref": "#/components/schemas/DayOut"
+            },
+            "title": "Per Day",
+            "type": "array"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/TotalsOut"
+          },
+          "state_time": {
+            "items": {
+              "$ref": "#/components/schemas/ZoneStateTimeOut"
+            },
+            "title": "State Time",
+            "type": "array"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          },
+          "to_day": {
+            "format": "date",
+            "title": "To Day",
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TotalsOut"
+          }
+        },
+        "required": [
+          "from_day",
+          "to_day",
+          "timezone",
+          "totals",
+          "previous",
+          "per_day",
+          "by_type",
+          "by_zone",
+          "busy_hours",
+          "state_time",
+          "camera_uptime"
+        ],
+        "title": "InsightsOut",
+        "type": "object"
+      },
       "ItemChange": {
         "properties": {
           "change": {
@@ -1848,6 +2133,35 @@
         "type": "object"
       },
       "JsonValue": {},
+      "KindOut": {
+        "properties": {
+          "alerts": {
+            "title": "Alerts",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "someone_entered",
+              "nobody_there",
+              "too_many",
+              "too_few",
+              "exact_count",
+              "not_moving",
+              "safety_kit",
+              "camera",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "alerts"
+        ],
+        "title": "KindOut",
+        "type": "object"
+      },
       "LoginIn": {
         "properties": {
           "password": {
@@ -1948,6 +2262,152 @@
           "page_size"
         ],
         "title": "Page[IncidentOut]",
+        "type": "object"
+      },
+      "PermitClose": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "PermitClose",
+        "type": "object"
+      },
+      "PermitIn": {
+        "properties": {
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          },
+          "work": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Work",
+            "type": "string"
+          },
+          "zone_key": {
+            "format": "uuid",
+            "title": "Zone Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_key",
+          "work",
+          "valid_until"
+        ],
+        "title": "PermitIn",
+        "type": "object"
+      },
+      "PermitOut": {
+        "properties": {
+          "close_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close Note"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issued_by": {
+            "title": "Issued By",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "closed",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          },
+          "work": {
+            "title": "Work",
+            "type": "string"
+          },
+          "zone_key": {
+            "format": "uuid",
+            "title": "Zone Key",
+            "type": "string"
+          },
+          "zone_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone Name"
+          }
+        },
+        "required": [
+          "id",
+          "zone_key",
+          "zone_name",
+          "work",
+          "issued_by",
+          "opened_at",
+          "valid_until",
+          "closed_at",
+          "closed_by",
+          "close_note",
+          "status"
+        ],
+        "title": "PermitOut",
         "type": "object"
       },
       "PersonResult": {
@@ -2336,6 +2796,16 @@
             "title": "Name",
             "type": "string"
           },
+          "permit": {
+            "default": "any",
+            "enum": [
+              "any",
+              "without",
+              "with"
+            ],
+            "title": "Permit",
+            "type": "string"
+          },
           "severity": {
             "$ref": "#/components/schemas/Severity"
           },
@@ -2344,6 +2814,16 @@
             "minimum": 0.0,
             "title": "Value",
             "type": "number"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "zone_ids": {
             "items": {
@@ -2402,6 +2882,16 @@
             "title": "Name",
             "type": "string"
           },
+          "permit": {
+            "default": "any",
+            "enum": [
+              "any",
+              "without",
+              "with"
+            ],
+            "title": "Permit",
+            "type": "string"
+          },
           "rule_key": {
             "format": "uuid",
             "title": "Rule Key",
@@ -2414,6 +2904,16 @@
           "value": {
             "title": "Value",
             "type": "number"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "zone_ids": {
             "items": {
@@ -2434,6 +2934,36 @@
           "severity"
         ],
         "title": "RuleOut",
+        "type": "object"
+      },
+      "RuleWindow": {
+        "additionalProperties": false,
+        "description": "When a rule is on (D42). Days 0 = Monday to 6 = Sunday, times \"HH:MM\" in the site time zone.\n\nAn end at or before the start crosses midnight and belongs to the start day.",
+        "properties": {
+          "days": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Days",
+            "type": "array"
+          },
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "start",
+          "end"
+        ],
+        "title": "RuleWindow",
         "type": "object"
       },
       "RulesOut": {
@@ -2683,6 +3213,32 @@
         "title": "StatePeriodOut",
         "type": "object"
       },
+      "StateSecondsOut": {
+        "properties": {
+          "seconds": {
+            "title": "Seconds",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "covered",
+              "short",
+              "empty",
+              "over_limit",
+              "unknown",
+              "off"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "seconds"
+        ],
+        "title": "StateSecondsOut",
+        "type": "object"
+      },
       "TokenOut": {
         "properties": {
           "access_token": {
@@ -2708,6 +3264,70 @@
           "user"
         ],
         "title": "TokenOut",
+        "type": "object"
+      },
+      "TotalsOut": {
+        "properties": {
+          "acknowledged_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged Share"
+          },
+          "alerts": {
+            "title": "Alerts",
+            "type": "integer"
+          },
+          "false_alarm_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "False Alarm Share"
+          },
+          "high": {
+            "title": "High",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "integer"
+          },
+          "median_minutes_to_acknowledge": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Minutes To Acknowledge"
+          },
+          "medium": {
+            "title": "Medium",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alerts",
+          "high",
+          "medium",
+          "low",
+          "acknowledged_share",
+          "median_minutes_to_acknowledge",
+          "false_alarm_share"
+        ],
+        "title": "TotalsOut",
         "type": "object"
       },
       "UserOut": {
@@ -2884,6 +3504,37 @@
           "loaded"
         ],
         "title": "VisionVersionOut",
+        "type": "object"
+      },
+      "ZoneAlertsOut": {
+        "properties": {
+          "alerts": {
+            "title": "Alerts",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "zone_key": {
+            "format": "uuid",
+            "title": "Zone Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_key",
+          "name",
+          "alerts"
+        ],
+        "title": "ZoneAlertsOut",
         "type": "object"
       },
       "ZoneIn": {
@@ -3138,6 +3789,33 @@
           "periods"
         ],
         "title": "ZoneStateOut",
+        "type": "object"
+      },
+      "ZoneStateTimeOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/StateSecondsOut"
+            },
+            "title": "States",
+            "type": "array"
+          },
+          "zone_key": {
+            "format": "uuid",
+            "title": "Zone Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_key",
+          "name",
+          "states"
+        ],
+        "title": "ZoneStateTimeOut",
         "type": "object"
       },
       "ZoneStatesOut": {
@@ -5584,6 +6262,157 @@
         ]
       }
     },
+    "/api/v1/insights": {
+      "get": {
+        "operationId": "insights_api_v1_insights_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zone_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone Key"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "high",
+                    "medium",
+                    "low"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_InsightsOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
     "/api/v1/live": {
       "get": {
         "operationId": "live_api_v1_live_get",
@@ -5838,6 +6667,321 @@
         "summary": "List Audit",
         "tags": [
           "logs"
+        ]
+      }
+    },
+    "/api/v1/permits": {
+      "get": {
+        "operationId": "list_permits_api_v1_permits_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Open",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_PermitOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "List Permits",
+        "tags": [
+          "permits"
+        ]
+      },
+      "post": {
+        "operationId": "open_permit_api_v1_permits_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermitIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PermitOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "Open Permit",
+        "tags": [
+          "permits"
+        ]
+      }
+    },
+    "/api/v1/permits/{permit_id}/close": {
+      "post": {
+        "operationId": "close_permit_api_v1_permits__permit_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "permit_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Permit Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PermitClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PermitOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "Close Permit",
+        "tags": [
+          "permits"
         ]
       }
     },

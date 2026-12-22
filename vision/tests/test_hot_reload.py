@@ -57,12 +57,16 @@ class FakeReader:
         self.versions = versions
         self.index = 0
         self.stamp: tuple[int, str] = (0, "")
+        self.permits: frozenset[str] = frozenset()
 
     async def latest_number(self, site_id: uuid.UUID) -> int | None:
         return self.versions[self.index][0]
 
     async def settings_stamp(self, site_id: uuid.UUID) -> tuple[int, str]:
         return self.stamp
+
+    async def open_permit_zones(self, site_id: uuid.UUID, now: datetime) -> frozenset[str]:
+        return self.permits
 
     async def load(self, site_id: uuid.UUID) -> Setup | None:
         setup = self.versions[self.index][1]
@@ -210,6 +214,30 @@ def test_a_changed_setting_reaches_the_camera_without_a_new_version() -> None:
             reader.stamp = (1, "later")
             await asyncio.sleep(FAST * 10)
             assert runner.camera.still == calmer
+        finally:
+            task.cancel()
+
+    asyncio.run(scenario())
+
+
+def test_an_opened_permit_reaches_the_camera_on_the_next_poll() -> None:
+    bay = _zone("Bay")
+    rule = _rule(bay, Compare.GTE, 1, 1).model_copy(update={"permit": "without"})
+    first = _setup(1, [bay], [rule])
+    runner = CameraRunner(
+        CAM, first.site_id, first.zones, first.zone_smoothing, first.rules,
+        cast(Store, RecordingStore()), Path("."), FakeDetector([[]]),
+    )  # fmt: skip
+    reader = FakeReader([(1, first)])
+
+    async def scenario() -> None:
+        task = asyncio.create_task(poll_versions(cast(SetupReader, reader), first.site_id, [runner], first))
+        try:
+            await asyncio.sleep(FAST * 10)
+            assert runner._engine.is_on(rule, bay.zone_id, T0)
+            reader.permits = frozenset({bay.zone_id})
+            await asyncio.sleep(FAST * 10)
+            assert not runner._engine.is_on(rule, bay.zone_id, T0)
         finally:
             task.cancel()
 

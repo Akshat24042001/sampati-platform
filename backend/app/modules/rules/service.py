@@ -28,7 +28,7 @@ from backend.app.modules.rules.schemas import (
     RuleIn,
     RuleOut,
 )
-from contracts.rules import RuleDef
+from contracts.rules import Compare, RuleDef
 
 VERSION_ENTITY = "config_version"
 REFUSED = 422
@@ -202,6 +202,8 @@ def rule_out(row: Rule) -> RuleOut:
         for_seconds=d.for_seconds,
         severity=d.severity.value,
         cooldown_seconds=d.cooldown_seconds,
+        window=d.window,
+        permit=d.permit,
     )
 
 
@@ -210,6 +212,10 @@ async def _check_targets(
 ) -> None:
     if body.measure not in MEASURES:
         raise AppError("That measure is not known.", REFUSED)
+    if body.compare == Compare.EQ and body.value < 1:
+        raise AppError('"Exactly" needs a number of 1 or more. For none, use "is less than 1".', REFUSED)
+    if body.permit != "any" and body.measure not in ZONE_MEASURES:
+        raise AppError("Only a rule on a zone can depend on a permit.", REFUSED)
     if body.measure in ZONE_MEASURES:
         if not body.zone_ids:
             raise AppError("Pick a zone for this rule.", REFUSED)
@@ -242,6 +248,8 @@ def _rule_def(rule_key: uuid.UUID, number: int, body: RuleIn) -> RuleDef:
         for_seconds=body.for_seconds,
         severity=body.severity,
         cooldown_seconds=body.cooldown_seconds,
+        window=body.window,
+        permit=body.permit if body.measure in ZONE_MEASURES else "any",
     )
 
 

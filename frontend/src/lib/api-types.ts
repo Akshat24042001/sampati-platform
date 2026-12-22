@@ -352,6 +352,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Insights */
+        get: operations["insights_api_v1_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/live": {
         parameters: {
             query?: never;
@@ -380,6 +397,41 @@ export interface paths {
         get: operations["list_audit_api_v1_logs_audit_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Permits */
+        get: operations["list_permits_api_v1_permits_get"];
+        put?: never;
+        /** Open Permit */
+        post: operations["open_permit_api_v1_permits_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/permits/{permit_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close Permit */
+        post: operations["close_permit_api_v1_permits__permit_id__close_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -780,6 +832,20 @@ export interface components {
             /** Source Ip */
             source_ip: string | null;
         };
+        /** BusyZoneOut */
+        BusyZoneOut: {
+            /** Hours */
+            hours: (number | null)[];
+            /** Known Share */
+            known_share: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Zone Key
+             * Format: uuid
+             */
+            zone_key: string;
+        };
         /**
          * CameraCreate
          * @description Wizard save. `privacy_confirmed` must be true or the API refuses.
@@ -921,6 +987,18 @@ export interface components {
             /** Username */
             username?: string | null;
         };
+        /** CameraUptimeOut */
+        CameraUptimeOut: {
+            /**
+             * Camera Id
+             * Format: uuid
+             */
+            camera_id: string;
+            /** Healthy Share */
+            healthy_share: number;
+            /** Name */
+            name: string | null;
+        };
         /**
          * ChangesOut
          * @description Draft against the version in use. `base` is None when nothing was published yet.
@@ -938,6 +1016,20 @@ export interface components {
          * @enum {string}
          */
         Compare: "lt" | "lte" | "gt" | "gte" | "eq";
+        /** DayOut */
+        DayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Medium */
+            medium: number;
+        };
         /** DetectionStatus */
         DetectionStatus: {
             /** Age Seconds */
@@ -998,6 +1090,12 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /** Envelope[InsightsOut] */
+        Envelope_InsightsOut_: {
+            data: components["schemas"]["InsightsOut"] | null;
+            /** Error */
+            error: string | null;
+        };
         /** Envelope[NoneType] */
         Envelope_NoneType_: {
             /** Data */
@@ -1014,6 +1112,12 @@ export interface components {
         /** Envelope[Page[IncidentOut]] */
         Envelope_Page_IncidentOut__: {
             data: components["schemas"]["Page_IncidentOut_"] | null;
+            /** Error */
+            error: string | null;
+        };
+        /** Envelope[PermitOut] */
+        Envelope_PermitOut_: {
+            data: components["schemas"]["PermitOut"] | null;
             /** Error */
             error: string | null;
         };
@@ -1093,6 +1197,13 @@ export interface components {
         Envelope_list_CameraOut__: {
             /** Data */
             data: components["schemas"]["CameraOut"][] | null;
+            /** Error */
+            error: string | null;
+        };
+        /** Envelope[list[PermitOut]] */
+        Envelope_list_PermitOut__: {
+            /** Data */
+            data: components["schemas"]["PermitOut"][] | null;
             /** Error */
             error: string | null;
         };
@@ -1225,6 +1336,38 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * InsightsOut
+         * @description Local days `from_day` to `to_day` (both included) in the site time zone.
+         */
+        InsightsOut: {
+            /** Busy Hours */
+            busy_hours: components["schemas"]["BusyZoneOut"][];
+            /** By Type */
+            by_type: components["schemas"]["KindOut"][];
+            /** By Zone */
+            by_zone: components["schemas"]["ZoneAlertsOut"][];
+            /** Camera Uptime */
+            camera_uptime: components["schemas"]["CameraUptimeOut"][];
+            /**
+             * From Day
+             * Format: date
+             */
+            from_day: string;
+            /** Per Day */
+            per_day: components["schemas"]["DayOut"][];
+            previous: components["schemas"]["TotalsOut"];
+            /** State Time */
+            state_time: components["schemas"]["ZoneStateTimeOut"][];
+            /** Timezone */
+            timezone: string;
+            /**
+             * To Day
+             * Format: date
+             */
+            to_day: string;
+            totals: components["schemas"]["TotalsOut"];
+        };
         /** ItemChange */
         ItemChange: {
             /**
@@ -1245,6 +1388,16 @@ export interface components {
             name: string;
         };
         JsonValue: unknown;
+        /** KindOut */
+        KindOut: {
+            /** Alerts */
+            alerts: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "someone_entered" | "nobody_there" | "too_many" | "too_few" | "exact_count" | "not_moving" | "safety_kit" | "camera" | "other";
+        };
         /** LoginIn */
         LoginIn: {
             /** Password */
@@ -1281,6 +1434,66 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /** PermitClose */
+        PermitClose: {
+            /** Note */
+            note?: string | null;
+        };
+        /** PermitIn */
+        PermitIn: {
+            /**
+             * Valid Until
+             * Format: date-time
+             */
+            valid_until: string;
+            /** Work */
+            work: string;
+            /**
+             * Zone Key
+             * Format: uuid
+             */
+            zone_key: string;
+        };
+        /** PermitOut */
+        PermitOut: {
+            /** Close Note */
+            close_note: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /** Closed By */
+            closed_by: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Issued By */
+            issued_by: string;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "closed" | "expired";
+            /**
+             * Valid Until
+             * Format: date-time
+             */
+            valid_until: string;
+            /** Work */
+            work: string;
+            /**
+             * Zone Key
+             * Format: uuid
+             */
+            zone_key: string;
+            /** Zone Name */
+            zone_name: string | null;
         };
         /** PersonResult */
         PersonResult: {
@@ -1423,9 +1636,16 @@ export interface components {
             measure: string;
             /** Name */
             name: string;
+            /**
+             * Permit
+             * @default any
+             * @enum {string}
+             */
+            permit: "any" | "without" | "with";
             severity: components["schemas"]["Severity"];
             /** Value */
             value: number;
+            window?: components["schemas"]["RuleWindow"] | null;
             /** Zone Ids */
             zone_ids?: string[];
         };
@@ -1449,6 +1669,12 @@ export interface components {
             /** Name */
             name: string;
             /**
+             * Permit
+             * @default any
+             * @enum {string}
+             */
+            permit: "any" | "without" | "with";
+            /**
              * Rule Key
              * Format: uuid
              */
@@ -1457,8 +1683,23 @@ export interface components {
             severity: string;
             /** Value */
             value: number;
+            window?: components["schemas"]["RuleWindow"] | null;
             /** Zone Ids */
             zone_ids: string[];
+        };
+        /**
+         * RuleWindow
+         * @description When a rule is on (D42). Days 0 = Monday to 6 = Sunday, times "HH:MM" in the site time zone.
+         *
+         *     An end at or before the start crosses midnight and belongs to the start day.
+         */
+        RuleWindow: {
+            /** Days */
+            days: number[];
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
         };
         /**
          * RulesOut
@@ -1546,6 +1787,16 @@ export interface components {
              */
             state: "covered" | "short" | "empty" | "over_limit" | "unknown" | "off";
         };
+        /** StateSecondsOut */
+        StateSecondsOut: {
+            /** Seconds */
+            seconds: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "covered" | "short" | "empty" | "over_limit" | "unknown" | "off";
+        };
         /** TokenOut */
         TokenOut: {
             /** Access Token */
@@ -1558,6 +1809,23 @@ export interface components {
              */
             token_type: string;
             user: components["schemas"]["UserOut"];
+        };
+        /** TotalsOut */
+        TotalsOut: {
+            /** Acknowledged Share */
+            acknowledged_share: number | null;
+            /** Alerts */
+            alerts: number;
+            /** False Alarm Share */
+            false_alarm_share: number | null;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Median Minutes To Acknowledge */
+            median_minutes_to_acknowledge: number | null;
+            /** Medium */
+            medium: number;
         };
         /** UserOut */
         UserOut: {
@@ -1617,6 +1885,18 @@ export interface components {
             loaded: number | null;
             /** Published */
             published: number | null;
+        };
+        /** ZoneAlertsOut */
+        ZoneAlertsOut: {
+            /** Alerts */
+            alerts: number;
+            /** Name */
+            name: string | null;
+            /**
+             * Zone Key
+             * Format: uuid
+             */
+            zone_key: string;
         };
         /** ZoneIn */
         ZoneIn: {
@@ -1687,6 +1967,18 @@ export interface components {
              * @enum {string}
              */
             state: "covered" | "short" | "empty" | "over_limit" | "unknown" | "off";
+            /**
+             * Zone Key
+             * Format: uuid
+             */
+            zone_key: string;
+        };
+        /** ZoneStateTimeOut */
+        ZoneStateTimeOut: {
+            /** Name */
+            name: string;
+            /** States */
+            states: components["schemas"]["StateSecondsOut"][];
             /**
              * Zone Key
              * Format: uuid
@@ -3577,6 +3869,94 @@ export interface operations {
             };
         };
     };
+    insights_api_v1_insights_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                zone_key?: string | null;
+                severity?: ("high" | "medium" | "low") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_InsightsOut_"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     live_api_v1_live_get: {
         parameters: {
             query?: {
@@ -3683,6 +4063,267 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_Page_AuditEntryOut__"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_permits_api_v1_permits_get: {
+        parameters: {
+            query?: {
+                open?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_PermitOut__"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    open_permit_api_v1_permits_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PermitOut_"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    close_permit_api_v1_permits__permit_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                permit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PermitClose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_PermitOut_"];
                 };
             };
             /** @description The request was not accepted. */

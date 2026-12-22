@@ -20,4 +20,10 @@ describe("people alert titles", () => {
     expect(explain(make("gt", 3, 5), zones).detail).toBe("5 people seen. Allowed up to 3.");
     expect(explain(make("lt", 2, 1), zones).detail).toBe("1 person seen. Needs at least 2.");
   });
+  it("says when only one person is in a zone that needs a pair", () => {
+    expect(explain(make("eq", 1, 1), zones).title).toBe("Only one person in Window side");
+    expect(explain(make("eq", 1, 1), zones).detail).toBe("1 person seen. Nobody should work here alone.");
+    expect(explain(make("eq", 3, 3), zones).title).toBe("Exactly 3 people in Window side");
+    expect(explain(make("eq", 3, 3), zones).detail).toBe("3 people seen.");
+  });
 });

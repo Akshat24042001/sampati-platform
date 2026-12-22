@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime, tzinfo
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from contracts.rules import Firing, RuleDef
 from contracts.vision import VISION_HEARTBEAT_SECONDS, CameraHealth, ZoneCount, ZoneDef
@@ -24,7 +25,7 @@ from vision.ppe.checker import KitCounts, PpeChecker
 from vision.ppe.hub import PpeHub
 from vision.ppe.watch import kit_wants
 from vision.rules.engine import RuleEngine
-from vision.setup_reader import CameraSetup
+from vision.setup_reader import DEFAULT_TIMEZONE, CameraSetup
 from vision.sources.base import Frame, VideoSource
 from vision.store import Store, explanation_payload, incident_row
 from vision.track.bytetrack import ByteTrackTracker
@@ -47,6 +48,15 @@ def narrow_rules(rules: Sequence[RuleDef], camera_id: str, zone_ids: set[str]) -
     return out
 
 
+def site_zone(name: str) -> tzinfo:
+    """The site time zone for rule windows (D42). An unknown name falls back to UTC, logged."""
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        log.warning("time zone %s not known, rule windows use UTC", name)
+        return UTC
+
+
 def _key(rule_id: str, subject: str) -> tuple[str, str]:
     return str(uuid.UUID(rule_id)), str(uuid.UUID(subject))
 
@@ -65,6 +75,7 @@ class CameraRunner:
         detection_dir: Path | None = None,
         ppe: PpeHub | None = None,
         zone_hold: dict[str, float] | None = None,
+        site_timezone: str = DEFAULT_TIMEZONE,
     ) -> None:
         self.camera = camera
         self._cam_id = str(camera.camera_id)
@@ -75,7 +86,12 @@ class CameraRunner:
         self._zones = list(zones)
         self._smoothing = zone_smoothing
         self._clock = FakeClock(camera.created_at)
-        self._engine = RuleEngine(narrow_rules(rules, self._cam_id, {z.zone_id for z in zones}), self._clock)
+        self._engine = RuleEngine(
+            narrow_rules(rules, self._cam_id, {z.zone_id for z in zones}),
+            self._clock,
+            site_zone(site_timezone),
+        )
+        self._timezone = site_timezone
         self._health = HealthChecker(self._cam_id, camera.health)
         self._tracker = ByteTrackTracker()
         self._still = StillWatcher(camera.still)
@@ -120,6 +136,15 @@ class CameraRunner:
     def replace_rules(self, rules: Sequence[RuleDef]) -> None:
         self._engine.replace_rules(narrow_rules(rules, self._cam_id, {z.zone_id for z in self._zones}))
         self._kit = kit_wants(self.rules)
+
+    def set_open_permits(self, zone_ids: Iterable[str]) -> None:
+        """Zones with an open permit to work (D43), from the config poll."""
+        self._engine.set_open_permits(zone_ids)
+
+    def set_timezone(self, name: str) -> None:
+        if name != self._timezone:
+            self._timezone = name
+            self._engine.set_timezone(site_zone(name))
 
     def replace_still(self, config: StillConfig) -> None:
         """New "not moving" settings for this camera without a restart. Only rebuilt when they changed."""

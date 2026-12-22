@@ -291,3 +291,45 @@ def test_recovered_zone_resolves_the_incident_with_an_audit_row(env: Env) -> Non
     assert {p.state for p in periods} >= {"unknown", "empty", "covered"} and sum(
         p.ended_at is None for p in periods
     ) == 1
+
+
+def test_vision_reads_open_permits_and_the_site_time_zone(env: Env) -> None:
+    """The vision role may read permits (migration 0015); closed and expired ones are left out (D43)."""
+
+    async def go() -> tuple[frozenset[str], str]:
+        owner = create_async_engine(_owner_url(env.database))
+        md = MetaData()
+        now = datetime.now().astimezone()
+        zones = [uuid.uuid4(), uuid.uuid4(), uuid.uuid4()]
+        try:
+            async with owner.begin() as conn:
+                await conn.run_sync(lambda c: md.reflect(c, only=["permits"]))
+                rows: list[dict[str, Any]] = [
+                    {"valid_until": now + timedelta(hours=1), "closed_at": None},
+                    {"valid_until": now - timedelta(minutes=1), "closed_at": None},
+                    {"valid_until": now + timedelta(hours=1), "closed_at": now},
+                ]
+                for zone, row in zip(zones, rows, strict=True):
+                    values: dict[str, Any] = {
+                        "id": uuid.uuid4(),
+                        "site_id": env.site,
+                        "zone_key": zone,
+                        "work": "w",
+                    }
+                    await conn.execute(insert(md.tables["permits"]).values(issued_by="t", **values, **row))
+        finally:
+            await owner.dispose()
+        engine = _vision_engine(env)
+        try:
+            reader = SetupReader(engine)
+            await reader.connect()
+            found = await reader.open_permit_zones(env.site, now)
+            setup = await reader.load(env.site)
+            assert setup is not None
+            return found, setup.timezone
+        finally:
+            await engine.dispose()
+
+    found, zone = asyncio.run(go())
+    assert len(found) == 1
+    assert zone == "Asia/Kolkata"

@@ -19,10 +19,12 @@ from backend.app.modules.alerts.worker import AlertWorker
 from backend.app.modules.cameras.router import router as cameras_router
 from backend.app.modules.detection_view.router import router as detection_router
 from backend.app.modules.incidents.router import router as incidents_router
+from backend.app.modules.insights.router import router as insights_router
 from backend.app.modules.live.hub import make_hub
 from backend.app.modules.live.router import router as live_router
 from backend.app.modules.live_video.router import router as live_video_router
 from backend.app.modules.logs.router import router as logs_router
+from backend.app.modules.permits.router import router as permits_router
 from backend.app.modules.ppe.router import router as ppe_router
 from backend.app.modules.rules.router import router as rules_router
 from backend.app.modules.settings.router import router as settings_router
@@ -81,6 +83,8 @@ def create_app(live_database: str | None = None) -> FastAPI:
     app.include_router(zones_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(versions_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(ppe_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(permits_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(insights_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     if get_settings().serve_ui:
         mount_ui(app)
     return app

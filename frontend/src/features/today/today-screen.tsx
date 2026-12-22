@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { ChartColumn } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { useAuth } from "@/stores/auth";
 import { greetingLine } from "./greeting";
@@ -47,7 +49,9 @@ export function TodayScreen() {
 
   return (
     <>
-      <PageHeader title={problems.isSuccess ? headline(incidents.length) : t("today.title")} sub={greetingLine(user?.username, new Date().getHours())} />
+      <PageHeader title={problems.isSuccess ? headline(incidents.length) : t("today.title")} sub={greetingLine(user?.username, new Date().getHours())}
+        actions={<Link href="/reports/" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-ink underline underline-offset-4 hover:text-soft"><ChartColumn aria-hidden className="size-4" />{t("today.seeReports")}</Link>}
+      />
       <StatTiles incidents={problems.data} zones={zones.data} cameras={cameras.data} updatedAt={zones.dataUpdatedAt} />
       {cameras.isSuccess && zones.isSuccess && rules.isSuccess && (
         <SetupCard steps={setupSteps(cameras.data, zones.data.zones, rules.data.length)} />

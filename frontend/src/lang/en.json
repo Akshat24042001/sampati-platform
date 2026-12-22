@@ -37,7 +37,9 @@
     "mobileLabel": "Main tabs",
     "zones": "Zones",
     "rules": "Rules",
-    "ppe": "Safety kit"
+    "ppe": "Safety kit",
+    "permits": "Permits",
+    "reports": "Reports"
   },
   "login": {
     "title": "Sign in",
@@ -50,6 +52,7 @@
   },
   "today": {
     "title": "Today",
+    "seeReports": "See reports",
     "headingNone": "Nothing needs you right now",
     "headingSome": "{count} things need you now",
     "headingOne": "1 thing needs you now",
@@ -82,7 +85,9 @@
         "someoneIn": "Someone entered {zone}",
         "nobodyThere": "Nobody in {zone}",
         "tooMany": "Too many people in {zone}",
-        "tooFew": "Too few people in {zone}"
+        "tooFew": "Too few people in {zone}",
+        "onlyOne": "Only one person in {zone}",
+        "exactly": "Exactly {count} people in {zone}"
       },
       "detail": {
         "lt": "Needs at least {limit}. {value} seen.",
@@ -98,7 +103,9 @@
         "someoneIn": "{seen} seen inside. Nobody is allowed here.",
         "nobodyThere": "Nobody seen. At least {min} should be here.",
         "tooMany": "{seen} seen. Allowed up to {max}.",
-        "tooFew": "{seen} seen. Needs at least {min}."
+        "tooFew": "{seen} seen. Needs at least {min}.",
+        "onlyOne": "1 person seen. Nobody should work here alone.",
+        "exactly": "{seen} seen."
       }
     },
     "strip": {
@@ -591,7 +598,9 @@
       "value": "People",
       "for_seconds": "Seconds",
       "severity": "Severity",
-      "cooldown_seconds": "Quiet time (seconds)"
+      "cooldown_seconds": "Quiet time (seconds)",
+      "window": "When it is on",
+      "permit": "Permit to work"
     },
     "noLimit": "No limit",
     "corners": "{n} corners",
@@ -606,7 +615,102 @@
     "itemsLabel": "Safety kit items",
     "itemsHelp": "Pick the items people in this zone must wear. A person missing any one of them counts. Preview: the check is new and has not been measured on your cameras yet.",
     "needItems": "Pick at least one safety kit item.",
-    "noItems": "No safety kit items are switched on. Add them on the Safety kit screen."
+    "noItems": "No safety kit items are switched on. Add them on the Safety kit screen.",
+    "eqNeedsOne": "Exactly needs 1 or more people. For an empty zone use fewer than 1.",
+    "window": {
+      "label": "When it is on",
+      "help": "Always, or only on some days and hours, like a night shift. Times use the site clock. If the end is earlier than the start, the rule runs past midnight and counts as the day it started. Outside these hours the rule is off and an open alert ends.",
+      "always": "Always",
+      "some": "Only at certain times",
+      "days": "Days",
+      "from": "From",
+      "to": "to",
+      "start": "Start time",
+      "end": "End time",
+      "nextDay": "Ends next day",
+      "range": "{from} to {to}",
+      "times": "{start} to {end}",
+      "timesNextDay": "{start} to {end} next day",
+      "needDays": "Pick at least one day.",
+      "badTime": "Pick a start and an end time.",
+      "quick": {
+        "everyDay": "Every day",
+        "monToSat": "Mon to Sat",
+        "weekend": "Weekend"
+      },
+      "day": {
+        "0": "Mon",
+        "1": "Tue",
+        "2": "Wed",
+        "3": "Thu",
+        "4": "Fri",
+        "5": "Sat",
+        "6": "Sun"
+      }
+    },
+    "permit": {
+      "label": "Permit to work",
+      "help": "Only when no permit is open: for example a chemical store where entry is fine with a permit. Only while a permit is open: for example a confined space where nobody should work alone during permitted work. Permits are opened on the Permits screen.",
+      "option": {
+        "any": "Always",
+        "without": "Only when no permit is open",
+        "with": "Only while a permit is open"
+      },
+      "short": {
+        "any": "always",
+        "without": "only without a permit",
+        "with": "only while a permit is open"
+      }
+    }
+  },
+  "permits": {
+    "title": "Permits",
+    "sub": "Permits to work on a zone. Rules can depend on them.",
+    "help": "Open a permit when work is allowed in a zone for a while, for example welding or tank cleaning. Rules set to only without a permit stay quiet while it is open. Rules set to only while a permit is open watch only during the work. A permit closes by itself at its end time.",
+    "openNew": "Open a permit",
+    "open": "Open permit",
+    "zone": "Zone",
+    "pickZone": "Pick a zone",
+    "work": "Work",
+    "workPlaceholder": "What work is done, for example welding on tank 2",
+    "workHelp": "Describe the work in a few words. Do not write worker names.",
+    "validFor": "Valid for",
+    "hours": "{h} h",
+    "custom": "Until a time",
+    "until": "Until",
+    "endsAt": "Ends {time}",
+    "needZone": "Pick a zone.",
+    "needWork": "Describe the work, up to 200 letters.",
+    "needTime": "Pick an end time.",
+    "opened": "Permit opened for {zone}",
+    "closed": "Permit closed for {zone}",
+    "close": "Close permit",
+    "closeSure": "Close the permit for {zone}?",
+    "closeBody": "Rules for this zone go back to normal at once.",
+    "openCount": "Open now ({n})",
+    "noneOpen": "No open permits",
+    "noneOpenSub": "Open one when work is allowed in a zone for a while.",
+    "recent": "Recent permits",
+    "noneEnded": "No ended permits yet.",
+    "issued": "Opened by {who} at {time}",
+    "issuedBy": "Opened by",
+    "openedAt": "Opened",
+    "endedAt": "Ended",
+    "how": "How it ended",
+    "closedBy": "Closed by {who}",
+    "timeUsed": "Time used",
+    "status": {
+      "open": "Open",
+      "closed": "Closed",
+      "expired": "Ended at its time"
+    },
+    "left": {
+      "now": "Ending now",
+      "minutes": "{m} min left",
+      "hours": "{h} h left",
+      "both": "{h} h {m} min left"
+    },
+    "zoneBadge": "Permit open"
   },
   "ppe": {
     "title": "Safety kit",
@@ -686,5 +790,114 @@
     "resetNamed": "{name} reset to default",
     "switchedOnNamed": "{name} switched on",
     "switchedOffNamed": "{name} switched off"
+  },
+  "reports": {
+    "title": "Reports",
+    "sub": "How the site did over a period. Counts per zone and camera, never per person.",
+    "privacy": "Reports count zones and cameras only. Nobody is named or scored.",
+    "loading": "Loading the report",
+    "error": "Could not load the report. Check the connection and try again.",
+    "errorTitle": "Report not loaded",
+    "empty": "No alerts in this period",
+    "emptySub": "Pick a longer period or another zone.",
+    "noZones": "No zones are set up yet.",
+    "showTable": "Show as table",
+    "showChart": "Show as chart",
+    "filter": {
+      "period": "Period",
+      "from": "From",
+      "to": "To",
+      "zone": "Zone",
+      "allZones": "All zones",
+      "priority": "Priority"
+    },
+    "preset": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7": "Last 7 days",
+      "last30": "Last 30 days",
+      "thisMonth": "This month",
+      "custom": "Custom dates"
+    },
+    "priority": {
+      "all": "All",
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "tiles": {
+      "alerts": "Alerts",
+      "high": "High priority",
+      "acknowledged": "Acknowledged",
+      "acknowledgedSub": "Share of alerts someone acknowledged",
+      "median": "Time to acknowledge",
+      "medianSub": "Typical wait, half were faster",
+      "minutes": "{count} min",
+      "underMinute": "Under 1 min",
+      "more": "{count} more than the {days} days before",
+      "fewer": "{count} fewer than the {days} days before",
+      "same": "Same as the {days} days before"
+    },
+    "perDay": {
+      "title": "Alerts per day",
+      "tipInfo": "How many alerts started each day, split by priority. Click a day to see only that day.",
+      "tip": "{day}: {high} high, {medium} medium, {low} low",
+      "hint": "Point at a day to see its numbers. Click it to open that day."
+    },
+    "byType": {
+      "title": "Alerts by type",
+      "tip": "What the alerts were about, for example someone entered a zone or a camera could not see."
+    },
+    "byZone": {
+      "title": "Alerts by zone",
+      "tip": "Which zones had the most alerts. Click a zone to see only that zone. Click it again for all zones."
+    },
+    "bars": {
+      "row": "{name}: {count} alerts"
+    },
+    "kind": {
+      "someone_entered": "Someone entered",
+      "nobody_there": "Nobody there",
+      "too_many": "Too many people",
+      "too_few": "Too few people",
+      "exact_count": "Not the right number",
+      "not_moving": "Not moving",
+      "safety_kit": "Safety kit missing",
+      "camera": "Camera problem",
+      "other": "Other"
+    },
+    "busy": {
+      "title": "Busiest hours",
+      "tip": "Average number of people in each zone for each hour of the day. Darker means more people. Striped means the camera could not see, which is not counted as zero.",
+      "zone": "Zone",
+      "hint": "Point at a square to see the number.",
+      "cell": "{zone}, {from} to {to}: {people} people on average",
+      "cellUnknown": "{zone}, {from} to {to}: Can't see",
+      "fewer": "Fewer",
+      "more": "More (up to {people})"
+    },
+    "states": {
+      "title": "Time per state",
+      "tip": "How much of the period each zone was covered, short, too full, empty, or not seen by its camera.",
+      "part": "{state} {percent}%",
+      "note": "Time with no record from the camera counts as Can't see, never as Empty."
+    },
+    "uptime": {
+      "title": "Camera uptime",
+      "tip": "Share of the period each camera was working and could see. Lowest first.",
+      "row": "{camera}: working {percent}% of the time",
+      "none": "No camera data in this period.",
+      "unnamed": "A camera"
+    },
+    "table": {
+      "day": "Day",
+      "kind": "Type",
+      "zone": "Zone",
+      "alerts": "Alerts",
+      "hour": "Hour",
+      "people": "People on average",
+      "state": "State",
+      "share": "Share"
+    }
   }
 }
