@@ -24,7 +24,9 @@ All three use one engine: detect a person, check which zone their feet are in, r
 
 ### 1.3 Not in version 1
 
-Face recognition, attendance, individual efficiency scores, mood detection, PPE, sleep detection, cloud hosting, a mobile app, billing, and many clients on one server. Do not build them, stub them, or leave half-built menu items for them.
+Face recognition, attendance, individual efficiency scores, mood detection, sleep detection, cloud hosting, a mobile app, billing, and many clients on one server. Do not build them, stub them, or leave half-built menu items for them.
+
+**Changed 22 December 2026 (Akshat, for the Panila Chemicals demo):** two zone-level measures are allowed. (1) **No movement in zone**: how many people in a zone have barely moved for a set time. It never names, scores or stores a person; only the zone count is kept. (2) **Safety kit check (Preview)**: an admin types items such as helmet or vest, and the zone counts people missing them. It is marked Preview until tested on the client's cameras. Per-worker working or idle time, and anything that identifies a person, stay out.
 
 ## 2. Tech stack
 

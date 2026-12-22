@@ -284,3 +284,10 @@ Rule `schedule` accepts only `always` and `every_shift` for now, and the engine 
 - Default for users with `cameras.detection_view` (Owner, Admin); Video is one click away. A frame older than the camera's read timeout plus the vision heartbeat is never shown: the tile says Can't see.
 - Frames are small JPEGs in `local/detection/` (quality and width in the registry), written by vision through a temp file and rename; the API streams them as MJPEG when the file changes. No ids, names or per-person labels are drawn.
 
+
+## D34. Scope change for the Panila Chemicals demo (2026-12-22)
+Akshat allowed two zone-level measures that blueprint 1.3 had kept out: "no movement in zone" (count of
+people in a zone who barely moved for a set time; no identity, no per-person score or history) and a
+safety kit check marked Preview (admin types items; the zone counts people missing them). Per-worker
+working or idle time stays out. Remote access goes through Tailscale with `tailscale serve` (HTTPS inside
+the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.

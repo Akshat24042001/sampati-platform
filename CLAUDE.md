@@ -12,7 +12,7 @@ Local app that reads factory CCTV, watches zones and alerts people. Full design:
 - Add Ultralytics, or any AGPL or GPL package, or RF-DETR sizes other than Nano, Small, Medium, Large.
 - Put secrets, or RTSP addresses containing passwords, in code, logs, tests or API replies. Never open `.env`.
 - Change recorder settings, guess camera passwords, or open ports to the internet.
-- Add face recognition, per-person scores, or anything listed in blueprint 1.3.
+- Add face recognition, per-person scores, or anything listed in blueprint 1.3 (zone-level no-movement and the safety kit Preview are allowed there since 22 December 2026).
 - Invent a package version, API or benchmark. Check it or say "not verified".
 - Claim something works without running it. Show the command and the result.
 - Weaken or delete a test to make it pass.
