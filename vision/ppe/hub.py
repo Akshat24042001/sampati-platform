@@ -5,12 +5,15 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any
 
-from vision.ppe.detector import VOCAB_FILE, OpenVocab, OpenVocabDetector
-from vision.ppe.items import CPU_MIN_CHECK_SECONDS, PpeItem, PpeSettings
+import numpy as np
+
+from vision.ppe.detector import INPUT_SIZE, VOCAB_FILE, OpenVocab, OpenVocabDetector
+from vision.ppe.items import CPU_MIN_CHECK_SECONDS, BodyArea, PpeItem, PpeSettings
 from vision.ppe.prompt import Prompt, build_prompt
 from vision.ppe.tokenizer import WordPiece
 
@@ -19,8 +22,17 @@ log = logging.getLogger(__name__)
 Loader = Callable[[], tuple[OpenVocab, WordPiece]]
 
 
+WARM_UP_WORDS = "helmet."
+
+
 def load_pinned() -> tuple[OpenVocab, WordPiece]:
-    return OpenVocabDetector.load_pinned(), WordPiece.from_file(VOCAB_FILE)
+    """The pinned model and its vocabulary, with one blank run so the first real one is not slow."""
+    started = time.monotonic()
+    detector, tokenizer = OpenVocabDetector.load_pinned(), WordPiece.from_file(VOCAB_FILE)
+    warm = build_prompt([PpeItem("warm", "warm", WARM_UP_WORDS, BodyArea.ANY)], tokenizer)
+    detector.detect(np.zeros((INPUT_SIZE, INPUT_SIZE, 3), dtype=np.uint8), warm, 1.0)
+    log.info("safety kit model ready in %.1f s", time.monotonic() - started)
+    return detector, tokenizer
 
 
 class PpeHub:

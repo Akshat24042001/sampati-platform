@@ -70,7 +70,9 @@ def record_forever(
         try:
             record_once(url, root, camera_id, stop, now, cfg)
         except (FFmpegError, OSError) as exc:
-            log.warning("Buffer %s lost its stream (%s)", camera_id, type(exc).__name__)
+            # strerror only: the FFmpeg filename part is the stream address, never logged.
+            reason = getattr(exc, "strerror", None) or ""
+            log.warning("Buffer %s lost its stream (%s %s)", camera_id, type(exc).__name__, reason)
         if stop.is_set():
             return
         if time.monotonic() - started > max_wait:

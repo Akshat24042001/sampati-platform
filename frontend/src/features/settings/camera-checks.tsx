@@ -45,6 +45,7 @@ function CameraRow({ id, name }: { id: string; name: string }) {
   const shown = text ?? String(s.value ?? "");
   const value = Number(shown);
   const valid = shown !== "" && Number.isFinite(value) && value >= (s.minimum ?? 0) && value <= (s.maximum ?? Infinity);
+  const changed = value !== s.value;
   return (
     <li className="flex flex-wrap items-center gap-3 border-t border-line py-2.5">
       <b className="flex min-w-40 items-center gap-1.5 text-[15px]">{name} <Info text={s.help} /></b>
@@ -56,7 +57,7 @@ function CameraRow({ id, name }: { id: string; name: string }) {
         onChange={(e) => { setText(e.target.value); save.reset(); }}
       />
       <span className="text-sm text-soft">{t("settings.perSecond")}</span>
-      <Button variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate(value)}>
+      <Button variant="primary" disabled={!valid || !changed || save.isPending} onClick={() => save.mutate(value)}>
         {t("settings.save")}
       </Button>
       {save.isSuccess && <span role="status" className="text-sm">{t("settings.saved")}</span>}
@@ -75,7 +76,7 @@ export function CameraChecks() {
       <h2 className="flex items-center gap-1.5 text-[17px] font-semibold">
         {t("settings.cameraChecks")} <Info text={t("settings.cameraChecksIntro")} />
       </h2>
-      <ul>{(cameras.data ?? []).map((c) => <CameraRow key={c.id} id={c.id} name={c.name} />)}</ul>
+      <ul>{(cameras.data ?? []).filter((c) => c.enabled).map((c) => <CameraRow key={c.id} id={c.id} name={c.name} />)}</ul>
     </Card>
   );
 }

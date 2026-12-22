@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -22,6 +22,7 @@ from numpy.typing import NDArray
 
 from contracts.vision import Box, Track, ZoneCount, ZoneDef, ZoneState
 from vision.blur import blur_heads
+from vision.files import replace_retrying
 
 log = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ STATE_COLOURS: dict[ZoneState, tuple[int, int, int]] = {
     ZoneState.OFF: (140, 140, 140),
 }
 BOX_COLOUR = (255, 255, 255)
+LOCKED_WARN_SECONDS = 60.0  # at most one "file in use" warning per camera per minute
 KIT_COLOUR = (240, 120, 20)  # orange: a person in a kit-watched zone missing an item (D38)
 BAR_COLOUR = (20, 20, 20)
 TEXT_COLOUR = (255, 255, 255)
@@ -172,8 +174,8 @@ def render(
     return out
 
 
-def write_jpeg(image: NDArray[np.uint8], path: Path, quality: int) -> None:
-    """Encode an RGB image and replace `path` atomically."""
+def write_jpeg(image: NDArray[np.uint8], path: Path, quality: int) -> bool:
+    """Encode an RGB image and replace `path` atomically. False when `path` stayed locked by a reader."""
     params: list[Any] = [cv2.IMWRITE_JPEG_QUALITY, quality]
     ok, encoded = cv2.imencode(".jpg", cv2.cvtColor(image, cv2.COLOR_RGB2BGR), params)
     if not ok:
@@ -181,7 +183,7 @@ def write_jpeg(image: NDArray[np.uint8], path: Path, quality: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".tmp")
     temp.write_bytes(encoded.tobytes())
-    os.replace(temp, path)
+    return replace_retrying(temp, path)
 
 
 @dataclass
@@ -194,6 +196,7 @@ class DetectionWriter:
     max_width: int
     blur: bool = True
     busy: bool = False
+    _warned_at: float | None = None
 
     def write(
         self,
@@ -208,9 +211,19 @@ class DetectionWriter:
             frame = render(
                 image, tracks, zones, counts, self.camera_name, when, self.max_width, self.blur, kit
             )
-            write_jpeg(frame, self.path, self.quality)
+            if not write_jpeg(frame, self.path, self.quality):
+                self._locked()
         except (OSError, cv2.error):
             log.exception("detection frame not written")
+
+    def _locked(self) -> None:
+        """The API was reading the old frame: this one is skipped. At most one warning a minute."""
+        now = time.monotonic()
+        if self._warned_at is None or now - self._warned_at >= LOCKED_WARN_SECONDS:
+            self._warned_at = now
+            log.warning("detection frame for %s skipped: the file was in use", self.camera_name)
+        else:
+            log.debug("detection frame for %s skipped: the file was in use", self.camera_name)
 
     def submit(
         self,

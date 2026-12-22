@@ -35,9 +35,12 @@ FAILED = "failed"
 
 @dataclass(frozen=True)
 class TestRequest:
+    __test__ = False  # not a pytest test class
+
     test_id: uuid.UUID
     camera_id: uuid.UUID
     item_ids: tuple[str, ...]
+    created_at: datetime
 
 
 def ppe_settings(rows: Sequence[SettingRow]) -> PpeSettings:
@@ -82,13 +85,13 @@ class PpeReader:
     async def pending_tests(self, site_id: uuid.UUID) -> list[TestRequest]:
         tests = self._tables["ppe_tests"]
         query = (
-            select(tests.c.id, tests.c.camera_id, tests.c.item_ids)
+            select(tests.c.id, tests.c.camera_id, tests.c.item_ids, tests.c.created_at)
             .where(tests.c.site_id == site_id, tests.c.status == PENDING)
             .order_by(tests.c.created_at)
         )
         async with self._engine.connect() as conn:
             rows = (await conn.execute(query)).all()
-        return [TestRequest(r.id, r.camera_id, tuple(str(i) for i in r.item_ids)) for r in rows]
+        return [TestRequest(r.id, r.camera_id, tuple(str(i) for i in r.item_ids), r.created_at) for r in rows]
 
     async def finish_test(
         self, test_id: uuid.UUID, ok: bool, message: str | None, result: dict[str, Any] | None

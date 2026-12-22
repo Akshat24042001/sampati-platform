@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { bodyOfItem, canSave, emptyItem, enabledItems, formOfItem } from "./form";
 import { ItemEditor } from "./item-editor";
 import { ItemRow } from "./ppe-screen";
-import type { PpeItem, PpeTest } from "./queries";
+import { gaveUp, TEST_GIVE_UP_MS, type PpeItem, type PpeTest } from "./queries";
 import { TestResult } from "./test-panel";
 
 const noop = (): void => undefined;
@@ -42,5 +42,13 @@ describe("safety kit screen parts", () => {
     const html = renderToStaticMarkup(<TestResult test={test} items={[HELMET, VEST]} />);
     for (const text of ["Person 1", "Helmet: yes", "Safety vest: no"]) expect(html).toContain(text);
     expect(renderToStaticMarkup(<TestResult test={{ ...test, people: [] }} items={[]} />)).toContain("Nobody was found");
+  });
+});
+
+describe("test timeout", () => {
+  it("gives up after a minute, not before", () => {
+    expect(gaveUp(null, 1e9)).toBe(false);
+    expect(gaveUp(1000, 1000 + TEST_GIVE_UP_MS)).toBe(false);
+    expect(gaveUp(1000, 1001 + TEST_GIVE_UP_MS)).toBe(true);
   });
 });

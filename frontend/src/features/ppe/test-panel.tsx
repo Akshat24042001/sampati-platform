@@ -7,7 +7,9 @@ import { Card } from "@/components/ui/card";
 import { useCameras } from "@/features/cameras/queries";
 import { t, tf } from "@/lib/i18n";
 import { enabledItems } from "./form";
-import { startTest, TEST_GIVE_UP_MS, usePicture, useTest, type PpeItem, type PpeTest } from "./queries";
+import { gaveUp, startTest, usePicture, useTest, type PpeItem, type PpeTest } from "./queries";
+
+const TICK_MS = 1000;
 
 const SELECT = "min-h-11 rounded-control border border-line bg-card px-2 text-sm font-semibold";
 
@@ -41,20 +43,24 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [testId, setTestId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [timedOut, setTimedOut] = useState(false);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
   const test = useTest(testId);
   const status = test.data?.status;
+  const waiting = testId !== null && (status === undefined || status === "pending");
+  const timedOut = waiting && gaveUp(startedAt, now);
   const picture = usePicture(testId, status === "done" && (test.data?.has_picture ?? false));
 
   useEffect(() => {
-    if (testId === null || status !== "pending") return;
-    const timer = setTimeout(() => setTimedOut(true), TEST_GIVE_UP_MS);
-    return () => clearTimeout(timer);
-  }, [testId, status]);
+    if (!waiting) return;
+    const timer = setInterval(() => setNow(Date.now()), TICK_MS);
+    return () => clearInterval(timer);
+  }, [waiting]);
 
   async function run(): Promise<void> {
     setError(null);
-    setTimedOut(false);
+    setStartedAt(Date.now());
+    setNow(Date.now());
     try {
       setTestId((await startTest(cameraId, picked)).id);
     } catch (e) {
@@ -83,11 +89,11 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
           </label>
         ))}
       </fieldset>
-      <Button variant="primary" className="self-start" disabled={cameraId === "" || picked.length === 0 || status === "pending"} onClick={() => void run()}>
+      <Button variant="primary" className="self-start" disabled={cameraId === "" || picked.length === 0 || (waiting && !timedOut)} onClick={() => void run()}>
         {t("ppe.runTest")}
       </Button>
-      {status === "pending" && !timedOut ? <p role="status">{t("ppe.testing")}</p> : null}
-      {status === "pending" && timedOut ? <p role="alert" className="text-bad">{t("ppe.testTimeout")}</p> : null}
+      {waiting && !timedOut ? <p role="status">{t("ppe.testing")}</p> : null}
+      {timedOut ? <p role="alert" className="text-bad">{t("ppe.testTimeout")}</p> : null}
       {status === "failed" ? <p role="alert" className="text-bad">{test.data?.message ?? t("ppe.testFailed")}</p> : null}
       {error ? <p role="alert" className="text-bad">{error}</p> : null}
       {picture.data ? (

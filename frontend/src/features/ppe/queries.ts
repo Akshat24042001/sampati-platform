@@ -62,7 +62,12 @@ export const useTest = (id: string | null) =>
     queryFn: () => fetchTest(id ?? ""),
     enabled: id !== null,
     refetchInterval: (q) => (q.state.data?.status === "pending" ? TEST_POLL_MS : false),
+    // Keep asking while the admin looks at another tab, so the answer is there when they come back.
+    refetchIntervalInBackground: true,
   });
+
+/** True once a test started at `startedAt` (ms) has waited longer than the screen gives it. */
+export const gaveUp = (startedAt: number | null, now: number): boolean => startedAt !== null && now - startedAt > TEST_GIVE_UP_MS;
 
 export const usePicture = (id: string | null, ready: boolean) =>
   useQuery({ queryKey: ["ppe", "picture", id], queryFn: () => fetchPicture(id ?? ""), enabled: id !== null && ready, staleTime: Infinity, retry: false });

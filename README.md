@@ -27,7 +27,7 @@ second window (it asks for the password):
 Local buffer: `python -m buffer.service` (also started by `tools/start.py`) copies each enabled camera from go2rtc into one-minute `.mkv` files in `local/buffer/<camera id>/`, keeps `buffer.keep_hours` and frees the oldest when disk is under `buffer.min_free_disk_gb`. Runs apart from vision.
 
 Options: `--port N`, `--build` (rebuild the screens after a code change), `--no-demo`, `--no-vision`.
-`--lan` lets phones and PCs on the same office network open Sampati (prints the address). Never forward the port on the router. Over plain http a page reload asks for login again, because the login cookie needs HTTPS (P7-01 adds it). From outside the office: see `docs/REMOTE_ACCESS.md` (Tailscale VPN, HTTPS, nothing opened to the internet).
+`--lan` lets phones and PCs on the same office network open Sampati (prints the address). Never forward the port on the router. Over plain http a page reload asks for login again, because the login cookie needs HTTPS (P7-01 adds it). From outside the office: see `docs/REMOTE_ACCESS.md` (Tailscale VPN, HTTPS, nothing opened to the internet). Demo script and morning checklist: `docs/DEMO.md`.
 The detection model `models/rfdetr-nano.onnx` must be present (see "Re-exporting the detection model").
 
 ## Setup (Windows, Python 3.12 required)
