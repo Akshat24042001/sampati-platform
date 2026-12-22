@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import MetaData, Table, select
+from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from contracts.rules import RuleDef
@@ -241,6 +241,19 @@ class SetupReader:
                 select(cams.c.id).where(cams.c.site_id == site_id, cams.c.enabled.is_(True))
             )
         return frozenset(uuid.UUID(str(r.id)) for r in rows)
+
+    async def settings_stamp(self, site_id: uuid.UUID) -> tuple[int, str]:
+        """How many vision settings are stored and when the newest changed (a cheap look, for the poll).
+
+        A save changes the time; a reset to the default removes a row, so the count changes.
+        """
+        sv = self._tables["setting_values"]
+        query = select(func.count(), func.max(sv.c.updated_at)).where(
+            sv.c.site_id == site_id, sv.c.key.in_(SETTING_KEYS)
+        )
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(query)).one()
+        return int(row[0]), str(row[1])
 
     async def load_rules(self, site_id: uuid.UUID) -> tuple[int, list[RuleDef]] | None:
         """The newest published version number and its rules, or None when nothing is published."""

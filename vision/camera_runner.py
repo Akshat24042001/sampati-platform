@@ -6,6 +6,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from vision.debug_frame import DetectionWriter, detection_path
 from vision.detect.base import Detector
 from vision.health.checker import HealthChecker
 from vision.measures import MeasureInput
-from vision.measures.still_watch import StillWatcher
+from vision.measures.still_watch import StillConfig, StillWatcher
 from vision.pipeline import FrameResult, Pipeline
 from vision.ppe.checker import KitCounts, PpeChecker
 from vision.ppe.hub import PpeHub
@@ -119,6 +120,13 @@ class CameraRunner:
     def replace_rules(self, rules: Sequence[RuleDef]) -> None:
         self._engine.replace_rules(narrow_rules(rules, self._cam_id, {z.zone_id for z in self._zones}))
         self._kit = kit_wants(self.rules)
+
+    def replace_still(self, config: StillConfig) -> None:
+        """New "not moving" settings for this camera without a restart. Only rebuilt when they changed."""
+        if config == self.camera.still:
+            return
+        self.camera = replace(self.camera, still=config)
+        self._still = StillWatcher(config)
 
     def replace_setup(
         self,

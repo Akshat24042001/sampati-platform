@@ -93,6 +93,9 @@ def apply_setup(setup: Setup, runners: Sequence[CameraRunner]) -> None:
         cam_id = str(runner.camera.camera_id)
         zones = [z for z in setup.zones if cam_id in z.camera_ids]
         runner.replace_setup(zones, setup.zone_smoothing, setup.rules, setup.zone_hold)
+        cam = next((c for c in setup.cameras if c.camera_id == runner.camera.camera_id), None)
+        if cam is not None:
+            runner.replace_still(cam.still)
 
 
 class Fleet:
@@ -146,13 +149,15 @@ async def poll_versions(
     fleet: Fleet | None = None,
     on_loaded: Callable[[int], Awaitable[None]] | None = None,
 ) -> None:
-    """Pick up a newer published version, or a camera switched on or off, without a restart (blueprint 4.4).
+    """Pick up a newer published version, a camera switched on or off, or a changed setting, without a
+    restart (blueprint 4.4).
 
     Waits `vision.config_poll_seconds` between looks. A version that fails to load keeps the old
     zones and rules running, is logged, and is not tried again until something newer changes.
     """
     number, seconds, failed = current.version_number, current.poll_seconds, None
     known = frozenset(c.camera_id for c in current.cameras)
+    stamp: tuple[int, str] | None = None
     while True:
         await asyncio.sleep(seconds)
         latest: int | None = None
@@ -161,7 +166,11 @@ async def poll_versions(
             latest = await reader.latest_number(site_id)
             if fleet is not None:
                 enabled = await reader.enabled_camera_ids(site_id)
-            if latest is None or (latest <= number and enabled == known) or (latest, enabled) == failed:
+            now_stamp = await reader.settings_stamp(site_id)
+            settings_changed = stamp is not None and now_stamp != stamp
+            stamp = now_stamp
+            unchanged = latest is not None and latest <= number and enabled == known and not settings_changed
+            if latest is None or unchanged or (latest, enabled) == failed:
                 continue
             setup = await reader.load(site_id)
             if setup is None:

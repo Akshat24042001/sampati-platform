@@ -329,5 +329,9 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - `zone.count_by` (feet or body, default feet) and `zone.body_overlap` (default 0.3, 0.05 to 1), scope site, camera or zone, draft kind. Carried on `ZoneDef` (`count_by`, `body_overlap`), read in `vision/setup_reader.py` like `count.smoothing_seconds`.
 - Body mode: a person counts when area(person box inside zone polygon) / area(box) is at least the overlap. Area is a Sutherland-Hodgman clip of the polygon against the box plus the shoelace formula (`vision/zones/geometry.py`, no new package). Computed only in body mode.
 - One rule, `person_in_zone`, is used by counting, safety kit person selection and people not moving (body mode uses the latest box, feet mode the steady foot point). Ignore areas and the feet dots drawing still use the feet point.
-- Changes apply when a new version is published (the vision poll), not at once and not needing a restart. `count.state_hold_seconds` was missing from the keys vision reads, so only its default applied. It is now read.
+- Changes reach vision within `vision.config_poll_seconds`, no restart (see D41). `count.state_hold_seconds` was missing from the keys vision reads, so only its default applied. It is now read.
 
+## D41. Settings reach the cameras without a publish (2026-12-22)
+- With instant save (no Publish button), a settings change alone must reach vision. The vision poll also reads a cheap settings stamp (count and newest `updated_at` of the setting rows it uses); when it changes, the setup is reloaded like a new version. A reset removes a row, so the count catches it.
+- Zones, rules, smoothing, hold and counting mode were already swapped live. The "not moving" settings (`still.window_seconds`, `still.move_limit`) are now swapped per camera too (`CameraRunner.replace_still`, only when they changed). Checks per second and the model still need a camera restart (switch it off and on).
+- Settings screen: "Per camera" tiles set checks per second and both "not moving" values per camera.

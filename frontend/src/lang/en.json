@@ -209,8 +209,8 @@
   },
   "settings": {
     "title": "Settings",
-    "cameraChecks": "Checks per camera",
-    "cameraChecksIntro": "How many pictures each camera checks every second. Use 5 for a demo or a danger zone. A change is used after the checking service restarts.",
+    "cameraChecks": "Per camera",
+    "cameraChecksIntro": "Each camera can have its own values. A busy floor may need a longer watch than a quiet office. Not moving values reach the camera within a few seconds. A new pictures per second value starts after the camera is switched off and on.",
     "perSecond": "per second",
     "save": "Save",
     "saved": "Saved",
@@ -261,7 +261,9 @@
     "jumpTo": "Jump to a section",
     "cameraChecksTitle": "Checks per second, per camera",
     "count": "{count} settings",
-    "reasonNeeded": "Reason needed to change"
+    "reasonNeeded": "Reason needed to change",
+    "unitStillWindow": "seconds watched before someone counts as not moving",
+    "unitMoveLimit": "smallest movement that counts (lower is stricter)"
   },
   "errors": {
     "generic": "Something went wrong. Try again.",

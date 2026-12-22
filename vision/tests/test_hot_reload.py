@@ -56,9 +56,13 @@ class FakeReader:
     def __init__(self, versions: list[tuple[int, Setup | None]]) -> None:
         self.versions = versions
         self.index = 0
+        self.stamp: tuple[int, str] = (0, "")
 
     async def latest_number(self, site_id: uuid.UUID) -> int | None:
         return self.versions[self.index][0]
+
+    async def settings_stamp(self, site_id: uuid.UUID) -> tuple[int, str]:
+        return self.stamp
 
     async def load(self, site_id: uuid.UUID) -> Setup | None:
         setup = self.versions[self.index][1]
@@ -179,5 +183,34 @@ def test_a_camera_switched_on_or_off_starts_and_stops_without_a_restart() -> Non
         finally:
             task.cancel()
             fleet.stop()
+
+    asyncio.run(scenario())
+
+
+def test_a_changed_setting_reaches_the_camera_without_a_new_version() -> None:
+    from dataclasses import replace
+
+    from vision.measures.still_watch import StillConfig
+
+    bay = _zone("Bay")
+    first = _setup(1, [bay], [_rule(bay, Compare.LT, 1, 1)])
+    runner = CameraRunner(
+        CAM, first.site_id, first.zones, first.zone_smoothing, first.rules,
+        cast(Store, RecordingStore()), Path("."), FakeDetector([[]]),
+    )  # fmt: skip
+    calmer = StillConfig(window_seconds=9.0, move_limit=0.02, keep_lost_seconds=3.0)
+    same_number = replace(first, cameras=[replace(CAM, still=calmer)])
+    reader = FakeReader([(1, same_number)])
+
+    async def scenario() -> None:
+        task = asyncio.create_task(poll_versions(cast(SetupReader, reader), first.site_id, [runner], first))
+        try:
+            await asyncio.sleep(FAST * 10)
+            assert runner.camera.still == CAM.still  # nothing changed yet
+            reader.stamp = (1, "later")
+            await asyncio.sleep(FAST * 10)
+            assert runner.camera.still == calmer
+        finally:
+            task.cancel()
 
     asyncio.run(scenario())
