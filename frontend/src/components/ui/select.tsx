@@ -40,7 +40,7 @@ function finePointer(): boolean {
  */
 export function Select({ className, children, compact = false, ...props }: React.ComponentProps<"select"> & { compact?: boolean }) {
   const ref = React.useRef<HTMLSelectElement>(null);
-  const [open, setOpen] = React.useState<{ rect: DOMRect; choices: Choice[]; current: string } | null>(null);
+  const [open, setOpen] = React.useState<{ anchor: HTMLSelectElement; rect: DOMRect; choices: Choice[]; current: string } | null>(null);
 
   function onMouseDown(e: React.MouseEvent<HTMLSelectElement>): void {
     props.onMouseDown?.(e);
@@ -48,7 +48,7 @@ export function Select({ className, children, compact = false, ...props }: React
     if (!select || props.disabled || !finePointer()) return;
     e.preventDefault();
     select.focus();
-    setOpen(open ? null : { rect: select.getBoundingClientRect(), choices: choicesOf(select), current: select.value });
+    setOpen(open ? null : { anchor: select, rect: select.getBoundingClientRect(), choices: choicesOf(select), current: select.value });
   }
 
   return (
@@ -67,6 +67,7 @@ export function Select({ className, children, compact = false, ...props }: React
       <ChevronDown aria-hidden className={cn("pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-soft transition-transform", open && "rotate-180")} />
       {open && (
         <ChoiceList
+          anchor={open.anchor}
           rect={open.rect}
           choices={open.choices}
           current={open.current}
@@ -79,7 +80,8 @@ export function Select({ className, children, compact = false, ...props }: React
   );
 }
 
-function ChoiceList({ rect, choices, current, label, onClose, onPick }: {
+function ChoiceList({ anchor, rect, choices, current, label, onClose, onPick }: {
+  anchor: HTMLSelectElement;
   rect: DOMRect;
   choices: Choice[];
   current: string;
@@ -94,7 +96,12 @@ function ChoiceList({ rect, choices, current, label, onClose, onPick }: {
   const box = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    const away = (e: MouseEvent): void => { if (!box.current?.contains(e.target as Node)) onClose(); };
+    // The click that opened the list reaches the window too: ignore clicks on the dropdown itself.
+    const away = (e: MouseEvent): void => {
+      const target = e.target as Node;
+      if (box.current?.contains(target) || anchor.contains(target)) return;
+      onClose();
+    };
     const moved = (): void => onClose();
     window.addEventListener("mousedown", away);
     window.addEventListener("resize", moved);
@@ -104,7 +111,7 @@ function ChoiceList({ rect, choices, current, label, onClose, onPick }: {
       window.removeEventListener("resize", moved);
       window.removeEventListener("scroll", moved, true);
     };
-  }, [onClose]);
+  }, [onClose, anchor]);
 
   React.useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });

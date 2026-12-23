@@ -122,6 +122,12 @@ describe("camera list", () => {
       <CameraList status={status} cameras={cameras} canEdit={canEdit} confirmingId={confirmingId} failed={false}
         onAdd={noop} onEdit={noop} onSwitchOff={noop} onAskOn={noop} onConfirmOn={noop} onCancelOn={noop} onRetry={noop} />,
     );
+  it("offers Delete on each row to people who may edit", () => {
+    const cam = { id: "c9", name: "Demo camera", source_kind: "file", enabled: false, has_password: false } as Camera;
+    expect(list("ready", [cam])).toContain("Delete Demo camera");
+    expect(list("ready", [cam], false)).not.toContain("Delete Demo camera");
+  });
+
   it("shows loading, error with retry and empty with next step", () => {
     expect(list("loading")).toContain("Loading cameras");
     const err = list("error");

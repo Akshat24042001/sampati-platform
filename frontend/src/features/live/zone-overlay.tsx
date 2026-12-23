@@ -1,5 +1,5 @@
 import { tf } from "@/lib/i18n";
-import { zoneStateLabel } from "@/features/today/format";
+import { hasLimits, zoneStateLabel } from "@/features/today/format";
 import type { StateName, ZoneState } from "@/features/today/types";
 
 const STROKE: Record<StateName, string> = {
@@ -20,7 +20,7 @@ export function ZoneOverlay({ zones }: { zones: ZoneState[] }) {
         const points = zone.polygon.map((p) => `${p.x * PERCENT},${p.y * PERCENT}`).join(" ");
         const label = tf("live.zoneLine", { name: zone.name, state: zoneStateLabel(zone) });
         return (
-          <polygon key={zone.zone_key} points={points} fill="none" className={STROKE[zone.state]} strokeWidth={0.6}>
+          <polygon key={zone.zone_key} points={points} fill="none" className={!hasLimits(zone) && zone.state !== "unknown" && zone.state !== "off" ? "stroke-forest" : STROKE[zone.state]} strokeWidth={0.6}>
             <title>{label}</title>
           </polygon>
         );

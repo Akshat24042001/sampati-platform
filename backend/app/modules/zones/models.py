@@ -29,7 +29,7 @@ class Zone(Base):
     min_people: Mapped[int] = mapped_column(Integer)
     max_people: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    # The purpose this version was saved with, so Undo can put the setting back (D47).
+    # `watch` or `ignore` as this version was saved (D47, D51), so Undo can put `zone.type` back.
     purpose: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 

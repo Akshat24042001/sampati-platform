@@ -108,59 +108,16 @@ def shape_problem(points: tuple[Point, ...] | list[Point]) -> str | None:
     return None
 
 
-# What a zone is for (`zone.type`, D47). The purpose sets the zone's colours; rules still win.
-ZonePurpose = Literal["watch", "restricted", "staffed", "keep_clear", "no_lone", "capacity", "ignore"]
-ZONE_PURPOSES: tuple[ZonePurpose, ...] = (
-    "watch",
-    "restricted",
-    "staffed",
-    "keep_clear",
-    "no_lone",
-    "capacity",
-    "ignore",
-)
-# Purposes that take a number: staffed needs at least N people, capacity allows at most N.
-PURPOSES_WITH_PEOPLE: tuple[ZonePurpose, ...] = ("staffed", "capacity")
-DEFAULT_STAFFED_PEOPLE = 1
-# Values saved before D47, read as the nearest new purpose so nothing is lost.
-LEGACY_PURPOSES: dict[str, ZonePurpose] = {
-    "headcount": "watch",
-    "danger": "restricted",
-    "post": "staffed",
-    "line": "watch",
-}
+# A zone is only an area (D51); what should happen there lives in rules. The zone-level setting
+# `zone.type` only says whether the area is watched (counted) or ignored (people there never counted).
+ZoneKind = Literal["watch", "ignore"]
+ZONE_KINDS: tuple[ZoneKind, ...] = ("watch", "ignore")
+IGNORE_KIND: ZoneKind = "ignore"
 
 
-def purpose_limits(purpose: ZonePurpose, people: int | None = None) -> tuple[int, int | None]:
-    """(people needed, people allowed) that a purpose implies."""
-    if purpose == "restricted":
-        return 0, 0
-    if purpose == "staffed":
-        return max(people or DEFAULT_STAFFED_PEOPLE, DEFAULT_STAFFED_PEOPLE), None
-    if purpose == "capacity" and people is not None:
-        return 0, people
-    return 0, None
-
-
-def limits_purpose(min_people: int, max_people: int | None) -> ZonePurpose:
-    """The purpose that zone limits saved before D47 mean, for zones that have no purpose stored."""
-    if max_people == 0:
-        return "restricted"
-    if min_people >= 1:
-        return "staffed"
-    if max_people is not None:
-        return "capacity"
-    return "watch"
-
-
-def read_purpose(stored: object, min_people: int, max_people: int | None) -> ZonePurpose:
-    """The stored purpose, an old value mapped to the new one, or the purpose the limits imply."""
-    if isinstance(stored, str):
-        if stored in ZONE_PURPOSES:
-            return stored
-        if stored in LEGACY_PURPOSES:
-            return LEGACY_PURPOSES[stored]
-    return limits_purpose(min_people, max_people)
+def read_kind(stored: object) -> ZoneKind:
+    """`ignore` stays ignore; anything else, including values saved before D51, is a watched area."""
+    return IGNORE_KIND if stored == IGNORE_KIND else "watch"
 
 
 class ZoneDef(_Frozen):
@@ -172,7 +129,7 @@ class ZoneDef(_Frozen):
     max_people: int | None = Field(default=None, ge=0)
     count_by: Literal["feet", "body"] = "feet"
     body_overlap: float = Field(default=DEFAULT_BODY_OVERLAP, gt=0, le=1)
-    purpose: ZonePurpose = "watch"
+    kind: ZoneKind = "watch"
 
     @model_validator(mode="after")
     def _valid(self) -> Self:

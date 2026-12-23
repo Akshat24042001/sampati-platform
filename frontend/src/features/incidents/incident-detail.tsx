@@ -1,3 +1,4 @@
+import { Loading } from "@/components/ui/loading";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -39,7 +40,7 @@ export function IncidentDetail({ incident, zones, canAct, picture, busy, failed,
         // eslint-disable-next-line @next/next/no-img-element
         <img src={picture.url} alt={t("incidents.pictureAlt")} className="max-h-[70vh] w-full rounded-card bg-black object-contain" />
       ) : (
-        <p role="status" className="text-soft">{picture.status === "loading" ? t("incidents.loading") : t("incidents.noPicture")}</p>
+        picture.status === "loading" ? <Loading label={t("incidents.loading")} /> : <p role="status" className="text-soft">{t("incidents.noPicture")}</p>
       )}
       {mark && <p className="text-sm">{tf("incidents.marked", { mark: t(mark) })}</p>}
       {failed && <p role="alert" className="text-bad-text">{t("incidents.failed")}</p>}

@@ -228,6 +228,12 @@ async def _check_targets(
         if any(z not in zone_keys for z in body.zone_ids):
             raise AppError("A zone of this rule was not found.", REFUSED)
     if body.measure == PPE_MEASURE:
+        # Anyone missing a ticked item is the only meaning (D38): "fewer than 3 without kit" says nothing.
+        if body.compare != Compare.GT or body.value != 0:
+            raise AppError(
+                'A safety kit rule always alerts when anyone is missing a ticked item. Use "more than 0".',
+                REFUSED,
+            )
         if not body.items:
             raise AppError("Pick at least one safety kit item.", REFUSED)
         if not await ppe.items_exist(session, site_id, body.items):

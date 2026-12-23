@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import { t } from "@/lib/i18n";
 
 interface Props {
@@ -8,14 +9,8 @@ interface Props {
 /** The required privacy tick. Used by the wizard and when switching a camera on. */
 export function PrivacyBox({ checked, onChange }: Props) {
   return (
-    <label className="flex min-h-11 items-center gap-2.5 text-sm font-semibold">
-      <input
-        type="checkbox"
-        className="size-5 shrink-0"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span>{t("cameras.privacy.confirm")}</span>
-    </label>
+    <Checkbox checked={checked} onChange={onChange} className="min-h-11 items-center">
+      <span className="text-sm font-semibold">{t("cameras.privacy.confirm")}</span>
+    </Checkbox>
   );
 }

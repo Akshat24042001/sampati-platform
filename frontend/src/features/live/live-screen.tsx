@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import Link from "next/link";
 import { Maximize2, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -158,7 +159,7 @@ export function LiveScreen() {
   return (
     <>
       <PageHeader title={t("live.title")} sub={tf("live.watching", { count: watched.length })} actions={<>{modeToggle}{gridToggle}</>} />
-      {cameras.isPending && <p className="text-soft">{t("live.loading")}</p>}
+      {cameras.isPending && <Loading label={t("live.loading")} />}
       {cameras.isError && (
         <p role="alert">
           {t("live.error")} <Button onClick={() => void cameras.refetch()}>{t("live.retry")}</Button>

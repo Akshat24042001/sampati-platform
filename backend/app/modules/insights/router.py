@@ -20,7 +20,7 @@ from backend.app.modules.insights.schemas import InsightsOut
 router = APIRouter(prefix="/insights", tags=["insights"])
 
 View = Annotated[Principal, Depends(require_permission(INCIDENTS_VIEW))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
 @router.get("", response_model=Envelope[InsightsOut])

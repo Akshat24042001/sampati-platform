@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { zoneStateLabel } from "@/features/today/format";
+import { hasLimits, zoneStateLabel } from "@/features/today/format";
 import type { ZoneState } from "@/features/today/types";
 import type { DetectionState } from "./layout";
 import { useFrame, useOnScreen } from "./use-frame";
@@ -18,7 +18,8 @@ const CHIP: Record<ZoneState["state"], string> = {
 };
 
 /** Colour of a zone chip on a tile. A restricted zone with nobody inside is fine (green). */
-export function chipColour(zone: Pick<ZoneState, "state" | "max_people">): string {
+export function chipColour(zone: Pick<ZoneState, "state" | "min_people" | "max_people">): string {
+  if (!hasLimits(zone) && zone.state !== "unknown" && zone.state !== "off") return "bg-forest";
   if (zone.max_people === 0 && zone.state === "covered") return CHIP.covered;
   return CHIP[zone.state];
 }

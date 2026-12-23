@@ -6,8 +6,9 @@ import { cameraTone } from "./camera-strip";
 import { chipColour, DetectionTileView } from "./detection-tile";
 import { AlertsCard } from "./activity-feed";
 
-function zone(camera: string, state: ZoneState["state"], max: number | null = null): ZoneState {
-  return { zone_key: `${camera}-${state}`, name: "Window side", camera_id: camera, state, max_people: max, min_people: 0, count: 0, since: null, periods: [], polygon: [] } as unknown as ZoneState;
+/** A zone whose rule needs at least one person, unless other limits are given. */
+function zone(camera: string, state: ZoneState["state"], max: number | null = null, min = max === null ? 1 : 0): ZoneState {
+  return { zone_key: `${camera}-${state}`, name: "Window side", camera_id: camera, state, max_people: max, min_people: min, count: 0, since: null, periods: [], polygon: [] } as unknown as ZoneState;
 }
 
 function incident(id: string, status = "open", severity = "high"): Incident {
@@ -27,6 +28,10 @@ describe("camera switcher dot", () => {
   });
   it("never shows Can't see as fine", () => {
     expect(cameraTone("a", [zone("a", "unknown")])).toBe("unknown");
+    expect(cameraTone("a", [zone("a", "unknown", null, 0)])).toBe("unknown");
+  });
+  it("never shows a zone with no rule limits as a problem by its count", () => {
+    expect(cameraTone("a", [zone("a", "empty", null, 0)])).toBe("ok");
   });
 });
 

@@ -164,11 +164,13 @@ async def _uptime(session: AsyncSession, f: AlertFilter, span: float) -> list[Ca
     healthy: dict[uuid.UUID, float] = defaultdict(float)
     for camera_id, is_healthy, n in await repository.health_seconds(session, f):
         healthy[camera_id] += n if is_healthy else 0.0
+    removed = await cameras.removed_ids(session, f.site_id)
     out = [
         CameraUptimeOut(
             camera_id=c, name=await cameras.name_of(session, c), healthy_share=_share(n, span) or 0.0
         )
         for c, n in healthy.items()
+        if c not in removed
     ]
     return sorted(out, key=lambda c: c.healthy_share)
 

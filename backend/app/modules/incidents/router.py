@@ -24,7 +24,7 @@ router = APIRouter(prefix="/incidents", tags=["incidents"])
 
 View = Annotated[Principal, Depends(require_permission(INCIDENTS_VIEW))]
 Act = Annotated[Principal, Depends(require_permission(INCIDENTS_ACT))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 IMAGE_TYPE = "image/jpeg"
 MAX_QUERY = 100
 IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", max_length=200)]

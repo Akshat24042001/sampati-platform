@@ -18,7 +18,7 @@ from backend.app.modules.today.schemas import ZoneStatesOut
 router = APIRouter(prefix="/zones", tags=["today"])
 
 View = Annotated[Principal, Depends(require_permission(INCIDENTS_VIEW))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
 @router.get("/states", response_model=Envelope[ZoneStatesOut])

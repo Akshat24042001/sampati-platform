@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
+import { CheckChip } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { t, tf } from "@/lib/i18n";
@@ -10,7 +12,7 @@ import { limitDefaults, type LimitDefaults } from "./limits";
 import { AdvancedPart } from "./rule-advanced";
 import { TEMPLATE_ICONS } from "./rule-icon";
 import { PermitPart, WhenPart } from "./rule-when";
-import { applyTemplate, comparesFor, MEASURES, PPE_MEASURE, problem, STILL_MEASURE, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
+import { applyTemplate, comparesFor, MEASURES, measureChange, PPE_MEASURE, problem, sentence, STILL_MEASURE, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
 
 export interface ZoneChoice {
   id: string;
@@ -42,16 +44,19 @@ const NUMBER = "w-20 min-h-11 text-center font-semibold";
 export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiting = false, error, defaults = limitDefaults(undefined), onChange, onSave, onDelete, onCancel }: Props) {
   const set = (patch: Partial<RuleForm>): void => onChange({ ...form, ...patch });
   const l = form.limits;
+  const [picked, setPicked] = useState<TemplateId | null>(null);
   const advancedSet = l.cooldown !== "" || l.clearAfter !== "" || l.maxPerHour !== "" || l.still.preset !== "default" || form.window.on || form.permit !== "any";
   async function pickTemplate(id: TemplateId): Promise<void> {
     if (form.id !== null) {
       const yes = await confirmAction({ title: t("rules.templateSure"), body: t("rules.templateSureBody"), confirm: t("rules.templateConfirm"), danger: false });
       if (!yes) return;
     }
+    setPicked(id);
     onChange(applyTemplate(form, id, zoneName));
   }
   const zoneName = zones.find((z) => z.id === form.zoneId)?.name ?? "";
   const blocked = problem(form);
+  const kit = form.measure === PPE_MEASURE;
   return (
     <form
       className="flex flex-col gap-3"
@@ -70,6 +75,8 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
             <button
               key={id}
               type="button"
+              title={t(`rules.templateLine.${id}`)}
+              aria-pressed={picked === id}
               onClick={() => void pickTemplate(id)}
               className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line bg-card px-3.5 text-sm font-semibold hover:border-line-strong"
             >
@@ -79,9 +86,10 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
           );
         })}
       </div>
+      {picked !== null ? <p className="text-sm text-soft">{t(`rules.templateLine.${picked}`)}</p> : null}
       <p className="flex flex-wrap items-center gap-2 text-base">
         <span>{t("rules.when")}</span>
-        <Select aria-label={t("rules.measureLabel")} value={form.measure} onChange={(e) => set({ measure: e.target.value as ZoneMeasure })}>
+        <Select aria-label={t("rules.measureLabel")} value={form.measure} onChange={(e) => set(measureChange(form, e.target.value as ZoneMeasure))}>
           {MEASURES.map((m) => (
             <option key={m} value={m}>{t(`rules.measure.${m}`)}</option>
           ))}
@@ -92,14 +100,20 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
             <option key={z.id} value={z.id}>{z.camera ? tf("rules.zoneOnCamera", { zone: z.name, camera: z.camera }) : z.name}</option>
           ))}
         </Select>
-        <span>{t("rules.is")}</span>
-        <Select aria-label={t("rules.compareLabel")} value={form.compare} onChange={(e) => set({ compare: e.target.value as Compare })}>
-          {comparesFor(form.value).map((c) => (
-            <option key={c} value={c}>{t(`rules.compare.${c}`)}</option>
-          ))}
-        </Select>
-        <Input aria-label={t("rules.valueLabel")} inputMode="numeric" className={NUMBER} value={form.value} onChange={(e) => set({ value: e.target.value })} />
-        <span>{t("rules.peopleFor")}</span>
+        {kit ? (
+          <span>{t("rules.ppeMissing")}</span>
+        ) : (
+          <>
+            <span>{t("rules.is")}</span>
+            <Select aria-label={t("rules.compareLabel")} value={form.compare} onChange={(e) => set({ compare: e.target.value as Compare })}>
+              {comparesFor(form.value).map((c) => (
+                <option key={c} value={c}>{t(`rules.compare.${c}`)}</option>
+              ))}
+            </Select>
+            <Input aria-label={t("rules.valueLabel")} inputMode="numeric" className={NUMBER} value={form.value} onChange={(e) => set({ value: e.target.value })} />
+            <span>{t("rules.peopleFor")}</span>
+          </>
+        )}
         <Input aria-label={t("rules.minutesLabel")} inputMode="decimal" className={NUMBER} value={form.duration} onChange={(e) => set({ duration: e.target.value })} />
         <Select aria-label={t("rules.unitLabel")} value={form.unit} onChange={(e) => set({ unit: e.target.value as Unit })}>
           {UNITS.map((u) => (
@@ -115,7 +129,8 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
         <Info text={t("rules.severityHelp")} />
         <Info text={t("rules.sentenceHelp")} />
       </p>
-      {form.measure === PPE_MEASURE ? (
+      {kit ? <p className="text-sm text-soft">{sentence(form, zoneName)}</p> : null}
+      {kit ? (
         <KitPicker items={kitItems} picked={form.items} onChange={(items) => set({ items })} />
       ) : null}
       <Input aria-label={t("rules.name")} placeholder={t("rules.name")} value={form.name} onChange={(e) => set({ name: e.target.value })} />
@@ -127,8 +142,8 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
       {waiting ? <p className="text-sm text-short-text">{t("versions.pendingFirst")}</p> : null}
       {error ? <p role="alert" className="text-sm text-bad-text">{error}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={saving || waiting || blocked !== null}>{saving ? t("common.saving") : t("rules.save")}</Button>
-        {form.id ? <Button type="button" disabled={saving || waiting} onClick={onDelete}>{t("rules.delete")}</Button> : null}
+        <Button type="submit" variant="primary" disabled={saving || waiting || blocked !== null} title={waiting ? t("versions.pendingFirst") : blocked ? t(blocked) : undefined}>{saving ? t("common.saving") : t("rules.save")}</Button>
+        {form.id ? <Button type="button" disabled={saving || waiting} title={waiting ? t("versions.pendingFirst") : undefined} onClick={onDelete}>{t("rules.delete")}</Button> : null}
         <Button type="button" onClick={onCancel}>{t("rules.cancel")}</Button>
       </div>
     </form>
@@ -140,15 +155,14 @@ function KitPicker({ items, picked, onChange }: { items: ZoneChoice[]; picked: s
   const toggle = (id: string): void => onChange(picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]);
   if (items.length === 0) return <p className="text-sm text-soft">{t("rules.noItems")}</p>;
   return (
-    <fieldset className="flex flex-wrap items-center gap-3">
+    <fieldset className="flex flex-wrap items-center gap-2">
       <legend className="mb-1 flex items-center gap-2 text-sm text-soft">
         {t("rules.itemsLabel")} <Info text={t("rules.itemsHelp")} />
       </legend>
       {items.map((i) => (
-        <label key={i.id} className="flex min-h-11 items-center gap-2">
-          <input type="checkbox" checked={picked.includes(i.id)} onChange={() => toggle(i.id)} />
+        <CheckChip key={i.id} checked={picked.includes(i.id)} onChange={() => toggle(i.id)}>
           {i.name}
-        </label>
+        </CheckChip>
       ))}
     </fieldset>
   );

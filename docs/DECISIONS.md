@@ -391,3 +391,25 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 ## D49. On-screen confirm that cameras use a save (P4-05, 2026-12-23)
 
 - Reuses `vision_status` (migration 0012, written by vision after each load) and `GET /api/v1/versions/vision`; no new table or migration. The reply now carries `wait_seconds` (setting `versions.camera_wait_seconds`, default 30), after which the screen warns that Sampati vision may not be running.
+
+## D50. Removing a camera is a soft delete (2026-12-23)
+
+- Published versions lock their camera links (triggers, migration 0005), so the row cannot be deleted. `DELETE /api/v1/cameras/{id}` switches the camera off and sets `deleted_at` and `deleted_by` (migration 0019); it is then hidden from lists, pickers, vision and camera uptime. History stays.
+- Refused (409) while the draft or published version has a zone on it.
+- The name stays taken, so `tools/seed_demo.py` (run at every start) does not add the demo camera again.
+
+## D51. Zones are areas; meaning lives in rules (2026-12-23)
+
+- Owner decision given in chat on 23 December 2026: a zone is only an area. What should happen there (nobody allowed, must be staffed, keep clear, no working alone, too many people, no movement, safety kit) is said by rules, and a zone may have many. Supersedes the purposes of D47; Ignore stays as an area option ("people here are never counted"), and vision drops ignored people exactly as in D47.
+- `zone.type` keeps only `watch` (default) and `ignore` (`contracts.vision.ZoneKind`, `read_kind`). Migration 0020 changed every zone-level value other than `ignore` to `watch`. Migrations in this repo write no audit rows, so that change is recorded here instead. Downgrade leaves the values (the old purposes cannot be told apart).
+- A zone has no limits of its own: new zones save min 0 and max none, the API no longer takes or returns min, max, purpose or people (it takes and returns `ignored`), and vision builds every zone with no limits before its people rules set them (`contracts.rules.zone_limits`, used by vision's `apply_rule_limits` and by Today). A zone without rules can never be Short or Over: screens show its count ("3 people") or "Watching" in a neutral colour.
+- Undo still puts `zone.type` back from the version rows (`zones.purpose`, now read as watch or ignore). See changes shows `ignored` instead of min and max.
+- On the picture every area is drawn in one neutral colour (`forest`); an area with a rule "more than 0 people" gets the red outline; ignored areas are hatched grey. After a new watched area is saved, one quiet notice offers "Add a rule for this zone".
+- Rule starting points: Nobody allowed (more than 0 for 5 s, high), Must be staffed (fewer than 1 for 5 min, medium), Keep clear (more than 0 for 2 min, medium), No working alone (exactly 1 for 2 min, high), Too many people (more than N, the number is asked for), No movement, Safety kit.
+- Removed as dead code: the purpose cards, "Also alert me", purpose limits, `GET /zones/{key}/typical` and the setting `zone.typical_min_known_share`.
+- Zones on 23 December 2026 whose old purpose had no matching people rule: Working (staffed, 2 to 5 people) and Office floor (staffed, at least 1). Both only have a "No movement" rule; the owner can add "Must be staffed" or "Too many people" rules for them.
+
+## D52. A safety kit rule has one meaning; themed checkboxes (2026-12-23)
+
+- A `people_missing_ppe` rule always means "anyone in the zone is missing a ticked item": the rule panel hides the comparison and number and saves `gt 0`, starts at 30 s, and needs at least one ticked item. The API refuses any other comparison or number for this measure with a plain 422. Rules saved before (for example "fewer than 3 for 3 min", which never fires as meant) keep working as saved until they are opened and saved again, which turns them into "more than 0".
+- Checkboxes use `src/components/ui/checkbox.tsx`: a real input kept for keyboards and screen readers with a drawn box (`Checkbox`, optional `disabledReason` shown as text and title) and pills with a check mark for picking kit items (`CheckChip`).

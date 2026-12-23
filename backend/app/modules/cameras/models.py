@@ -43,3 +43,6 @@ class Camera(Base):
     # Filled by the camera wizard (P3-01).
     privacy_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     privacy_confirmed_by: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Set when the camera is removed. The row stays for old versions and history.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_by: Mapped[str | None] = mapped_column(String(200), nullable=True)

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Info } from "@/components/info";
@@ -53,7 +54,7 @@ function CameraField({ settingKey, unit, id, name }: { settingKey: string; unit:
     onError: () => notify(t("common.failed"), "error"),
   });
   if (setting.isError) return <span role="alert" className="text-xs text-bad-text">{t("settings.loadFailed")}</span>;
-  if (!setting.data) return <span className="h-9 text-xs text-soft">{t("settings.loading")}</span>;
+  if (!setting.data) return <Loading label={t("settings.loading")} className="h-9" />;
   const s = setting.data;
   const shown = text ?? String(s.value ?? "");
   const value = Number(shown);

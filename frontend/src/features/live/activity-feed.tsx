@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { clockOn, explain, zoneStateLabel } from "@/features/today/format";
+import { clockOn, explain, hasLimits, zoneStateLabel } from "@/features/today/format";
 import type { Incident, ZoneState } from "@/features/today/types";
 import { addLines, incidentEntries, peopleText, ruleSeconds, secondsLeft, zoneLines, type FeedEntry, type FeedLine, type Rule } from "./feed";
 
@@ -72,6 +72,8 @@ const DOT: Record<ZoneState["state"], string> = {
 };
 
 function zoneDot(z: ZoneState): string {
+  // A zone with no rule limits (D51) is never good or bad by its count.
+  if (!hasLimits(z) && z.state !== "unknown" && z.state !== "off") return "bg-forest";
   if (z.max_people === 0) return z.state === "covered" ? "bg-ok" : z.state === "over_limit" ? "bg-bad" : DOT[z.state];
   return DOT[z.state];
 }
@@ -97,7 +99,7 @@ export function NowCards({ zones, rules, incidents = [] }: { zones: ZoneState[];
               <div className="min-w-0">
                 <b className="block text-[14px]">{z.name}</b>
                 <span className="block text-sm text-soft">
-                  {[z.state === "unknown" ? null : peopleText(z.count), zoneStateLabel(z)].filter(Boolean).join(", ")}
+                  {[z.state === "unknown" || !hasLimits(z) ? null : peopleText(z.count), zoneStateLabel(z)].filter(Boolean).join(", ")}
                   {z.since && ` ${tf("live.since", { time: clockOn(z.since) })}`}
                 </span>
                 {alert && (

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import re
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Literal
 
@@ -107,6 +109,42 @@ class RuleDef(_Frozen):
         if self.permit != "any" and not self.zone_ids:
             raise ValueError("a rule that depends on a permit must name a zone")
         return self
+
+
+ZONE_MEASURE = "people_in_zone"
+
+
+def rule_limits(rule: RuleDef) -> tuple[int | None, int | None]:
+    """(min, max) that a people rule implies: the count is fine inside them, a problem outside."""
+    v = rule.value
+    if rule.compare == Compare.GT:
+        return None, math.floor(v)
+    if rule.compare == Compare.GTE:
+        top = math.ceil(v) - 1
+        return None, top if top >= 0 else None
+    if rule.compare == Compare.LT:
+        return math.ceil(v), None
+    if rule.compare == Compare.LTE:
+        return math.floor(v) + 1, None
+    return None, None
+
+
+def zone_limits(
+    zone_id: str, rules: Sequence[RuleDef], low: int = 0, high: int | None = None
+) -> tuple[int, int | None] | None:
+    """Limits of a zone after its people rules tighten them (D35, D51), or None when they conflict.
+
+    A zone is only an area (D51), so with no rule it has no limits: needed 0, allowed any number.
+    """
+    for rule in rules:
+        if rule.measure != ZONE_MEASURE or zone_id not in rule.zone_ids:
+            continue
+        rmin, rmax = rule_limits(rule)
+        low = max(low, rmin) if rmin is not None else low
+        high = rmax if high is None else (min(high, rmax) if rmax is not None else high)
+    if high is not None and high < low:
+        return None
+    return low, high
 
 
 class Firing(_Frozen):

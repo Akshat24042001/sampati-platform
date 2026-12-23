@@ -20,7 +20,7 @@ BEARER_PREFIX = "bearer "
 
 
 async def current_principal(
-    request: Request, session: Annotated[AsyncSession, Depends(db_session)]
+    request: Request, session: Annotated[AsyncSession, Depends(db_session, scope="function")]
 ) -> Principal:
     header = request.headers.get("authorization", "")
     if not header.lower().startswith(BEARER_PREFIX):

@@ -20,7 +20,7 @@ router = APIRouter(prefix="/logs", tags=["logs"])
 @router.get("/audit", response_model=Envelope[Page[AuditEntryOut]])
 async def list_audit(
     _: Annotated[Principal, Depends(require_permission(AUDIT_VIEW))],
-    session: Annotated[AsyncSession, Depends(db_session)],
+    session: Annotated[AsyncSession, Depends(db_session, scope="function")],
     params: Annotated[PageParams, Depends(page_params)],
     action: str | None = None,
     entity_type: str | None = None,

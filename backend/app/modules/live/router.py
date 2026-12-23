@@ -72,7 +72,7 @@ async def _events(hub: LiveHub, queue: asyncio.Queue[LiveEvent]) -> AsyncIterato
 )
 async def live(
     request: Request,
-    session: Annotated[AsyncSession, Depends(db_session)],
+    session: Annotated[AsyncSession, Depends(db_session, scope="function")],
     token: Annotated[str | None, Query()] = None,
 ) -> StreamingResponse:
     site_id = await _site_for_token(session, request, token)

@@ -28,7 +28,7 @@ router = APIRouter(prefix="/cameras", tags=["cameras"])
 
 View = Annotated[Principal, Depends(require_permission(CAMERAS_VIEW))]
 Edit = Annotated[Principal, Depends(require_permission(CAMERAS_EDIT))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 TEST_TIMEOUT_KEY = "camera.test_timeout_seconds"
 
 
@@ -114,3 +114,16 @@ async def disable_camera(camera_id: uuid.UUID, principal: Edit, session: Db) -> 
     )
     await restream.sync(camera)
     return ok(CameraOut.of(camera))
+
+
+@router.delete("/{camera_id}", response_model=Envelope[None])
+async def delete_camera(camera_id: uuid.UUID, principal: Edit, session: Db) -> JSONResponse:
+    camera = await wizard.delete_camera(
+        session,
+        await _site(session),
+        camera_id,
+        actor_label=principal.username,
+        actor_user_id=principal.user_id,
+    )
+    await restream.sync(camera)
+    return ok(None)

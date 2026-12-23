@@ -7,7 +7,7 @@ Labels and help text live in `backend/app/modules/settings/lang/en.json`.
 from __future__ import annotations
 
 from backend.app.core.setting_def import Kind, Level, Permission, SettingDef, SettingType, Value
-from contracts.vision import ZONE_PURPOSES
+from contracts.vision import ZONE_KINDS
 
 _LEVEL_LETTERS: dict[str, Level] = {"S": "site", "C": "camera", "Z": "zone", "R": "rule"}
 
@@ -76,8 +76,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("track.start_confidence", "float", 0.7, "SC", lo=0.1, hi=0.9, kind=_D),
     _d("track.match_overlap", "float", 0.1, "SC", lo=0.05, hi=0.9, kind=_D),
     # 4. Zones and counting
-    _d("zone.type", "enum", "watch", "Z", choices=ZONE_PURPOSES, kind=_D),
-    _d("zone.typical_min_known_share", "float", 0.5, "S", lo=0.05, hi=1.0),
+    _d("zone.type", "enum", "watch", "Z", choices=ZONE_KINDS, kind=_D),
     _d("zone.min_people", "int", 1, "Z", lo=0, hi=200, kind=_D),
     _d("zone.max_people", "int", None, "Z", lo=0, hi=200, kind=_D),
     _d("zone.min_checks_per_second", "float", 0.0, "Z", lo=0, hi=10, kind=_D),

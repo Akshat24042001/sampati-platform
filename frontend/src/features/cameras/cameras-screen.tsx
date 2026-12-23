@@ -11,7 +11,7 @@ import { useAuth } from "@/stores/auth";
 import { CameraList } from "./camera-list";
 import { CameraWizard } from "./camera-wizard";
 import { cameraHealth } from "./health";
-import { useCameras, useSwitchCamera } from "./queries";
+import { useCameras, useDeleteCamera, useSwitchCamera } from "./queries";
 import type { Camera } from "./types";
 
 const EDIT_PERMISSION = "cameras.edit";
@@ -23,7 +23,9 @@ export function CamerasScreen() {
   const cameras = useCameras();
   const zones = useZoneStates();
   const switcher = useSwitchCamera();
+  const remover = useDeleteCamera();
   const canEdit = useAuth((s) => s.user?.permissions.includes(EDIT_PERMISSION) ?? false);
+  const canAddZone = useAuth((s) => s.user?.permissions.includes("zones.manage") ?? false);
   const [editing, setEditing] = useState<Editing>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
@@ -59,6 +61,22 @@ export function CamerasScreen() {
     if (yes) switchTo(id, false);
   }
 
+  async function askDelete(camera: Camera): Promise<void> {
+    const yes = await confirmAction({
+      title: tf("cameras.deleteTitle", { name: camera.name }),
+      body: t("cameras.deleteBody"),
+      confirm: t("common.delete"),
+    });
+    if (!yes) return;
+    remover.mutate(camera.id, {
+      onSuccess: () => {
+        if (editing?.camera?.id === camera.id) setEditing(null);
+        notify(tf("cameras.deleted", { name: camera.name }), "ok");
+      },
+      onError: (err) => notify(err.message, "error"),
+    });
+  }
+
   const zoneList = zones.data?.zones ?? [];
   const health = Object.fromEntries((cameras.data ?? []).map((c) => [c.id, cameraHealth(c, zoneList)]));
   const zoneCounts: Record<string, number> = {};
@@ -87,6 +105,7 @@ export function CamerasScreen() {
         busyId={switcher.isPending ? switcher.variables?.id : null}
         editingId={editing?.camera?.id ?? null}
         canEdit={canEdit}
+        canAddZone={canAddZone}
         confirmingId={confirmingId}
         failed={false}
         onAdd={() => setEditing({ camera: null })}
@@ -95,6 +114,7 @@ export function CamerasScreen() {
         onAskOn={setConfirmingId}
         onConfirmOn={(id) => switchTo(id, true)}
         onCancelOn={() => setConfirmingId(null)}
+        onDelete={(camera) => void askDelete(camera)}
         onRetry={() => void cameras.refetch()}
       />
     </>

@@ -29,7 +29,7 @@ from backend.app.modules.settings import service as settings_service
 router = APIRouter(prefix="/ppe", tags=["ppe"])
 
 Manage = Annotated[Principal, Depends(require_permission(PPE_MANAGE))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 IMAGE_TYPE = "image/jpeg"
 
 

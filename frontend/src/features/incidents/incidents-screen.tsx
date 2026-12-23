@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -113,7 +114,7 @@ function columns(zones: ZoneState[], canAct: boolean, act: ReturnType<typeof use
         );
       },
     },
-    { key: "what", header: t("incidents.col.what"), className: "sm:min-w-64", cell: (i) => { const x = explain(i, zones); return <span className="flex flex-col"><span className="flex items-center gap-2 font-semibold">{x.title} <Repeats incident={i} /></span><span className="text-xs text-soft">{x.detail}</span></span>; } },
+    { key: "what", header: t("incidents.col.what"), className: "xl:min-w-64", cell: (i) => { const x = explain(i, zones); return <span className="flex flex-col"><span className="flex items-center gap-2 font-semibold">{x.title} <Repeats incident={i} /></span><span className="text-xs text-soft">{x.detail}</span></span>; } },
     { key: "zone", header: t("incidents.col.zone"), hideOnPhone: true, className: "max-xl:hidden", cell: (i) => zoneName(i, zones) },
     { key: "opened", header: t("incidents.col.opened"), sortValue: (i) => Date.parse(i.opened_at), cell: (i) => clockOn(i.opened_at) },
     {
@@ -168,7 +169,7 @@ function Detail({ incident, zones, canAct, onClose, act }: { incident: Incident;
 
 /** The alert named in the address is not on this page: still loading, missing, or not reachable. */
 function Missing({ query, onClose }: { query: ReturnType<typeof useIncident>; onClose: () => void }) {
-  if (query.isPending) return <Card role="status" className="mt-4">{t("incidents.loading")}</Card>;
+  if (query.isPending) return <Card className="mt-4"><Loading label={t("incidents.loading")} className="justify-center" /></Card>;
   return (
     <Card role="alert" className="mt-4 flex flex-wrap items-center gap-3">
       <span>{query.isError ? t("incidents.error") : t("incidents.notFound")}</span>
@@ -227,7 +228,7 @@ export function IncidentsScreen() {
           className="h-11 w-full rounded-control border border-line bg-card pl-8 pr-3 text-sm text-ink placeholder:text-soft hover:border-line-strong focus:border-forest focus:outline-none focus-visible:ring-2 focus-visible:ring-short/60"
         />
       </label>
-      {list.isPending && <Card role="status">{t("incidents.loading")}</Card>}
+      {list.isPending && <Card><Loading label={t("incidents.loading")} className="justify-center" /></Card>}
       {list.isError && (
         <Card role="alert" className="flex items-center gap-3">
           <span>{t("incidents.error")}</span>

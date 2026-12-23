@@ -29,6 +29,10 @@ async def enabled_ids(session: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.U
     return await repository.enabled_ids(session, ids) if ids else set()
 
 
+async def removed_ids(session: AsyncSession, site_id: uuid.UUID) -> set[uuid.UUID]:
+    return await repository.removed_ids(session, site_id)
+
+
 async def get_by_name(session: AsyncSession, site_id: uuid.UUID, name: str) -> Camera | None:
     return await repository.get_by_name(session, site_id, name)
 

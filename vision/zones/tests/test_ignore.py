@@ -1,4 +1,4 @@
-"""Zone purposes and Ignore areas (D47): people in an Ignore area are never counted or stored."""
+"""Ignore areas (D47, D51): people in an Ignore area are never counted or stored."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
-from contracts.vision import Box, Detection, Point, Track, ZoneDef, purpose_limits, read_purpose
+from contracts.vision import Box, Detection, Point, Track, ZoneDef, read_kind
 from vision.camera_runner import CameraRunner
 from vision.detect.fake import FakeDetector
 from vision.setup_reader import CameraSetup, SettingRow, build_setup
@@ -33,10 +33,10 @@ def _cam() -> CameraSetup:
     )  # fmt: skip
 
 
-def _zone(cam: str, polygon: tuple[Point, ...], purpose: str, **over: Any) -> ZoneDef:
+def _zone(cam: str, polygon: tuple[Point, ...], kind: str, **over: Any) -> ZoneDef:
     return ZoneDef.model_validate(
-        {"zone_id": str(uuid.uuid4()), "name": purpose, "polygon": polygon, "camera_ids": (cam,),
-         "min_people": 0, "purpose": purpose, **over}
+        {"zone_id": str(uuid.uuid4()), "name": kind, "polygon": polygon, "camera_ids": (cam,),
+         "min_people": 0, "kind": kind, **over}
     )  # fmt: skip
 
 
@@ -53,14 +53,10 @@ class _Samples(RecordingStore):
         self.feet.append(list(feet))
 
 
-def test_purposes_set_the_limits_and_old_values_are_read_as_new_ones() -> None:
-    assert purpose_limits("restricted") == (0, 0)
-    assert purpose_limits("staffed") == (1, None) and purpose_limits("staffed", 3) == (3, None)
-    assert purpose_limits("capacity", 8) == (0, 8) and purpose_limits("keep_clear") == (0, None)
-    assert read_purpose("danger", 0, None) == "restricted" and read_purpose("post", 0, None) == "staffed"
-    assert read_purpose("headcount", 0, 0) == "watch" and read_purpose("ignore", 1, None) == "ignore"
-    assert read_purpose(None, 0, 0) == "restricted" and read_purpose(None, 2, 5) == "staffed"
-    assert read_purpose(None, 0, 4) == "capacity" and read_purpose(None, 0, None) == "watch"
+def test_only_ignore_stays_ignore_and_every_other_stored_value_is_a_watched_area() -> None:
+    assert read_kind("ignore") == "ignore"
+    for old in ("watch", "restricted", "staffed", "keep_clear", "no_lone", "capacity", "danger", None):
+        assert read_kind(old) == "watch"
 
 
 def test_ignore_areas_drop_people_by_their_own_counting() -> None:
@@ -99,16 +95,18 @@ def test_a_person_in_an_ignore_area_is_not_counted_in_an_overlapping_zone_nor_st
     assert dots and all(x > 0.5 for x, _ in dots)
 
 
-def test_the_setup_reader_takes_the_purpose_from_the_zone_setting() -> None:
+def test_the_setup_reader_takes_ignore_from_the_zone_setting_and_no_limits_from_the_row() -> None:
     cam_id, key, zone_row_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     cam = SimpleNamespace(id=cam_id, name="C", source_kind="rtsp", file_path=None, created_at=T0)
     polygon = [{"x": p.x, "y": p.y} for p in LEFT]
     row = SimpleNamespace(
-        id=zone_row_id, zone_key=key, name="Road", polygon=polygon, min_people=0, max_people=None
+        id=zone_row_id, zone_key=key, name="Road", polygon=polygon, min_people=2, max_people=5
     )
     link = SimpleNamespace(zone_id=zone_row_id, camera_id=cam_id)
     settings = [SettingRow("zone.type", "zone", key, "ignore")]
     setup = build_setup(uuid.uuid4(), 1, [cam], [row], [link], settings, [])
-    assert setup.zones[0].purpose == "ignore"
+    assert setup.zones[0].kind == "ignore"
     plain = build_setup(uuid.uuid4(), 1, [cam], [row], [link], [], [])
-    assert plain.zones[0].purpose == "watch"
+    assert plain.zones[0].kind == "watch"
+    # Limits saved on the row before D51 are not used: with no rule the area has none.
+    assert (plain.zones[0].min_people, plain.zones[0].max_people) == (0, None)

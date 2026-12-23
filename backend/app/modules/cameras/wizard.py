@@ -18,12 +18,14 @@ from backend.app.modules.cameras.probe import Probe, ProbeError, ProbeTarget, py
 from backend.app.modules.cameras.schemas import CameraCreate, CameraTestIn, CameraTestOut, CameraUpdate
 from backend.app.modules.cameras.service import CAMERA_ENTITY, RTSP_KIND, create_rtsp_camera
 from backend.app.modules.logs import service as audit
+from backend.app.modules.zones import service as zones
 from contracts.secret_store import SecretStoreError, decrypt_bytes, encrypt_bytes
 
 UNPROCESSABLE = 422
 DEFAULT_RTSP_PORT = 554
 PRIVACY_MESSAGE = "Please confirm the camera does not cover toilets, changing rooms or rest areas."
 NOT_FOUND_MESSAGE = "That camera was not found."
+HAS_ZONES_MESSAGE = "Remove or move its zones first."
 EDITABLE_FIELDS = ("name", "host", "port", "main_path", "sub_path", "username")
 # The probe that tests replace with a fake. Read at call time, so monkeypatching it works.
 probe_fn: Probe = pyav_probe
@@ -161,6 +163,35 @@ async def set_enabled(
         )
     if enabled:
         await _confirm_privacy(session, camera, actor_label=actor_label, actor_user_id=actor_user_id)
+    return camera
+
+
+async def delete_camera(
+    session: AsyncSession,
+    site_id: uuid.UUID,
+    camera_id: uuid.UUID,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID,
+) -> Camera:
+    """Remove a camera from every screen. Refused while a zone is on it. History rows stay."""
+    camera = await get_camera(session, site_id, camera_id)
+    if await zones.on_camera(session, site_id, camera_id):
+        raise ConflictError(HAS_ZONES_MESSAGE)
+    camera.enabled = False
+    camera.deleted_at = datetime.now(UTC)
+    camera.deleted_by = actor_label
+    await session.flush()
+    await audit.record(
+        session,
+        action="camera.delete",
+        entity_type=CAMERA_ENTITY,
+        entity_id=str(camera.id),
+        actor_user_id=actor_user_id,
+        actor_label=actor_label,
+        site_id=site_id,
+        old_value={"name": camera.name, "source_kind": camera.source_kind},
+    )
     return camera
 
 

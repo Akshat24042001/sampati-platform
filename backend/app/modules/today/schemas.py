@@ -24,6 +24,7 @@ class PointOut(BaseModel):
 class ZoneStateOut(BaseModel):
     zone_key: uuid.UUID
     name: str
+    # Limits from the zone's people rules (D51). 0 and null mean no limits: just a count.
     min_people: int
     max_people: int | None
     # Corners as fractions of the picture (0 to 1), and the camera that watches the zone (null if none).

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus } from "lucide-react";
 import { Info } from "@/components/info";
@@ -22,6 +24,8 @@ import { limitDefaults } from "./limits";
 import { RuleBuilder } from "./rule-builder";
 import { ruleIcon } from "./rule-icon";
 import { bodyOf, emptyForm, formOf, fullSentence, type RuleBody, type RuleForm } from "./sentence";
+import { rulesUsingZone } from "@/features/zones/editor";
+import { zoneParams, zonesHref } from "@/features/zones/links";
 import { VersionsList } from "./versions-list";
 
 const MANAGE_PERMISSION = "rules.manage";
@@ -31,6 +35,28 @@ const SEVERITY_BADGE = {
   medium: { tone: "warn", text: "today.problems.severity.medium" },
   low: { tone: "muted", text: "today.problems.severity.low" },
 } as const satisfies Record<string, { tone: "bad" | "warn" | "muted"; text: TextKey }>;
+
+function ZoneFilterBar({ name }: { name: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-tile px-4 py-2 text-sm sm:px-5">
+      <span>{tf("rules.showingZone", { zone: name })}</span>
+      <Link href="/rules/" className="font-semibold underline">{t("rules.showAll")}</Link>
+    </div>
+  );
+}
+
+/** The rule in words, with the zone name as a link to its camera. */
+export function RuleSentence({ text, zone }: { text: string; zone?: { name: string; cameraId: string } }) {
+  const at = zone?.name ? text.indexOf(zone.name) : -1;
+  if (!zone || at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <Link href={zonesHref(zone.cameraId)} className="underline hover:text-ink">{zone.name}</Link>
+      {text.slice(at + zone.name.length)}
+    </>
+  );
+}
 
 export function RulesScreen() {
   const canManage = useAuth((s) => s.user?.permissions.includes(MANAGE_PERMISSION) ?? false);
@@ -47,10 +73,13 @@ export function RulesScreen() {
     (a) => tf("rules.saved", { name: a.body.name }),
   );
   const remove = useApply((a: { id: string; name: string }) => deleteRule(a.id), (a) => tf("rules.deleted", { name: a.name }));
-  const [form, setForm] = useState<RuleForm | null>(null);
-  const [start, setStart] = useState<RuleForm | null>(null);
+  const asked = zoneParams(useSearchParams());
+  const linked = (): RuleForm | null => (asked.add && asked.zone && canManage ? emptyForm(asked.zone) : null);
+  const [form, setForm] = useState<RuleForm | null>(linked);
+  const [start, setStart] = useState<RuleForm | null>(linked);
   const zoneName = (id: string): string => zones.find((z) => z.id === id)?.name ?? "";
-  const list = rules.data?.rules ?? [];
+  const all = rules.data?.rules ?? [];
+  const list = asked.zone ? rulesUsingZone(all, asked.zone) : all;
   const addRule = (): void => edit(emptyForm(zones[0]?.id ?? ""));
 
   function edit(next: RuleForm | null): void {
@@ -124,10 +153,12 @@ export function RulesScreen() {
       </Sheet>
       {rules.data ? (
         <Section title={t("rules.title")} flush>
+          {asked.zone ? <ZoneFilterBar name={zoneName(asked.zone)} /> : null}
           {list.length === 0 ? (
             <Empty
               icon={<Plus className="size-8" aria-hidden />}
-              title={t("rules.none")}
+              title={t(asked.zone ? "rules.noneForZone" : "rules.none")}
+              sub={t("rules.noneSub")}
               action={canManage ? <Button variant="primary" onClick={addRule}>{t("rules.add")}</Button> : undefined}
             />
           ) : (
@@ -140,7 +171,7 @@ export function RulesScreen() {
                   key={r.rule_key}
                   icon={<IconBox><Icon className="size-5" aria-hidden /></IconBox>}
                   title={<span>{r.name}</span>}
-                  sub={fullSentence(f, zoneName(f.zoneId))}
+                  sub={<RuleSentence text={fullSentence(f, zoneName(f.zoneId))} zone={zones.find((z) => z.id === f.zoneId)} />}
                 >
                   <Badge tone={sev.tone}>{t(sev.text)}</Badge>
                   {canManage ? (

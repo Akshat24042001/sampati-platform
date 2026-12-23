@@ -23,7 +23,7 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 View = Annotated[Principal, Depends(require_permission(SETTINGS_VIEW))]
 Edit = Annotated[Principal, Depends(require_permission(SETTINGS_EDIT))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
 def _actor(principal: Principal) -> Actor:

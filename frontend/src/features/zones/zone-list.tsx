@@ -1,24 +1,20 @@
 "use client";
 
-import { BellPlus, Pencil, Shapes, Trash } from "lucide-react";
+import Link from "next/link";
+import { EyeOff, Pencil, Shapes, Trash } from "lucide-react";
 import { Badge, Empty } from "@/components/ui/section";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { listOrder, summary, type Zone } from "./editor";
-import { PurposeIcon } from "./purpose-icon";
+import { listOrder, type Zone } from "./editor";
+import { rulesHref } from "./links";
 
 const ICON_BUTTON = "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-control text-soft hover:bg-tile hover:text-ink disabled:cursor-not-allowed disabled:opacity-50";
-const TONE_TEXT: Record<Zone["purpose"], string> = {
-  watch: "text-ok-text", restricted: "text-bad-text", keep_clear: "text-bad-text",
-  staffed: "text-short-text", no_lone: "text-short-text", capacity: "text-short-text", ignore: "text-soft",
-};
-
-const BADGE: Record<Zone["purpose"], "ok" | "bad" | "warn" | "dark"> = {
-  watch: "ok", restricted: "bad", keep_clear: "bad", staffed: "warn", no_lone: "warn", capacity: "warn", ignore: "dark",
-};
+const RULE_LINK = "text-xs text-soft underline underline-offset-2 hover:text-ink";
 
 interface Props {
   zones: Zone[];
+  /** The camera these zones are on, shown on each row. */
+  cameraName: string;
   selectedId: string | null;
   canManage: boolean;
   busy: boolean;
@@ -28,60 +24,60 @@ interface Props {
   permitZones?: Set<string>;
   /** How many rules watch each zone. */
   ruleCounts?: Map<string, number>;
-  /** "Add alert" on a zone. Hidden for Ignore areas. */
-  onAddAlert?: (zone: Zone) => void;
 }
 
-export function summaryText(zone: Zone): string {
-  const s = summary(zone);
-  return tf(`zones.summary.${s.key}`, s.vars);
+export function rulesText(n: number): string {
+  if (n === 0) return t("zones.noRules");
+  return n === 1 ? t("zones.rulesOne") : tf("zones.rulesMany", { n });
 }
 
-function usedText(n: number): string {
-  return n === 1 ? t("zones.usedByOne") : tf("zones.usedBy", { n });
+function RulesLink({ zone, count, canManage }: { zone: Zone; count: number; canManage: boolean }) {
+  if (count === 0 && !canManage) return <span className="text-xs text-soft">{rulesText(0)}</span>;
+  return (
+    <Link href={rulesHref(zone.id, count === 0)} className={RULE_LINK}>
+      {count === 0 ? t("zones.addRule") : rulesText(count)}
+    </Link>
+  );
 }
 
-/** The zones of this camera: purpose, name, people rule and rules using it. Ignore areas last, muted. */
-export function ZoneList({ zones, selectedId, canManage, busy, onSelect, onDelete, permitZones, ruleCounts, onAddAlert }: Props) {
+/** The zones of this camera: name, camera and its rules. Ignored areas last, labelled and explained. */
+export function ZoneList({ zones, cameraName, selectedId, canManage, busy, onSelect, onDelete, permitZones, ruleCounts }: Props) {
   if (zones.length === 0) {
-    return <Empty icon={<Shapes className="size-8" aria-hidden />} title={t("zones.none")} sub={canManage ? t("zones.noneSub") : undefined} />;
+    return <Empty icon={<Shapes className="size-8" aria-hidden />} title={t("zones.none")} sub={t(canManage ? "zones.noneSub" : "zones.noneSubView")} />;
   }
+  const wait = busy ? t("zones.busy") : undefined;
   return (
     <ul className="flex flex-col divide-y divide-line">
-      {listOrder(zones).map((z) => {
-        const ignored = z.purpose === "ignore";
-        const used = ruleCounts?.get(z.id) ?? 0;
-        return (
-          <li key={z.id} className={cn("flex items-center gap-2 py-1.5 pl-3 pr-1", selectedId === z.id && "bg-tile", ignored && "opacity-60")}>
-            <span className={cn("shrink-0", TONE_TEXT[z.purpose])}><PurposeIcon purpose={z.purpose} /></span>
-            <button type="button" className="min-w-0 flex-1 cursor-pointer py-1 text-left" disabled={!canManage} onClick={() => onSelect(z)}>
+      {listOrder(zones).map((z) => (
+        <li key={z.id} className={cn("flex items-center gap-2 py-1.5 pl-3 pr-1", selectedId === z.id && "bg-tile")}>
+          <div className="min-w-0 flex-1">
+            <button type="button" className="block w-full cursor-pointer py-1 text-left disabled:cursor-default" disabled={!canManage} onClick={() => onSelect(z)}>
               <span className="flex items-center gap-2">
-                <span className="truncate font-semibold">{z.name}</span>
-                <Badge tone={BADGE[z.purpose]}>{t(`zones.purpose.${z.purpose}.name`)}</Badge>
+                <span className={cn("truncate font-semibold", z.ignored && "text-soft")}>{z.name}</span>
+                {z.ignored ? (
+                  <Badge tone="dark">
+                    <EyeOff className="size-3" aria-hidden />
+                    {t("zones.ignored")}
+                  </Badge>
+                ) : null}
                 {permitZones?.has(z.id) ? <Badge tone="dark">{t("permits.zoneBadge")}</Badge> : null}
               </span>
-              <span className="block truncate text-xs text-soft">
-                {ignored ? t("zones.ignoredNote") : `${summaryText(z)}${used > 0 ? ` · ${usedText(used)}` : ""}`}
-              </span>
+              <span className="block truncate text-xs text-soft">{z.ignored ? t("zones.ignoredNote") : cameraName}</span>
             </button>
-            {canManage && !ignored && used === 0 && onAddAlert ? (
-              <button type="button" className={ICON_BUTTON} disabled={busy} aria-label={`${t("zones.addAlert")}: ${z.name}`} title={t("zones.addAlert")} onClick={() => onAddAlert(z)}>
-                <BellPlus className="size-4" aria-hidden />
+            {z.ignored ? null : <RulesLink zone={z} count={ruleCounts?.get(z.id) ?? 0} canManage={canManage} />}
+          </div>
+          {canManage ? (
+            <>
+              <button type="button" className={ICON_BUTTON} aria-label={tf("zones.edit", { name: z.name })} title={tf("zones.edit", { name: z.name })} onClick={() => onSelect(z)}>
+                <Pencil className="size-4" aria-hidden />
               </button>
-            ) : null}
-            {canManage ? (
-              <>
-                <button type="button" className={ICON_BUTTON} aria-label={tf("zones.edit", { name: z.name })} onClick={() => onSelect(z)}>
-                  <Pencil className="size-4" aria-hidden />
-                </button>
-                <button type="button" className={ICON_BUTTON} disabled={busy} aria-label={tf("zones.deleteNamed", { name: z.name })} onClick={() => onDelete(z)}>
-                  <Trash className="size-4 text-bad" aria-hidden />
-                </button>
-              </>
-            ) : null}
-          </li>
-        );
-      })}
+              <button type="button" className={ICON_BUTTON} disabled={busy} title={wait ?? tf("zones.deleteNamed", { name: z.name })} aria-label={tf("zones.deleteNamed", { name: z.name })} onClick={() => onDelete(z)}>
+                <Trash className="size-4 text-bad" aria-hidden />
+              </button>
+            </>
+          ) : null}
+        </li>
+      ))}
     </ul>
   );
 }

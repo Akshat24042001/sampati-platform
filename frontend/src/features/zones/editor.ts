@@ -9,19 +9,13 @@ export type ZonePatch = components["schemas"]["ZonePatch"];
 export const MIN_CORNERS = 3;
 const UNIT_MAX = 1;
 
-export const PURPOSES = ["watch", "restricted", "staffed", "keep_clear", "no_lone", "capacity", "ignore"] as const;
-export type Purpose = Zone["purpose"];
-/** Purposes that take a number: staffed (at least N, empty means 1) and capacity (at most N, needed). */
-export const PEOPLE_PURPOSES: readonly Purpose[] = ["staffed", "capacity"];
-
-/** The zone being drawn or edited. The number stays text while typing. `id` is null until first saved. */
+/** The area being drawn or edited. A zone is only an area (D51); rules say what should happen there. */
 export interface Draft {
   id: string | null;
   name: string;
   polygon: Point[];
-  purpose: Purpose;
-  /** The purpose's number as typed (staffed: at least, capacity: at most). Empty when not needed. */
-  people: string;
+  /** People here are never counted (an area that is not yours). */
+  ignored: boolean;
   /** How a person counts as inside. Null means not touched, so the saved setting stays. */
   countBy: CountBy | null;
   /** Share of the body that must be inside, in percent as typed. Null means not touched. */
@@ -31,24 +25,32 @@ export interface Draft {
 export const COUNT_BY = ["feet", "body"] as const;
 export type CountBy = (typeof COUNT_BY)[number];
 
-export const newDraft = (purpose: Purpose = "watch"): Draft => ({ id: null, name: "", polygon: [], purpose, people: "", countBy: null, overlap: null });
-
-/** The number a saved zone has for its purpose. */
-export function peopleOf(zone: Pick<Zone, "purpose" | "min_people" | "max_people">): string {
-  if (zone.purpose === "staffed") return String(zone.min_people);
-  if (zone.purpose === "capacity" && zone.max_people !== null) return String(zone.max_people);
-  return "";
-}
+export const newDraft = (): Draft => ({ id: null, name: "", polygon: [], ignored: false, countBy: null, overlap: null });
 
 export const draftOf = (zone: Zone): Draft => ({
   id: zone.id,
   name: zone.name,
   polygon: zone.polygon,
-  purpose: zone.purpose,
-  people: peopleOf(zone),
+  ignored: zone.ignored,
   countBy: null,
   overlap: null,
 });
+
+export function canSave(draft: Draft): boolean {
+  return draft.name.trim() !== "" && draft.polygon.length >= MIN_CORNERS;
+}
+
+/** What is sent for a zone: only the area, its name and whether it is ignored. */
+export function zoneBody(draft: Draft): { name: string; polygon: Point[]; ignored: boolean } {
+  return { name: draft.name.trim(), polygon: draft.polygon, ignored: draft.ignored };
+}
+
+/** "Area 2": the next free plain name for a new area. */
+export function suggestName(base: string, taken: string[]): string {
+  let n = 1;
+  while (taken.includes(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
+}
 
 const clamp = (n: number): number => Math.min(UNIT_MAX, Math.max(0, n));
 const unit = (p: Point): Point => ({ x: clamp(p.x), y: clamp(p.y) });
@@ -65,54 +67,24 @@ export const moveCorner = (points: Point[], index: number, p: Point): Point[] =>
 
 export const removeCorner = (points: Point[], index: number): Point[] => points.filter((_, i) => i !== index);
 
-const count = (text: string): number => Number(text.trim());
-export const MAX_PEOPLE = 200;
-
-/** The typed number when it is a whole number from 1 to the limit, else null. */
-export function peopleNumber(text: string): number | null {
-  const n = count(text);
-  return text.trim() !== "" && Number.isInteger(n) && n >= 1 && n <= MAX_PEOPLE ? n : null;
+/**
+ * Colours on the picture: every area in one neutral colour, red when a rule says nobody is allowed
+ * ("more than 0 people"), hatched grey when ignored.
+ */
+export type ZoneTone = "normal" | "nobody" | "ignore";
+export function zoneTone(zone: Pick<Zone, "ignored">, nobody: boolean): ZoneTone {
+  if (zone.ignored) return "ignore";
+  return nobody ? "nobody" : "normal";
 }
 
-/** True when the purpose's number is fine: not needed, left empty for staffed (means 1), or valid. */
-export function peopleOk(draft: Pick<Draft, "purpose" | "people">): boolean {
-  if (!PEOPLE_PURPOSES.includes(draft.purpose)) return true;
-  if (draft.people.trim() === "") return draft.purpose === "staffed";
-  return peopleNumber(draft.people) !== null;
+const ZONE_MEASURE = "people_in_zone";
+
+/** Zone ids with a rule "more than 0 people" on them: nobody is allowed there. */
+export function nobodyZones(rules: { measure: string; compare: string; value: number; zone_ids: string[] }[]): Set<string> {
+  const out = new Set<string>();
+  for (const r of rules) if (r.measure === ZONE_MEASURE && r.compare === "gt" && r.value === 0) r.zone_ids.forEach((z) => out.add(z));
+  return out;
 }
-
-export function canSave(draft: Draft): boolean {
-  return draft.name.trim() !== "" && draft.polygon.length >= MIN_CORNERS && peopleOk(draft);
-}
-
-/** What is sent for a zone. The server sets people needed and allowed from the purpose (D47). */
-export function zoneBody(draft: Draft): { name: string; polygon: Point[]; purpose: Purpose; people: number | null } {
-  const people = PEOPLE_PURPOSES.includes(draft.purpose) ? peopleNumber(draft.people) : null;
-  return { name: draft.name.trim(), polygon: draft.polygon, purpose: draft.purpose, people };
-}
-
-/** Zone types before D47, kept for screens that still read people needed and allowed as text. */
-export const ZONE_TYPES = ["normal", "restricted", "staffed"] as const;
-export type ZoneType = (typeof ZONE_TYPES)[number];
-
-export function typeLimits(type: ZoneType): { minPeople: string; maxPeople: string } {
-  if (type === "restricted") return { minPeople: "0", maxPeople: "0" };
-  if (type === "staffed") return { minPeople: "1", maxPeople: "" };
-  return { minPeople: "0", maxPeople: "" };
-}
-
-export function zoneType(draft: { name: string; minPeople?: string; maxPeople?: string }): ZoneType | null {
-  const min = (draft.minPeople ?? "0").trim();
-  const max = (draft.maxPeople ?? "").trim();
-  return ZONE_TYPES.find((type) => typeLimits(type).minPeople === min && typeLimits(type).maxPeople === max) ?? null;
-}
-
-/** Colour families on the picture. Ignore areas are grey and hatched. */
-export type ZoneTone = "normal" | "restricted" | "staffed" | "ignore";
-const TONE: Record<Purpose, ZoneTone> = {
-  watch: "normal", restricted: "restricted", keep_clear: "restricted", staffed: "staffed", no_lone: "staffed", capacity: "staffed", ignore: "ignore",
-};
-export const zoneTone = (zone: Pick<Zone, "purpose">): ZoneTone => TONE[zone.purpose];
 
 /** Where the name chip sits: the top-left corner of the box around the shape. */
 export function labelSpot(polygon: Point[]): Point {
@@ -134,15 +106,6 @@ export function finishShape(points: Point[], radius: number = CLOSE_RADIUS / 2):
   return points.filter((p, i) => i === 0 || Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) > radius);
 }
 
-/** The people rule of a zone in a few words, for the list. */
-export function summary(zone: Pick<Zone, "min_people" | "max_people">): { key: SummaryKey; vars: Record<string, number> } {
-  const { min_people: min, max_people: max } = zone;
-  if (max === 0) return { key: "none", vars: {} };
-  if (max === null) return min > 0 ? { key: "atLeast", vars: { n: min } } : { key: "free", vars: {} };
-  return min > 0 ? { key: "range", vars: { min, max } } : { key: "atMost", vars: { n: max } };
-}
-export type SummaryKey = "none" | "atLeast" | "atMost" | "range" | "free";
-
 /** Rules that watch this zone. A zone cannot be removed while any rule uses it. */
 export function rulesUsingZone<R extends { zone_ids: string[] }>(rules: R[], zoneId: string): R[] {
   return rules.filter((r) => r.zone_ids.includes(zoneId));
@@ -158,9 +121,9 @@ export const PERCENT = 100;
 /** True when the zone itself changed, not only how people count. Unchanged zones are not saved again. */
 export function zoneChanged(draft: Draft, saved: Zone | undefined): boolean {
   if (saved === undefined) return true;
-  return draft.name.trim() !== saved.name || draft.purpose !== saved.purpose || draft.people.trim() !== peopleOf(saved) ||
+  return draft.name.trim() !== saved.name || draft.ignored !== saved.ignored ||
     JSON.stringify(draft.polygon) !== JSON.stringify(saved.polygon);
 }
 
 /** Saved zones in list order: Ignore areas last. */
-export const listOrder = (zones: Zone[]): Zone[] => [...zones.filter((z) => z.purpose !== "ignore"), ...zones.filter((z) => z.purpose === "ignore")];
+export const listOrder = (zones: Zone[]): Zone[] => [...zones.filter((z) => !z.ignored), ...zones.filter((z) => z.ignored)];

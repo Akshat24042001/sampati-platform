@@ -1,7 +1,9 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useState } from "react";
-import { Camera, CameraOff, Pencil } from "lucide-react";
+import Link from "next/link";
+import { Camera, CameraOff, Pencil, Plus, Trash } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column } from "@/components/ui/data-table";
@@ -11,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Health } from "./health";
+import { zonesHref } from "@/features/zones/links";
 import { PrivacyBox } from "./privacy-box";
 import type { Camera as CameraRecord } from "./types";
 
@@ -23,11 +26,12 @@ export function EnableConfirm({ onConfirm, onCancel }: { onConfirm: () => void; 
     <div className="flex flex-col gap-2.5">
       <PrivacyBox checked={checked} onChange={setChecked} />
       <div className="flex gap-2.5">
-        <Button variant="primary" disabled={!checked} onClick={onConfirm}>
+        <Button variant="primary" disabled={!checked} title={checked ? undefined : t("cameras.tickFirst")} onClick={onConfirm}>
           {t("cameras.enable")}
         </Button>
         <Button onClick={onCancel}>{t("cameras.cancel")}</Button>
       </div>
+      {checked ? null : <p className="text-sm text-soft">{t("cameras.tickFirst")}</p>}
     </div>
   );
 }
@@ -75,6 +79,8 @@ interface Props {
   /** Camera id to number of zones. The Zones column shows only when this is given. */
   zoneCounts?: Record<string, number>;
   canEdit: boolean;
+  /** Given to people who may manage zones: each row gets "Add zone". */
+  canAddZone?: boolean;
   confirmingId: string | null;
   /** The camera whose switch is being saved. Its controls wait. */
   busyId?: string | null;
@@ -87,6 +93,7 @@ interface Props {
   onAskOn: (id: string) => void;
   onConfirmOn: (id: string) => void;
   onCancelOn: () => void;
+  onDelete?: (camera: CameraRecord) => void;
   onRetry: () => void;
 }
 
@@ -115,7 +122,11 @@ function columns(p: Props): Column<CameraRecord>[] {
   ];
   const counts = p.zoneCounts;
   if (counts) {
-    cols.push({ key: "zones", header: t("cameras.col.zones"), sortValue: (c) => counts[c.id] ?? 0, cell: (c) => counts[c.id] ?? 0, hideOnPhone: true });
+    cols.push({ key: "zones", header: t("cameras.col.zones"), sortValue: (c) => counts[c.id] ?? 0, hideOnPhone: true, cell: (c) => (
+      <Link href={zonesHref(c.id)} className="font-semibold underline" aria-label={tf("cameras.zonesOf", { n: counts[c.id] ?? 0, name: c.name })}>
+        {counts[c.id] ?? 0}
+      </Link>
+    ) });
   }
   cols.push({
     key: "stream",
@@ -123,6 +134,19 @@ function columns(p: Props): Column<CameraRecord>[] {
     hideOnPhone: true,
     cell: (c) => <span className="text-soft">{t(c.source_kind === "rtsp" ? "cameras.stream.rtsp" : "cameras.stream.file")}</span>,
   });
+  if (p.canAddZone) {
+    cols.push({
+      key: "addZone",
+      header: "",
+      className: "w-px whitespace-nowrap text-right",
+      cell: (c) => (
+        <Link href={zonesHref(c.id, true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold underline">
+          <Plus className="size-4" aria-hidden />
+          {t("cameras.addZone")}
+        </Link>
+      ),
+    });
+  }
   if (p.canEdit) {
     cols.push({
       key: "on",
@@ -141,13 +165,19 @@ function columns(p: Props): Column<CameraRecord>[] {
       key: "actions",
       header: "",
       className: "w-px whitespace-nowrap text-right",
-      cell: (c) =>
-        c.source_kind === "rtsp" ? (
-          <Button aria-label={t("cameras.edit")} onClick={() => p.onEdit(c)}>
-            <Pencil className="mr-1.5 size-4" aria-hidden />
-            {t("cameras.edit")}
+      cell: (c) => (
+        <span className="inline-flex gap-2">
+          {c.source_kind === "rtsp" ? (
+            <Button aria-label={t("cameras.edit")} onClick={() => p.onEdit(c)}>
+              <Pencil className="mr-1.5 size-4" aria-hidden />
+              {t("cameras.edit")}
+            </Button>
+          ) : null}
+          <Button aria-label={tf("cameras.deleteNamed", { name: c.name })} onClick={() => p.onDelete?.(c)}>
+            <Trash className="size-4 text-bad" aria-hidden />
           </Button>
-        ) : null,
+        </span>
+      ),
     });
   }
   return cols;
@@ -155,7 +185,7 @@ function columns(p: Props): Column<CameraRecord>[] {
 
 /** The camera table with loading, error and empty states. */
 export function CameraList(p: Props) {
-  if (p.status === "loading") return <Card role="status">{t("cameras.loading")}</Card>;
+  if (p.status === "loading") return <Card><Loading label={t("cameras.loading")} className="justify-center" /></Card>;
   if (p.status === "error") {
     return (
       <Card role="alert" className="flex items-center gap-3">

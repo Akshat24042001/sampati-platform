@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useEffect, useState } from "react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ function Picture({ sampleId }: { sampleId: string }) {
     if (picture.data) URL.revokeObjectURL(picture.data);
   }, [picture.data]);
   if (picture.isError) return <p className="p-8 text-center text-soft">{t("training.pictureGone")}</p>;
-  if (!picture.data) return <p className="p-8 text-center text-soft">{t("app.loading")}</p>;
+  if (!picture.data) return <Loading label={t("app.loading")} className="justify-center p-8" />;
   // eslint-disable-next-line @next/next/no-img-element -- a blob address, not a file Next can optimise
   return <img src={picture.data} alt={t("training.pictureAlt")} className="mx-auto max-h-[60vh] w-auto rounded-card object-contain" />;
 }

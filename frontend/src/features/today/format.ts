@@ -12,6 +12,22 @@ export function clockSeconds(ms: number): string {
   return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
+const MS_PER_SECOND = 1000;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
+/** How long, in plain words: "45 s", "7 min 15 s", "2 h 5 min". */
+export function howLong(ms: number): string {
+  const total = Math.max(0, Math.round(ms / MS_PER_SECOND));
+  const s = total % SECONDS_PER_MINUTE;
+  const allMinutes = Math.floor(total / SECONDS_PER_MINUTE);
+  const m = allMinutes % MINUTES_PER_HOUR;
+  const h = Math.floor(allMinutes / MINUTES_PER_HOUR);
+  if (h > 0) return tf("today.strip.hours", { h, m });
+  if (allMinutes > 0) return tf("today.strip.minutes", { m, s });
+  return tf("today.strip.seconds", { s });
+}
+
 /** Clock time for today, or "20 Dec, 13:35" for any other day. */
 export function clockOn(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
@@ -26,8 +42,28 @@ export function stateLabel(state: StateName, restricted = false): string {
   return t(`today.state.${state}` as TextKey);
 }
 
-/** A restricted zone allows nobody: Clear when empty, an alarm when someone is inside. */
-export function zoneStateLabel(zone: Pick<ZoneState, "state" | "max_people">): string {
+/** True when a rule gives the zone a people limit. A zone is only an area (D51): without rules it has none. */
+export const hasLimits = (zone: Pick<ZoneState, "min_people" | "max_people">): boolean => zone.min_people > 0 || zone.max_people !== null;
+
+/** "1 person", "3 people", or "Watching" when the count is not known. */
+export function countText(count: number | null | undefined): string {
+  if (count === null || count === undefined) return t("today.state.watching");
+  return count === 1 ? t("today.state.onePerson") : tf("today.state.people", { n: count });
+}
+
+/** State words for a zone with no limits: only whether anyone was there. Can't see and Off keep theirs. */
+export function plainStateLabel(state: StateName): string {
+  if (state === "unknown" || state === "off") return stateLabel(state);
+  return t(state === "empty" ? "today.state.nobodyThere" : "today.state.peopleThere");
+}
+
+/**
+ * Zone state in words. A zone with no limits just shows its count, never Staffed or Short.
+ * A restricted zone allows nobody: Clear when empty, an alarm when someone is inside.
+ * Can't see and Off always keep their own words.
+ */
+export function zoneStateLabel(zone: Pick<ZoneState, "state" | "min_people" | "max_people"> & { count?: number | null }): string {
+  if (!hasLimits(zone) && zone.state !== "unknown" && zone.state !== "off") return countText(zone.count);
   return stateLabel(zone.state, zone.max_people === 0);
 }
 
@@ -84,6 +120,13 @@ function peopleDetail(incident: Incident): string | null {
   return tf("today.problems.people.tooFew", { seen: seen(value), min: lower });
 }
 
+/** Not moving and safety kit: how many people, e.g. "2 people not moving." */
+function measureDetail(incident: Incident): string | null {
+  if (incident.measure === "people_still_in_zone") return tf("today.problems.people.still", { seen: seen(incident.value) });
+  if (incident.measure === "people_missing_ppe") return tf("today.problems.people.noKit", { seen: seen(incident.value) });
+  return null;
+}
+
 /** Plain words for one incident: zone, what was seen against the limit, and since when. */
 export function explain(incident: Incident, zones: ZoneState[]): ProblemText {
   const zone = zones.find((z) => z.zone_key === incident.subject_id)?.name ?? t("today.problems.unknownZone");
@@ -92,7 +135,7 @@ export function explain(incident: Incident, zones: ZoneState[]): ProblemText {
   const vars = { limit: incident.threshold, value: incident.value };
   return {
     title: tf(titleKey, { zone, count: incident.threshold }),
-    detail: peopleDetail(incident) ?? (detailKey ? tf(detailKey, vars) : ""),
+    detail: peopleDetail(incident) ?? measureDetail(incident) ?? (detailKey ? tf(detailKey, vars) : ""),
     since: tf("today.problems.since", { time: clockOn(incident.condition_since) }),
   };
 }
@@ -101,6 +144,7 @@ export interface Segment {
   state: StateName;
   widthPercent: number;
   from: string;
+  to: string;
 }
 
 /**
@@ -115,7 +159,12 @@ export function segments(periods: StatePeriod[], startIso: string, nowIso: strin
   let cursor = start;
   const push = (state: StateName, from: number, to: number): void => {
     if (to <= from) return;
-    out.push({ state, widthPercent: ((to - from) / span) * PERCENT, from: new Date(from).toISOString() });
+    out.push({
+      state,
+      widthPercent: ((to - from) / span) * PERCENT,
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+    });
   };
   for (const p of periods) {
     const from = Math.max(Date.parse(p.started_at), cursor);

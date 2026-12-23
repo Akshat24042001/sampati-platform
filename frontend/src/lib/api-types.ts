@@ -118,7 +118,8 @@ export interface paths {
         get: operations["get_camera_api_v1_cameras__camera_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** Delete Camera */
+        delete: operations["delete_camera_api_v1_cameras__camera_id__delete"];
         options?: never;
         head?: never;
         /** Edit Camera */
@@ -978,23 +979,6 @@ export interface paths {
         patch: operations["update_zone_api_v1_zones__zone_id__patch"];
         trace?: never;
     };
-    "/api/v1/zones/{zone_key}/typical": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Typical People */
-        get: operations["typical_people_api_v1_zones__zone_key__typical_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1481,12 +1465,6 @@ export interface components {
         /** Envelope[TokenOut] */
         Envelope_TokenOut_: {
             data: components["schemas"]["TokenOut"] | null;
-            /** Error */
-            error: string | null;
-        };
-        /** Envelope[TypicalOut] */
-        Envelope_TypicalOut_: {
-            data: components["schemas"]["TypicalOut"] | null;
             /** Error */
             error: string | null;
         };
@@ -2268,24 +2246,6 @@ export interface components {
             /** Medium */
             medium: number;
         };
-        /**
-         * TypicalOut
-         * @description People seen in a zone over the last days, in the hours when anyone was there (D47).
-         */
-        TypicalOut: {
-            /** Days */
-            days: number;
-            /** Enough */
-            enough: boolean;
-            /** Known Share */
-            known_share: number;
-            /** Max */
-            max: number | null;
-            /** P50 */
-            p50: number | null;
-            /** P90 */
-            p90: number | null;
-        };
         /** UserOut */
         UserOut: {
             /**
@@ -2367,21 +2327,15 @@ export interface components {
              * Format: uuid
              */
             camera_id: string;
-            /** Max People */
-            max_people?: number | null;
             /**
-             * Min People
-             * @default 1
+             * Ignored
+             * @default false
              */
-            min_people: number;
+            ignored: boolean;
             /** Name */
             name: string;
-            /** People */
-            people?: number | null;
             /** Polygon */
             polygon: components["schemas"]["Point"][];
-            /** Purpose */
-            purpose?: ("watch" | "restricted" | "staffed" | "keep_clear" | "no_lone" | "capacity" | "ignore") | null;
         };
         /** ZoneOut */
         ZoneOut: {
@@ -2390,34 +2344,21 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Max People */
-            max_people: number | null;
-            /** Min People */
-            min_people: number;
+            /** Ignored */
+            ignored: boolean;
             /** Name */
             name: string;
             /** Polygon */
             polygon: components["schemas"]["Point"][];
-            /**
-             * Purpose
-             * @enum {string}
-             */
-            purpose: "watch" | "restricted" | "staffed" | "keep_clear" | "no_lone" | "capacity" | "ignore";
         };
         /** ZonePatch */
         ZonePatch: {
-            /** Max People */
-            max_people?: number | null;
-            /** Min People */
-            min_people?: number | null;
+            /** Ignored */
+            ignored?: boolean | null;
             /** Name */
             name?: string | null;
-            /** People */
-            people?: number | null;
             /** Polygon */
             polygon?: components["schemas"]["Point"][] | null;
-            /** Purpose */
-            purpose?: ("watch" | "restricted" | "staffed" | "keep_clear" | "no_lone" | "capacity" | "ignore") | null;
         };
         /** ZoneStateOut */
         ZoneStateOut: {
@@ -3110,6 +3051,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_CameraOut_"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_camera_api_v1_cameras__camera_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                camera_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_NoneType_"];
                 };
             };
             /** @description The request was not accepted. */
@@ -8147,93 +8173,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_ZoneOut_"];
-                };
-            };
-            /** @description The request was not accepted. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Not logged in. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Not allowed. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Conflict with the current state. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description The request has invalid values. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Not available right now. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    typical_people_api_v1_zones__zone_key__typical_get: {
-        parameters: {
-            query?: {
-                days?: number;
-            };
-            header?: never;
-            path: {
-                zone_key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Envelope_TypicalOut_"];
                 };
             };
             /** @description The request was not accepted. */

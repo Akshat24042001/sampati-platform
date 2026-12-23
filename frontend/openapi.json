@@ -1778,37 +1778,6 @@
         "title": "Envelope[TokenOut]",
         "type": "object"
       },
-      "Envelope_TypicalOut_": {
-        "properties": {
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TypicalOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error"
-          }
-        },
-        "required": [
-          "data",
-          "error"
-        ],
-        "title": "Envelope[TypicalOut]",
-        "type": "object"
-      },
       "Envelope_UserOut_": {
         "properties": {
           "data": {
@@ -4177,66 +4146,6 @@
         "title": "TotalsOut",
         "type": "object"
       },
-      "TypicalOut": {
-        "description": "People seen in a zone over the last days, in the hours when anyone was there (D47).",
-        "properties": {
-          "days": {
-            "title": "Days",
-            "type": "integer"
-          },
-          "enough": {
-            "title": "Enough",
-            "type": "boolean"
-          },
-          "known_share": {
-            "title": "Known Share",
-            "type": "number"
-          },
-          "max": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max"
-          },
-          "p50": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "P50"
-          },
-          "p90": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "P90"
-          }
-        },
-        "required": [
-          "days",
-          "known_share",
-          "enough",
-          "p50",
-          "p90",
-          "max"
-        ],
-        "title": "TypicalOut",
-        "type": "object"
-      },
       "UserOut": {
         "properties": {
           "id": {
@@ -4456,25 +4365,10 @@
             "title": "Camera Id",
             "type": "string"
           },
-          "max_people": {
-            "anyOf": [
-              {
-                "maximum": 200.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max People"
-          },
-          "min_people": {
-            "default": 1,
-            "maximum": 200.0,
-            "minimum": 0.0,
-            "title": "Min People",
-            "type": "integer"
+          "ignored": {
+            "default": false,
+            "title": "Ignored",
+            "type": "boolean"
           },
           "name": {
             "maxLength": 200,
@@ -4482,45 +4376,12 @@
             "title": "Name",
             "type": "string"
           },
-          "people": {
-            "anyOf": [
-              {
-                "maximum": 200.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "People"
-          },
           "polygon": {
             "items": {
               "$ref": "#/components/schemas/Point"
             },
             "title": "Polygon",
             "type": "array"
-          },
-          "purpose": {
-            "anyOf": [
-              {
-                "enum": [
-                  "watch",
-                  "restricted",
-                  "staffed",
-                  "keep_clear",
-                  "no_lone",
-                  "capacity",
-                  "ignore"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purpose"
           }
         },
         "required": [
@@ -4538,20 +4399,9 @@
             "title": "Id",
             "type": "string"
           },
-          "max_people": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max People"
-          },
-          "min_people": {
-            "title": "Min People",
-            "type": "integer"
+          "ignored": {
+            "title": "Ignored",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -4563,59 +4413,29 @@
             },
             "title": "Polygon",
             "type": "array"
-          },
-          "purpose": {
-            "enum": [
-              "watch",
-              "restricted",
-              "staffed",
-              "keep_clear",
-              "no_lone",
-              "capacity",
-              "ignore"
-            ],
-            "title": "Purpose",
-            "type": "string"
           }
         },
         "required": [
           "id",
           "name",
           "polygon",
-          "min_people",
-          "max_people",
-          "purpose"
+          "ignored"
         ],
         "title": "ZoneOut",
         "type": "object"
       },
       "ZonePatch": {
         "properties": {
-          "max_people": {
+          "ignored": {
             "anyOf": [
               {
-                "maximum": 200.0,
-                "minimum": 0.0,
-                "type": "integer"
+                "type": "boolean"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Max People"
-          },
-          "min_people": {
-            "anyOf": [
-              {
-                "maximum": 200.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Min People"
+            "title": "Ignored"
           },
           "name": {
             "anyOf": [
@@ -4630,19 +4450,6 @@
             ],
             "title": "Name"
           },
-          "people": {
-            "anyOf": [
-              {
-                "maximum": 200.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "People"
-          },
           "polygon": {
             "anyOf": [
               {
@@ -4656,26 +4463,6 @@
               }
             ],
             "title": "Polygon"
-          },
-          "purpose": {
-            "anyOf": [
-              {
-                "enum": [
-                  "watch",
-                  "restricted",
-                  "staffed",
-                  "keep_clear",
-                  "no_lone",
-                  "capacity",
-                  "ignore"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Purpose"
           }
         },
         "title": "ZonePatch",
@@ -5547,6 +5334,107 @@
       }
     },
     "/api/v1/cameras/{camera_id}": {
+      "delete": {
+        "operationId": "delete_camera_api_v1_cameras__camera_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "camera_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Camera Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_NoneType_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "Delete Camera",
+        "tags": [
+          "cameras"
+        ]
+      },
       "get": {
         "operationId": "get_camera_api_v1_cameras__camera_id__get",
         "parameters": [
@@ -12086,121 +11974,6 @@
           }
         },
         "summary": "Update Zone",
-        "tags": [
-          "zones"
-        ]
-      }
-    },
-    "/api/v1/zones/{zone_key}/typical": {
-      "get": {
-        "operationId": "typical_people_api_v1_zones__zone_key__typical_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "zone_key",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Zone Key",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "days",
-            "required": false,
-            "schema": {
-              "default": 7,
-              "maximum": 31,
-              "minimum": 1,
-              "title": "Days",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Envelope_TypicalOut_"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "The request was not accepted."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Not logged in."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Not allowed."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Not found."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Conflict with the current state."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "The request has invalid values."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            },
-            "description": "Not available right now."
-          }
-        },
-        "summary": "Typical People",
         "tags": [
           "zones"
         ]

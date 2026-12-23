@@ -18,6 +18,9 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
 async def db_session() -> AsyncIterator[AsyncSession]:
     """One session per request. Commits when the handler succeeds, rolls back when it raises.
 
+    Routes use it with `scope="function"`, so the commit happens before the reply is sent and the
+    screen's next read already sees the change.
+
     Tests replace this dependency to point at a throwaway database.
     """
     async with get_session_factory()() as session:

@@ -21,6 +21,7 @@ from backend.app.modules.settings import service as settings_service
 from backend.app.modules.today import repository
 from backend.app.modules.today.schemas import PointOut, StateName, StatePeriodOut, ZoneStateOut, ZoneStatesOut
 from backend.app.modules.zones import service as zones
+from contracts.rules import zone_limits
 from contracts.vision import VISION_HEARTBEAT_SECONDS
 
 UNKNOWN: StateName = "unknown"
@@ -73,6 +74,8 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
             StatePeriodOut(state=state, started_at=started, ended_at=ended)  # type: ignore[arg-type]
         )
     counts = await repository.latest_counts(session, site_id, start)
+    # A zone is only an area (D51): its limits come from its people rules, as vision applies them.
+    rules = [versions.parse_rule(r) for r in await versions.list_rules(session, version.id)]
     out: list[ZoneStateOut] = []
     for zone in await zones.visible_for_version(session, site_id, version.id):
         periods = by_zone.get(zone.zone_key, [])
@@ -81,12 +84,13 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
         seen = owner is not None and owner in healthy
         trusted = open_period is not None and seen
         state = open_period.state if trusted and open_period else UNKNOWN
+        low, high = zone_limits(str(zone.zone_key), rules) or (0, None)
         out.append(
             ZoneStateOut(
                 zone_key=zone.zone_key,
                 name=zone.name,
-                min_people=zone.min_people,
-                max_people=zone.max_people,
+                min_people=low,
+                max_people=high,
                 polygon=[PointOut(x=p["x"], y=p["y"]) for p in zone.polygon],
                 camera_id=owner,
                 state=state,

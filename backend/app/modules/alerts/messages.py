@@ -43,10 +43,10 @@ def meaning(facts: Facts) -> str:
     if facts.measure == "camera_health":
         return f"Camera cannot see {subject}"
     if facts.measure == "people_still_in_zone":
-        return f"Someone has not moved in {subject}"
+        return f"Someone has not moved in {subject}\n{_seen(facts.value)} not moving."
     if facts.measure == "people_missing_ppe":
         kit = f": {_name(', '.join(facts.items))}" if facts.items else ""
-        return f"Safety kit missing in {subject}{kit}"
+        return f"Safety kit missing in {subject}{kit}\n{_seen(facts.value)} without the kit."
     if facts.measure == "people_in_zone":
         return _people(facts, subject)
     return f"{subject} needs a look"

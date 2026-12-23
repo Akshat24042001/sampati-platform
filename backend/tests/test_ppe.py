@@ -145,6 +145,10 @@ def test_safety_kit_rule_needs_known_items_and_keeps_them(fresh_db: str) -> None
         for bad in ({**body, "items": []}, {**body, "items": [str(uuid.uuid4())]}, {**body, "zone_ids": []}):
             refused = await env.client.post("/api/v1/rules", json=bad, headers=admin)
             assert refused.status_code == 422 and refused.json()["error"], bad
+        odd_ones = [{**body, "compare": c, "value": v} for c, v in (("lt", 3), ("gt", 2), ("eq", 1))]
+        for odd in odd_ones:
+            refused = await env.client.post("/api/v1/rules", json=odd, headers=admin)
+            assert refused.status_code == 422 and "anyone is missing" in refused.json()["error"], odd
         made = await env.client.post("/api/v1/rules", json=body, headers=admin)
         assert made.status_code == 201, made.text
         assert made.json()["data"]["items"] == [helmet]

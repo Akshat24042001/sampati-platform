@@ -6,49 +6,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Segmented } from "@/components/ui/segmented";
+import { Switch } from "@/components/ui/switch";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { canSave, MAX_PEOPLE, overlapShare, PEOPLE_PURPOSES, peopleOk, PERCENT, PURPOSES, type CountBy, type Draft, type Purpose } from "./editor";
-import { PurposeIcon } from "./purpose-icon";
-import { canAlert } from "./purposes";
+import { canSave, overlapShare, PERCENT, type CountBy, type Draft } from "./editor";
 import type { Counting } from "./queries";
 
 const ICON = "size-4";
 const LINK = "cursor-pointer text-sm font-medium text-ink underline underline-offset-2 hover:text-soft";
 
-const alertLine = (purpose: Purpose): string => (canAlert(purpose) ? t(`zones.alertLine.${purpose}`) : "");
-
 /** True when the body share typed in is a number in the allowed range. */
 export function overlapOk(draft: Draft, counting: Counting): boolean {
   return draft.overlap === null || overlapShare(draft.overlap, counting.min, counting.max) !== null;
-}
-
-/** Step 1: what the area is for. One card per purpose, one line each. */
-export function PurposePicker({ value, onPick }: { value: Purpose | null; onPick: (purpose: Purpose) => void }) {
-  return (
-    <ul className="grid gap-2 sm:grid-cols-2">
-      {PURPOSES.map((p) => (
-        <li key={p}>
-          <button
-            type="button"
-            aria-pressed={value === p}
-            onClick={() => onPick(p)}
-            className={cn(
-              "flex h-full w-full cursor-pointer items-start gap-3 rounded-card border p-3 text-left hover:border-line-strong hover:bg-paper",
-              value === p ? "border-ink" : "border-line",
-              p === "ignore" && "text-soft",
-            )}
-          >
-            <span className="mt-0.5 shrink-0"><PurposeIcon purpose={p} className="size-5" /></span>
-            <span className="min-w-0">
-              <span className="block font-semibold text-ink">{t(`zones.purpose.${p}.name`)}</span>
-              <span className="block text-sm text-soft">{t(`zones.purpose.${p}.line`)}</span>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 interface Props {
@@ -58,39 +27,11 @@ interface Props {
   /** Old unsaved changes are waiting, so saving is not possible yet. */
   blocked: boolean;
   error: string | null;
-  /** History line and the number to offer for the purpose, when there is one. */
-  hint?: { text: string; use: number | null } | null;
-  /** "Also alert me", for new zones only. Null hides it. */
-  alert: boolean | null;
-  onAlert: (on: boolean) => void;
   onChange: (draft: Draft) => void;
   onSave: () => void;
   onDelete: () => void;
   onCancel: () => void;
   onChangeShape?: () => void;
-  onChangePurpose?: () => void;
-}
-
-function People({ draft, hint, set }: { draft: Draft; hint: Props["hint"]; set: (patch: Partial<Draft>) => void }) {
-  const most = draft.purpose === "capacity";
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="flex items-center gap-2">
-        <Label htmlFor="zone-people">{t(most ? "zones.atMost" : "zones.atLeast")}</Label>
-        <Info text={t(most ? "zones.atMostHelp" : "zones.atLeastHelp")} />
-      </span>
-      <Input id="zone-people" inputMode="numeric" className="w-28" placeholder={most ? "" : "1"} value={draft.people} onChange={(e) => set({ people: e.target.value })} />
-      {!peopleOk(draft) && draft.people.trim() !== "" ? <p className="text-xs text-bad-text">{tf("zones.peopleBad", { max: MAX_PEOPLE })}</p> : null}
-      {hint ? (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-soft">
-          {hint.text} <Info text={t("zones.typical.help")} />
-          {hint.use !== null ? (
-            <button type="button" className={LINK} onClick={() => set({ people: String(hint.use) })}>{tf("zones.typical.use", { n: hint.use })}</button>
-          ) : null}
-        </p>
-      ) : null}
-    </div>
-  );
 }
 
 function CountingChoice({ draft, counting, set }: { draft: Draft; counting: Counting; set: (patch: Partial<Draft>) => void }) {
@@ -122,50 +63,53 @@ function CountingChoice({ draft, counting, set }: { draft: Draft; counting: Coun
   );
 }
 
-/** Step 3: name, the purpose's number when it has one, counting and the starting alert. */
-export function ZoneForm({ draft, counting, saving, blocked, error, hint, alert, onAlert, onChange, onSave, onDelete, onCancel, onChangeShape, onChangePurpose }: Props) {
+/** Why Save cannot be pressed, in plain words, or null when it can. */
+function saveBlocker(draft: Draft, counting: Counting, blocked: boolean): string | null {
+  if (blocked) return t("zones.addBlockedPending");
+  if (draft.name.trim() === "") return t("zones.needName");
+  if (!overlapOk(draft, counting)) return t("zones.needOverlap");
+  return canSave(draft) ? null : t("zones.needShape");
+}
+
+/** The area's name, then the rarely needed options folded away. */
+export function ZoneForm({ draft, counting, saving, blocked, error, onChange, onSave, onDelete, onCancel, onChangeShape }: Props) {
   const set = (patch: Partial<Draft>): void => onChange({ ...draft, ...patch });
-  const ready = canSave(draft) && overlapOk(draft, counting) && !blocked;
+  const why = saveBlocker(draft, counting, blocked);
   return (
     <form
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready && !saving) onSave();
+        if (why === null && !saving) onSave();
       }}
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <span className="inline-flex items-center gap-2 font-semibold">
-          <PurposeIcon purpose={draft.purpose} />
-          {t(`zones.purpose.${draft.purpose}.name`)}
-        </span>
-        {onChangePurpose ? <button type="button" className={LINK} onClick={onChangePurpose}>{t("zones.changePurpose")}</button> : null}
-        {onChangeShape ? <button type="button" className={LINK} onClick={onChangeShape}>{t("zones.changeShape")}</button> : null}
-      </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor="zone-name">{t("zones.name")}</Label>
-        <Input id="zone-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} />
+        <Input id="zone-name" autoFocus placeholder={t("zones.namePlaceholder")} value={draft.name} onChange={(e) => set({ name: e.target.value })} />
       </div>
-      {PEOPLE_PURPOSES.includes(draft.purpose) ? <People draft={draft} hint={hint} set={set} /> : null}
-      {draft.purpose !== "ignore" ? <CountingChoice draft={draft} counting={counting} set={set} /> : null}
-      {alert !== null && canAlert(draft.purpose) ? (
-        <label className="flex items-start gap-3 rounded-control border border-line p-3">
-          <input type="checkbox" className="mt-1 size-4 cursor-pointer accent-ink" checked={alert} onChange={(e) => onAlert(e.target.checked)} />
-          <span className="min-w-0">
-            <span className="flex items-center gap-2 font-medium">{t("zones.alsoAlert")} <Info text={t("zones.alsoAlertHelp")} /></span>
-            <span className="block text-sm text-soft">{alertLine(draft.purpose)}</span>
-          </span>
-        </label>
-      ) : null}
-      {blocked ? <p className="text-sm text-short-text">{t("versions.pendingFirst")}</p> : null}
+      {onChangeShape ? <button type="button" className={cn(LINK, "self-start")} onClick={onChangeShape}>{t("zones.changeShape")}</button> : null}
+      <details className="rounded-control border border-line" open={draft.ignored || draft.countBy !== null}>
+        <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t("zones.more")}</summary>
+        <div className="flex flex-col gap-4 border-t border-line p-3">
+          <CountingChoice draft={draft} counting={counting} set={set} />
+          <label className="flex items-start gap-3">
+            <Switch checked={draft.ignored} onChange={(on) => set({ ignored: on })} label={t("zones.ignore")} />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{t("zones.ignore")}</span>
+              <span className="block text-sm text-soft">{t("zones.ignoredNote")} {t("zones.ignoreHelp")}</span>
+            </span>
+          </label>
+        </div>
+      </details>
       {error ? <p role="alert" className="text-sm text-bad-text">{error}</p> : null}
+      {why !== null && !saving ? <p className="text-sm text-soft">{why}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" className="flex-1" disabled={!ready || saving}>
+        <Button type="submit" variant="primary" className="flex-1" disabled={why !== null || saving} title={why ?? undefined}>
           <Check className="mr-1.5 size-4" aria-hidden />
           {saving ? t("common.saving") : t("zones.save")}
         </Button>
         {draft.id !== null ? (
-          <Button type="button" disabled={saving || blocked} onClick={onDelete} aria-label={tf("zones.deleteNamed", { name: draft.name })}>
+          <Button type="button" disabled={saving || blocked} title={blocked ? t("zones.addBlockedPending") : undefined} onClick={onDelete} aria-label={tf("zones.deleteNamed", { name: draft.name })}>
             <Trash className="mr-1.5 size-4 text-bad" aria-hidden />
             {t("common.delete")}
           </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { restoreSession } from "@/lib/api";
@@ -25,7 +26,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   }, [user, router]);
 
   if (!user) {
-    return <p className="p-6 text-soft">{t("app.loading")}</p>;
+    return <Loading label={t("app.loading")} className="p-6" />;
   }
   return <>{children}</>;
 }

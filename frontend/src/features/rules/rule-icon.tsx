@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { Ban, CameraOff, Clock, HardHat, Users, UserCheck, Timer, type LucideIcon } from "lucide-react";
+import { Ban, CameraOff, Clock, DoorOpen, HardHat, Users, UserCheck, UserX, Timer, type LucideIcon } from "lucide-react";
 import { PPE_MEASURE, STILL_MEASURE, ZONE_MEASURE, type TemplateId } from "./sentence";
 
 const HEALTH_MEASURE = "camera_health";
@@ -7,6 +7,8 @@ const HEALTH_MEASURE = "camera_health";
 export const TEMPLATE_ICONS: Record<TemplateId, LucideIcon> = {
   restricted: Ban,
   staffed: UserCheck,
+  keep_clear: DoorOpen,
+  no_lone: UserX,
   crowded: Users,
   still: Timer,
   ppe: HardHat,

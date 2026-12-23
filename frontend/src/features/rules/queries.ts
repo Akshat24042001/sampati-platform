@@ -58,19 +58,16 @@ export function useZoneChoices(cameras: { id: string; name: string }[]) {
       queryKey: ["zones", c.id],
       queryFn: async (): Promise<ZoneList> => need(await api<ZoneList>(`/zones?camera_id=${c.id}`)),
     })),
-    combine: (results) => zoneChoices(results.map((r, i) => ({ camera: cameras[i]?.name ?? "", zones: r.data?.zones ?? [] }))),
+    combine: (results) => zoneChoices(results.map((r, i) => ({ camera: cameras[i]?.name ?? "", cameraId: cameras[i]?.id ?? "", zones: r.data?.zones ?? [] }))),
   });
 }
 
-/** Ignore areas (D47) are not watched, so no rule can name them. */
-export const IGNORE_PURPOSE = "ignore";
-
-/** Each zone once, first camera wins; ignore areas left out. Pure, for the pickers. */
-export function zoneChoices(lists: { camera: string; zones: { id: string; name: string; purpose?: string | null }[] }[]): { id: string; name: string; camera: string }[] {
-  const seen = new Map<string, { id: string; name: string; camera: string }>();
+/** Each zone once, first camera wins; ignored areas (D47, D51) are not watched, so no rule can name them. */
+export function zoneChoices(lists: { camera: string; cameraId?: string; zones: { id: string; name: string; ignored?: boolean }[] }[]): { id: string; name: string; camera: string; cameraId: string }[] {
+  const seen = new Map<string, { id: string; name: string; camera: string; cameraId: string }>();
   for (const list of lists) {
     for (const z of list.zones) {
-      if (z.purpose !== IGNORE_PURPOSE && !seen.has(z.id)) seen.set(z.id, { id: z.id, name: z.name, camera: list.camera });
+      if (z.ignored !== true && !seen.has(z.id)) seen.set(z.id, { id: z.id, name: z.name, camera: list.camera, cameraId: list.cameraId ?? "" });
     }
   }
   return [...seen.values()];

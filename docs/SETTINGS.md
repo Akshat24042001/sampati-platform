@@ -67,8 +67,7 @@ Shown under "Advanced". Used for stay time and line crossings.
 
 | Key | Plain meaning | Levels | Default | Limits | Who | Kind |
 |---|---|---|---|---|---|---|
-| `zone.type` | What the zone is for (D47): `watch` (just count), `restricted` (nobody allowed), `staffed` (someone must be there), `keep_clear` (pass, do not stand), `no_lone` (nobody works alone), `capacity` (at most N), `ignore` (not my area, never counted). Old values read as: headcount and line as watch, danger as restricted, post as staffed | Z | watch | the seven purposes | A | D |
-| `zone.typical_min_known_share` | The history suggestion on the Zones screen shows only when the zone was seen for at least this share of the time | S | 0.5 | 0.05 to 1 | A | I |
+| `zone.type` | Whether the area is watched or ignored (D47, D51): `watch` (counted), `ignore` (people there are never counted). What should happen in an area lives in rules. Values saved before D51 other than ignore were changed to watch by migration 0020 | Z | watch | watch, ignore | A | D |
 | `zone.min_people` | People needed | Z | 1 | 0 to 200 | A | D |
 | `zone.max_people` | People allowed (0 for a danger zone) | Z | none | 0 to 200 | A | D |
 | `zone.working_hours` | When the zone is watched | Z | every shift | shifts or custom times | A | D |

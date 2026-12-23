@@ -49,20 +49,24 @@ def _ip(request: Request) -> str | None:
 
 @router.post("/login", response_model=Envelope[TokenOut])
 async def login(
-    body: LoginIn, request: Request, session: Annotated[AsyncSession, Depends(db_session)]
+    body: LoginIn, request: Request, session: Annotated[AsyncSession, Depends(db_session, scope="function")]
 ) -> JSONResponse:
     result = await service.login(session, body.username, body.password, _ip(request))
     return _token_reply(result)
 
 
 @router.post("/refresh", response_model=Envelope[TokenOut])
-async def refresh(request: Request, session: Annotated[AsyncSession, Depends(db_session)]) -> JSONResponse:
+async def refresh(
+    request: Request, session: Annotated[AsyncSession, Depends(db_session, scope="function")]
+) -> JSONResponse:
     result = await service.refresh(session, request.cookies.get(COOKIE_NAME), _ip(request))
     return _token_reply(result)
 
 
 @router.post("/logout", response_model=Envelope[EmptyOut])
-async def logout(request: Request, session: Annotated[AsyncSession, Depends(db_session)]) -> JSONResponse:
+async def logout(
+    request: Request, session: Annotated[AsyncSession, Depends(db_session, scope="function")]
+) -> JSONResponse:
     await service.logout(session, request.cookies.get(COOKIE_NAME), _ip(request))
     response = ok({})
     response.delete_cookie(COOKIE_NAME, path=COOKIE_PATH, httponly=True, secure=True, samesite="strict")

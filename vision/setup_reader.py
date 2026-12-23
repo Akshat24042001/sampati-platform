@@ -17,7 +17,7 @@ from sqlalchemy import MetaData, Table, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from contracts.rules import RuleDef
-from contracts.vision import Point, ZoneDef, read_purpose
+from contracts.vision import Point, ZoneDef, read_kind
 from vision.health.checker import HealthConfig
 from vision.measures.still_watch import StillConfig
 from vision.rules.defaults import fill_limits
@@ -42,7 +42,7 @@ KEY_SMOOTHING = "count.smoothing_seconds"
 KEY_HOLD = "count.state_hold_seconds"
 KEY_COUNT_BY = "zone.count_by"
 KEY_BODY_OVERLAP = "zone.body_overlap"
-KEY_PURPOSE = "zone.type"  # what the zone is for (D47); `ignore` areas are never counted
+KEY_KIND = "zone.type"  # watch or ignore (D51); people in `ignore` areas are never counted
 DEFAULT_COUNT_BY = "feet"  # zone.count_by
 DEFAULT_BODY_OVERLAP = 0.3  # zone.body_overlap
 KEY_MODEL = "detect.model"
@@ -87,7 +87,7 @@ SETTING_KEYS = (
     KEY_HOLD,
     KEY_COUNT_BY,
     KEY_BODY_OVERLAP,
-    KEY_PURPOSE,
+    KEY_KIND,
     KEY_MODEL,
     KEY_HEAD_BLUR,
     KEY_CONNECT,
@@ -203,8 +203,9 @@ def zone_def(row: Any, camera_ids: Sequence[uuid.UUID]) -> ZoneDef:
         name=row.name,
         polygon=tuple(Point(x=p["x"], y=p["y"]) for p in row.polygon),
         camera_ids=tuple(str(c) for c in sorted(camera_ids)),
-        min_people=row.min_people,
-        max_people=row.max_people,
+        # A zone is only an area (D51): its limits come from its rules (apply_rule_limits), not the row.
+        min_people=0,
+        max_people=None,
     )
 
 
@@ -250,7 +251,9 @@ class SetupReader:
         cams = self._tables["cameras"]
         async with self._engine.connect() as conn:
             rows = await conn.execute(
-                select(cams.c.id).where(cams.c.site_id == site_id, cams.c.enabled.is_(True))
+                select(cams.c.id).where(
+                    cams.c.site_id == site_id, cams.c.enabled.is_(True), cams.c.deleted_at.is_(None)
+                )
             )
         return frozenset(uuid.UUID(str(r.id)) for r in rows)
 
@@ -314,7 +317,11 @@ class SetupReader:
                 return None
             cam_rows = (
                 await conn.execute(
-                    select(*_readable(cams)).where(cams.c.site_id == site_id, cams.c.enabled.is_(True))
+                    select(*_readable(cams)).where(
+                        cams.c.site_id == site_id,
+                        cams.c.enabled.is_(True),
+                        cams.c.deleted_at.is_(None),
+                    )
                 )
             ).all()
             zone_rows = (
@@ -377,12 +384,12 @@ def build_setup(
         owner = uuid.UUID(zone.camera_ids[0])
         by = str(pick_setting(settings, KEY_COUNT_BY, DEFAULT_COUNT_BY, owner, row.zone_key))
         overlap = float(pick_setting(settings, KEY_BODY_OVERLAP, DEFAULT_BODY_OVERLAP, owner, row.zone_key))
-        stored = pick_setting(settings, KEY_PURPOSE, None, owner, row.zone_key)
+        stored = pick_setting(settings, KEY_KIND, None, owner, row.zone_key)
         zone = zone.model_copy(
             update={
                 "count_by": "body" if by == "body" else "feet",
                 "body_overlap": overlap,
-                "purpose": read_purpose(stored, zone.min_people, zone.max_people),
+                "kind": read_kind(stored),
             }
         )
         zones.append(zone)

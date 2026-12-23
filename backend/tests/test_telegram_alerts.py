@@ -188,10 +188,10 @@ def test_message_text() -> None:
     assert "Someone entered Window &lt;side&gt;\n1 person seen inside. Nobody is allowed here." in text
     assert "10:00:05" in text and "http://x/incidents/" in text
     still = messages.meaning(_facts(measure="people_still_in_zone"))
-    assert still == "Someone has not moved in Window &lt;side&gt;"
+    assert still == "Someone has not moved in Window &lt;side&gt;\n1 person not moving."
     assert messages.meaning(_facts(measure="camera_health")).startswith("Camera cannot see")
     kit = messages.meaning(_facts(measure="people_missing_ppe", items=("Helmet",)))
-    assert kit == "Safety kit missing in Window &lt;side&gt;: Helmet"
+    assert kit == "Safety kit missing in Window &lt;side&gt;: Helmet\n1 person without the kit."
     many = messages.meaning(_facts(threshold=3.0, value=5.0))
     assert many == "Too many people in Window &lt;side&gt;\n5 people seen. Allowed up to 3."
     nobody = messages.meaning(_facts(compare="lt", threshold=1.0, value=0.0))

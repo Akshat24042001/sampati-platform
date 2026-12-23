@@ -3,29 +3,45 @@ import { describe, expect, it } from "vitest";
 import { valueText } from "./changes";
 import { ChangeList } from "./change-list";
 import { RuleBuilder } from "./rule-builder";
-import { applyTemplate, bodyOf, comparesFor, durationText, emptyForm, formOf, fullSentence, problem, sentence, STILL_MEASURE, type Rule, type RuleForm } from "./sentence";
+import { applyTemplate, bodyOf, comparesFor, durationText, emptyForm, formOf, fullSentence, measureChange, problem, sentence, STILL_MEASURE, type Rule, type RuleForm } from "./sentence";
 import { limitDefaults, limitsOf, STILL_VALUES } from "./limits";
 import { zoneChoices } from "./queries";
 import type { Setting } from "@/features/settings/logic";
 import { crossesMidnight, daysText, windowText } from "./window";
-import { typeLimits, zoneType, newDraft } from "@/features/zones/editor";
 
 const noop = (): void => undefined;
 const ZONES = [{ id: "z1", name: "Store" }];
 
 describe("templates", () => {
-  it("restricted area alerts at once when anyone is inside", () => {
+  it("nobody allowed alerts when anyone is inside for 5 seconds, high", () => {
     const form = applyTemplate(emptyForm("z1"), "restricted", "Store");
-    expect(form).toMatchObject({ compare: "gt", value: "0", duration: "0", unit: "min", severity: "high", zoneId: "z1" });
+    expect(form).toMatchObject({ compare: "gt", value: "0", duration: "5", unit: "s", severity: "high", zoneId: "z1" });
     expect(form.name).toBe("Nobody allowed in Store");
-    expect(sentence(form, "Store")).toBe("When people in Store are more than 0 at once, alert with high priority");
+    expect(sentence(form, "Store")).toBe("When people in Store are more than 0 for 5 s, alert with high priority");
   });
-  it("post must be staffed waits 3 minutes with fewer than 1", () => {
+  it("must be staffed waits 5 minutes with fewer than 1, medium", () => {
     const body = bodyOf(applyTemplate(emptyForm("z1"), "staffed", "Store"), "Store");
-    expect(body).toMatchObject({ measure: "people_in_zone", zone_ids: ["z1"], compare: "lt", value: 1, for_seconds: 180 });
+    expect(body).toMatchObject({ measure: "people_in_zone", zone_ids: ["z1"], compare: "lt", value: 1, for_seconds: 300, severity: "medium" });
   });
-  it("too many people is more than 5", () => {
-    expect(applyTemplate(emptyForm("z1"), "crowded", "Store")).toMatchObject({ compare: "gt", value: "5" });
+  it("keep clear lets people pass: more than 0 for 2 minutes, medium", () => {
+    const form = applyTemplate(emptyForm("z1"), "keep_clear", "Exit");
+    expect(bodyOf(form, "Exit")).toMatchObject({ compare: "gt", value: 0, for_seconds: 120, severity: "medium" });
+    expect(form.name).toBe("Keep Exit clear");
+  });
+  it("no working alone is exactly 1 for 2 minutes, high", () => {
+    expect(bodyOf(applyTemplate(emptyForm("z1"), "no_lone", "Lab"), "Lab")).toMatchObject({ compare: "eq", value: 1, for_seconds: 120, severity: "high" });
+  });
+  it("too many people asks for the number before it can be saved", () => {
+    const form = applyTemplate(emptyForm("z1"), "crowded", "Store");
+    expect(form).toMatchObject({ compare: "gt", value: "" });
+    expect(problem(form)).toBe("rules.badValue");
+    expect(problem({ ...form, value: "8" })).toBeNull();
+  });
+  it("offers all seven starting points, each with a one-line hint", () => {
+    const html = renderToStaticMarkup(
+      <RuleBuilder form={emptyForm("z1")} zones={ZONES} saving={false} error={null} onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
+    );
+    for (const text of ["Nobody allowed", "Must be staffed", "Keep clear", "No working alone", "Too many people", "No movement", "Safety kit", "People may pass but not stand."]) expect(html).toContain(text);
   });
 });
 
@@ -75,11 +91,11 @@ describe("sentence builder", () => {
     expect(formOf({ ...rule, for_seconds: 30 })).toMatchObject({ duration: "30", unit: "s" });
     expect(bodyOf(formOf(rule), "Store").cooldown_seconds).toBe(60);
   });
-  it("shows the dropdowns and the three templates", () => {
+  it("shows the dropdowns and the starting points", () => {
     const html = renderToStaticMarkup(
       <RuleBuilder form={emptyForm("z1")} zones={ZONES} saving={false} error={null} onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
     );
-    for (const text of ["Restricted area", "Post must be staffed", "Too many people", "fewer than", "Store"]) {
+    for (const text of ["Nobody allowed", "Must be staffed", "Too many people", "fewer than", "Store"]) {
       expect(html).toContain(text);
     }
   });
@@ -98,21 +114,16 @@ describe("see changes and zone types", () => {
     expect(html).toContain("People allowed");
     expect(html).toContain("No limit");
   });
-  it("zone types set the limits, and a new zone is normal", () => {
-    expect(typeLimits("restricted")).toEqual({ minPeople: "0", maxPeople: "0" });
-    expect(zoneType(newDraft())).toBe("normal");
-    expect(zoneType({ ...newDraft(), minPeople: "2" })).toBeNull();
-  });
 });
 
 describe("safety kit rule", () => {
   const KIT = [{ id: "h", name: "Helmet" }, { id: "v", name: "Safety vest" }];
-  it("template is more than 0 for 10 seconds, high, and needs an item", () => {
+  it("template is more than 0 for 30 seconds, high, and needs an item", () => {
     const form = applyTemplate(emptyForm("z1"), "ppe", "Line 2");
-    expect(form).toMatchObject({ measure: "people_missing_ppe", compare: "gt", value: "0", duration: "10", unit: "s", severity: "high" });
+    expect(form).toMatchObject({ measure: "people_missing_ppe", compare: "gt", value: "0", duration: "30", unit: "s", severity: "high" });
     expect(problem(form)).toBe("rules.needItems");
     const body = bodyOf({ ...form, items: ["h"] }, "Line 2");
-    expect(body).toMatchObject({ measure: "people_missing_ppe", items: ["h"], for_seconds: 10 });
+    expect(body).toMatchObject({ measure: "people_missing_ppe", items: ["h"], for_seconds: 30 });
     expect(bodyOf({ ...emptyForm("z1"), items: ["h"] }, "Store").items).toEqual([]);
   });
   it("shows the item choices only for the safety kit measure", () => {
@@ -120,11 +131,22 @@ describe("safety kit rule", () => {
     const html = renderToStaticMarkup(
       <RuleBuilder form={form} zones={ZONES} kitItems={KIT} saving={false} error={null} onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
     );
-    for (const text of ["people without safety kit in", "Helmet", "Safety vest", "Safety kit items"]) expect(html).toContain(text);
+    for (const text of ["people without safety kit in", "Helmet", "Safety vest", "Safety kit items", "is missing a ticked item for", "When anyone in Store is missing a ticked item for 30 s, alert with high priority"]) expect(html).toContain(text);
+    expect(html).not.toContain(`aria-label="Compare"`);
+    expect(html).not.toContain('type="checkbox" class="size');
+    expect(html).toContain("sr-only");
     const plain = renderToStaticMarkup(
       <RuleBuilder form={emptyForm("z1")} zones={ZONES} kitItems={KIT} saving={false} error={null} onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
     );
     expect(plain).not.toContain("Safety kit items");
+  });
+  it("always saves more than 0, whatever an old rule had", () => {
+    const old = { ...applyTemplate(emptyForm("z1"), "ppe", "Office"), items: ["h"], compare: "lt" as const, value: "3", duration: "3", unit: "min" as const };
+    expect(bodyOf(old, "Office")).toMatchObject({ compare: "gt", value: 0, for_seconds: 180 });
+  });
+  it("switching to safety kit starts at more than 0 for 30 s; other switches keep the sentence", () => {
+    expect(measureChange(emptyForm("z1"), "people_missing_ppe")).toEqual({ measure: "people_missing_ppe", compare: "gt", value: "0", duration: "30", unit: "s" });
+    expect(measureChange(emptyForm("z1"), STILL_MEASURE)).toEqual({ measure: STILL_MEASURE });
   });
   it("reads saved items back", () => {
     const rule: Rule = {
@@ -188,10 +210,10 @@ describe("exactly, time windows and permits", () => {
 describe("zone pickers", () => {
   it("leave out ignore areas and show each zone once with its first camera", () => {
     const got = zoneChoices([
-      { camera: "Gate", zones: [{ id: "a", name: "Road", purpose: "ignore" }, { id: "b", name: "Store", purpose: "watch" }] },
-      { camera: "Yard", zones: [{ id: "b", name: "Store", purpose: "watch" }, { id: "c", name: "Dock" }] },
+      { camera: "Gate", zones: [{ id: "a", name: "Road", ignored: true }, { id: "b", name: "Store", ignored: false }] },
+      { camera: "Yard", zones: [{ id: "b", name: "Store", ignored: false }, { id: "c", name: "Dock" }] },
     ]);
-    expect(got).toEqual([{ id: "b", name: "Store", camera: "Gate" }, { id: "c", name: "Dock", camera: "Yard" }]);
+    expect(got).toEqual([{ id: "b", name: "Store", camera: "Gate", cameraId: "" }, { id: "c", name: "Dock", camera: "Yard", cameraId: "" }]);
   });
   it("label a zone with its camera", () => {
     const html = renderToStaticMarkup(

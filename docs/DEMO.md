@@ -31,11 +31,10 @@ tells the right person the moment something is wrong."
 - On the phone: switch cameras at the top. Live alerts sit under the picture.
 
 ### 2. Restricted zone (4 minutes): their first ask
-- **Zones:** choose a camera, **Add zone**. The side panel asks "What is this area for?": pick
-  **Restricted**.
-- Mark the area: click the corners on the picture (the toolbar on the picture says how many),
-  then **Finish**.
-- Name it "Reactor area". Leave **Also alert me** ticked. Save.
+- **Zones:** choose a camera, **Draw a new zone**. Mark the area: click the corners on the picture
+  (the toolbar on the picture says how many), then **Finish**.
+- Name it "Reactor area". Save. Say: "A zone is just an area. Rules say what should happen there."
+- Press **Add a rule for this zone** in the notice. On Rules pick **Nobody allowed**. Save.
 - It goes live at once. Wait for "Cameras are using this now". Say: "No restart. And any mistake is
   one click on Undo."
 - Someone walks into the area. On **Live** the zone turns red, an alert appears on **Today** within

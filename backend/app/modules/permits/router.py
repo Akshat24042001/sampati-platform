@@ -22,7 +22,7 @@ router = APIRouter(prefix="/permits", tags=["permits"])
 
 SignedIn = Annotated[Principal, Depends(current_principal)]
 Manage = Annotated[Principal, Depends(require_permission(ZONES_MANAGE))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
 @router.get("", response_model=Envelope[list[PermitOut]])

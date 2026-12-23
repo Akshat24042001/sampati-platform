@@ -82,7 +82,7 @@ async def _go2rtc_to_browser(websocket: WebSocket, upstream: ClientConnection) -
 async def camera_live(
     websocket: WebSocket,
     camera_id: uuid.UUID,
-    session: Annotated[AsyncSession, Depends(db_session)],
+    session: Annotated[AsyncSession, Depends(db_session, scope="function")],
     token: Annotated[str | None, Query()] = None,
 ) -> None:
     allowed = await _allowed(session, websocket, camera_id, token)
@@ -118,7 +118,7 @@ async def camera_live(
 async def camera_picture(
     camera_id: uuid.UUID,
     _: Annotated[Principal, Depends(require_permission(CAMERAS_VIEW))],
-    session: Annotated[AsyncSession, Depends(db_session)],
+    session: Annotated[AsyncSession, Depends(db_session, scope="function")],
 ) -> Response:
     """One frozen JPEG from go2rtc (`/api/frame.jpeg?src=`, from its API docs; not verified here)."""
     if not await cameras.exists(session, await settings_service.require_site(session), camera_id):

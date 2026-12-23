@@ -32,18 +32,16 @@ def test_diff_lists_added_changed_and_removed_with_old_and_new() -> None:
 def test_see_changes_then_publish_with_a_note(fresh_db: str) -> None:
     async def scenario(env: Env) -> None:
         camera_id, admin = await setup_published(env)
-        edit = await env.client.patch(
-            f"/api/v1/zones/{ZONE_KEY}", json={"max_people": 0, "min_people": 0}, headers=admin
-        )
+        edit = await env.client.patch(f"/api/v1/zones/{ZONE_KEY}", json={"ignored": True}, headers=admin)
         assert edit.status_code == 200
-        body = {"camera_id": str(camera_id), "name": "Store", "polygon": SQUARE, "min_people": 0}
+        body = {"camera_id": str(camera_id), "name": "Store", "polygon": SQUARE}
         assert (await env.client.post("/api/v1/zones", json=body, headers=admin)).status_code == 201
         seen = (await env.client.get(f"{URL}/draft/changes", headers=admin)).json()["data"]
         assert seen["base"] == 1 and seen["draft"] == 2
         kinds = {(c["kind"], c["name"], c["change"]) for c in seen["changes"]}
         assert kinds == {("zone", "Boiler", "changed"), ("zone", "Store", "added")}
         boiler = next(c for c in seen["changes"] if c["name"] == "Boiler")
-        assert {"field": "max_people", "old": None, "new": 0} in boiler["fields"]
+        assert {"field": "ignored", "old": False, "new": True} in boiler["fields"]
         pub = await env.client.post(
             f"{URL}/draft/publish", json={"note": " Store is restricted "}, headers=admin
         )

@@ -261,6 +261,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - A-03 [x] Open one alert by link: Alerts screen reads `?id=`, opens that alert; pop-ups and Telegram links use it. Who: Sonnet.
 - A-04 [x] After a save, show "Cameras are using this now" once vision reports the new version (closes P4-05). Who: Sonnet.
 - A-05 [x] Demo script in `docs/DEMO.md`: the three asks (no movement, restricted entry, safety kit), what to show, what to say about limits. Who: Opus.
+- A-06 [x] Zones are areas, meaning lives in rules (D51). Zones with an old purpose but no matching rule (Working, Office floor) need rules from the owner. Who: Opus.
 
 ### Phase B: alerts people can rely on
 - B-01 [ ] Escalation (P5-03 rest): if an alert of priority X is not marked "I'm on it" within N minutes, send it again to the next contact group; settings per priority. Who: Opus.

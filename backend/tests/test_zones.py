@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -17,12 +17,12 @@ from backend.app.modules.live_video import router as live_router
 from backend.app.modules.logs.models import AuditLog
 from backend.app.modules.rules import service as rules
 from backend.app.modules.rules.models import ConfigVersion
-from backend.app.modules.zones import purposes
+from backend.app.modules.zones import kinds
 from backend.app.modules.zones import service as zones
 from backend.app.modules.zones.models import Zone
 from backend.tests.appclient import Env, run
 from backend.tests.incident_helpers import site_id, vision_url
-from contracts.db.tables import foot_points, zone_samples
+from contracts.db.tables import foot_points
 from contracts.rules import Compare, RuleDef, Severity
 from contracts.vision import Point, ZoneDef
 
@@ -69,7 +69,7 @@ async def _setup(env: Env) -> tuple[uuid.UUID, dict[str, str]]:
 
 
 def _body(camera_id: uuid.UUID, polygon: list[dict[str, float]] = SQUARE, **over: Any) -> dict[str, Any]:
-    return {"camera_id": str(camera_id), "name": "Bay", "polygon": polygon, "min_people": 1, **over}
+    return {"camera_id": str(camera_id), "name": "Bay", "polygon": polygon, **over}
 
 
 def test_crossing_and_short_shapes_are_refused(fresh_db: str) -> None:
@@ -98,9 +98,9 @@ def test_edits_go_to_the_draft_and_leave_the_published_version_alone(fresh_db: s
         new_id = made.json()["data"]["id"]
         moved = [{"x": 0.2, "y": 0.2}, *SQUARE[1:]]
         edit = await env.client.patch(
-            f"{url}/{ZONE_KEY}", json={"name": "Packing 2", "polygon": moved, "max_people": 4}, headers=admin
+            f"{url}/{ZONE_KEY}", json={"name": "Packing 2", "polygon": moved}, headers=admin
         )
-        assert edit.status_code == 200 and edit.json()["data"]["max_people"] == 4
+        assert edit.status_code == 200 and edit.json()["data"]["name"] == "Packing 2"
         gone = await env.client.delete(f"{url}/{new_id}", headers=admin)
         assert gone.status_code == 200
         shown = (await env.client.get(url, params={"camera_id": str(camera_id)}, headers=admin)).json()[
@@ -187,32 +187,28 @@ def test_a_draft_made_by_a_zone_edit_keeps_the_rules_after_publish(fresh_db: str
     run(fresh_db, scenario)
 
 
-def test_a_purpose_sets_the_limits_and_is_kept_as_the_zone_setting(fresh_db: str) -> None:
+def test_a_zone_is_only_an_area_and_ignore_is_kept_as_the_zone_setting(fresh_db: str) -> None:
     async def scenario(env: Env) -> None:
         camera_id, admin = await _setup(env)
         url = "/api/v1/zones"
-        body = {"camera_id": str(camera_id), "name": "Store", "polygon": SQUARE, "purpose": "restricted"}
-        made = (await env.client.post(url, json=body, headers=admin)).json()["data"]
-        assert (made["min_people"], made["max_people"], made["purpose"]) == (0, 0, "restricted")
-        edit = await env.client.patch(
-            f"{url}/{made['id']}", json={"purpose": "capacity", "people": 8}, headers=admin
-        )
-        got = edit.json()["data"]
-        assert (got["min_people"], got["max_people"], got["purpose"]) == (0, 8, "capacity")
-        more = await env.client.patch(f"{url}/{made['id']}", json={"people": 9}, headers=admin)
-        assert more.json()["data"]["max_people"] == 9
+        made = (await env.client.post(url, json=_body(camera_id, name="Store"), headers=admin)).json()["data"]
+        assert made["ignored"] is False and "min_people" not in made and "purpose" not in made
+        edit = await env.client.patch(f"{url}/{made['id']}", json={"ignored": True}, headers=admin)
+        assert edit.json()["data"]["ignored"] is True
         listed = (await env.client.get(url, params={"camera_id": str(camera_id)}, headers=admin)).json()
-        purposes = {z["name"]: z["purpose"] for z in listed["data"]["zones"]}
-        assert purposes == {"Packing": "staffed", "Store": "capacity"}  # Packing has min 1, no purpose saved
+        assert {z["name"]: z["ignored"] for z in listed["data"]["zones"]} == {"Packing": False, "Store": True}
         setting = await env.client.get(
             "/api/v1/settings/zone.type", params={"zone_id": made["id"]}, headers=admin
         )
-        assert setting.json()["data"]["value"] == "capacity"
+        assert setting.json()["data"]["value"] == "ignore"
         async with env.factory() as session:
+            row = await session.scalar(select(Zone).where(Zone.zone_key == uuid.UUID(made["id"])))
+            assert row is not None and (row.min_people, row.max_people, row.purpose) == (0, None, "ignore")
             entries = (await session.scalars(select(AuditLog).where(AuditLog.action == "setting.set"))).all()
-            assert [(e.new_value or {})["value"] for e in entries if e.entity_id == "zone.type"] == [
-                "restricted", "capacity",
-            ]  # fmt: skip
+            assert [(e.new_value or {})["value"] for e in entries if e.entity_id == "zone.type"] == ["ignore"]
+            updates = (await session.scalars(select(AuditLog).where(AuditLog.action == "zone.update"))).all()
+            assert [(e.old_value or {})["ignored"] for e in updates] == [False]
+            assert [(e.new_value or {})["ignored"] for e in updates] == [True]
 
     run(fresh_db, scenario)
 
@@ -220,9 +216,9 @@ def test_a_purpose_sets_the_limits_and_is_kept_as_the_zone_setting(fresh_db: str
 def test_ignore_areas_are_left_out_of_zone_lists(fresh_db: str) -> None:
     async def scenario(env: Env) -> None:
         camera_id, admin = await _setup(env)
-        body = {"camera_id": str(camera_id), "name": "Road", "polygon": SQUARE, "purpose": "ignore"}
+        body = _body(camera_id, name="Road", ignored=True)
         made = (await env.client.post("/api/v1/zones", json=body, headers=admin)).json()["data"]
-        assert (made["purpose"], made["min_people"], made["max_people"]) == ("ignore", 0, None)
+        assert made["ignored"] is True
         async with env.factory() as session:
             site = await site_id(env)
             draft = await rules.get_draft(session, site)
@@ -234,59 +230,27 @@ def test_ignore_areas_are_left_out_of_zone_lists(fresh_db: str) -> None:
     run(fresh_db, scenario)
 
 
-def test_typical_people_use_busy_hours_and_leave_unknown_out(fresh_db: str) -> None:
-    async def scenario(env: Env) -> None:
-        _, admin = await _setup(env)
-        site = await site_id(env)
-        hour = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) - timedelta(hours=3)
-        busy = [2, 2, 3, 5, 7]
-        rows: list[dict[str, Any]] = [
-            *({"ts": hour + timedelta(minutes=i), "count": c} for i, c in enumerate(busy)),
-            *({"ts": hour - timedelta(hours=2, minutes=-i), "count": 0} for i in range(4)),  # empty hour
-            {"ts": hour + timedelta(minutes=30), "count": None},
-        ]
-        engine = create_async_engine(vision_url(fresh_db))
-        async with engine.begin() as conn:
-            for r in rows:
-                state = "unknown" if r["count"] is None else "covered"
-                await conn.execute(
-                    insert(zone_samples).values(site_id=site, zone_key=ZONE_KEY, state=state, **r)
-                )
-        await engine.dispose()
-        url = f"/api/v1/zones/{ZONE_KEY}/typical"
-        got = (await env.client.get(url, params={"days": 7}, headers=admin)).json()["data"]
-        assert (got["p50"], got["p90"], got["max"]) == (3, 7, 7)
-        assert got["known_share"] == 0.9 and got["enough"] is True and got["days"] == 7
-        none = await env.client.get(f"/api/v1/zones/{uuid.uuid4()}/typical", headers=admin)
-        assert none.status_code == 404
-        async with env.factory() as session:
-            empty = await purposes.typical(session, site, ZONE_KEY, 1, now=hour - timedelta(days=30))
-            assert empty.enough is False and empty.max is None and empty.known_share == 0.0
-
-    run(fresh_db, scenario)
-
-
-def test_undo_puts_the_purpose_back_with_the_zone(fresh_db: str) -> None:
+def test_undo_puts_ignore_back_with_the_zone(fresh_db: str) -> None:
     async def scenario(env: Env) -> None:
         _, admin = await _setup(env)
         url = "/api/v1/zones"
         publish = "/api/v1/versions/draft/publish"
-        for number, purpose in ((2, "keep_clear"), (3, "restricted")):
-            edit = await env.client.patch(f"{url}/{ZONE_KEY}", json={"purpose": purpose}, headers=admin)
+        for number, ignored in ((2, True), (3, False)):
+            edit = await env.client.patch(f"{url}/{ZONE_KEY}", json={"ignored": ignored}, headers=admin)
             assert edit.status_code == 200
             assert (await env.client.post(publish, json={}, headers=admin)).status_code == 200, number
 
-        async def purpose_now() -> str:
+        async def kind_now() -> str:
             async with env.factory() as session:
                 site = await site_id(env)
                 live = await rules.latest_published(session, site)
                 assert live is not None
                 (row,) = await zones.list_for_version(session, live.id)
-                return await purposes.purpose_of(session, site, row)
+                return await kinds.kind_of(session, site, row)
 
-        for target, expected in ((2, "keep_clear"), (1, "staffed")):
+        for target, expected in ((2, "ignore"), (1, "watch")):
             undo = await env.client.post(f"/api/v1/versions/{target}/restore", json={}, headers=admin)
             assert undo.status_code == 200
-            assert await purpose_now() == expected
+            assert await kind_now() == expected
 
     run(fresh_db, scenario)

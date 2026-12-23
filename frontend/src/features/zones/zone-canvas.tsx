@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Check, Undo2, X } from "lucide-react";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { Loading } from "@/components/ui/loading";
 import { addCorner, closesShape, labelSpot, MIN_CORNERS, moveCorner, PERCENT, toFraction, zoneTone, type Point, type Zone, type ZoneTone } from "./editor";
 
 const DOT_RADIUS = 0.6;
@@ -13,25 +14,27 @@ const EDIT_OUTLINE_PX = 3;
 const HATCH_ID = "zone-ignore-hatch";
 const HATCH_SIZE = 2;
 
-/** Purpose colours as theme classes: filled lightly, with a solid outline. Ignore areas are hatched grey. */
+/** One neutral colour for every area, red where nobody is allowed, hatched grey for ignored areas (D51). */
 export const SHAPE_CLASS: Record<ZoneTone, string> = {
-  normal: "fill-ok/20 stroke-ok",
-  restricted: "fill-bad/20 stroke-bad",
-  staffed: "fill-short/20 stroke-short",
+  normal: "fill-forest/15 stroke-forest",
+  nobody: "fill-bad/15 stroke-bad",
   ignore: `fill-[url(#${HATCH_ID})] stroke-soft`,
 };
 export const CHIP_CLASS: Record<ZoneTone, string> = {
-  normal: "bg-ok text-white",
-  restricted: "bg-bad text-white",
-  staffed: "bg-short text-on-short",
+  normal: "bg-forest text-on-forest",
+  nobody: "bg-bad text-white",
   ignore: "bg-soft text-white",
 };
-const LINE_CLASS: Record<ZoneTone, string> = { normal: "stroke-ok", restricted: "stroke-bad", staffed: "stroke-short", ignore: "stroke-soft" };
+const LINE_CLASS: Record<ZoneTone, string> = { normal: "stroke-forest", nobody: "stroke-bad", ignore: "stroke-soft" };
 
 interface Props {
   pictureUrl: string | null;
+  /** True while the camera's picture is being fetched (it can take a few seconds). */
+  pictureLoading?: boolean;
   /** Saved zones of this camera. The one being edited is drawn from `polygon` instead. */
   zones: Zone[];
+  /** Zone ids where a rule says nobody is allowed; drawn with a red outline. */
+  nobody?: Set<string>;
   /** The zone open in the form, or null. Others dim while one is open. */
   selectedId: string | null;
   /** Corners of the shape being drawn or edited. Empty when nothing is open. */
@@ -54,7 +57,7 @@ interface Props {
 function DrawBar({ corners, onUndo, onFinish, onCancel }: { corners: number; onUndo?: () => void; onFinish?: () => void; onCancel?: () => void }) {
   const btn = "inline-flex min-h-9 items-center gap-1 rounded-control px-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
   return (
-    <div role="toolbar" aria-label={t("zones.step2")} className="absolute inset-x-2 bottom-2 flex flex-wrap items-center gap-2 rounded-card bg-ink/85 px-3 py-2 text-white shadow-card" onClick={(e) => e.stopPropagation()}>
+    <div role="toolbar" aria-label={t("zones.step1")} className="absolute inset-x-2 bottom-2 flex flex-wrap items-center gap-2 rounded-card bg-ink/85 px-3 py-2 text-white shadow-card" onClick={(e) => e.stopPropagation()}>
       <span className="min-w-0 flex-1 text-sm font-medium" aria-live="polite">
         {tf("zones.drawToolbar", { n: corners + 1, count: corners, min: MIN_CORNERS })}
       </span>
@@ -78,7 +81,7 @@ const asPoints = (polygon: Point[]): string => polygon.map((p) => `${p.x * PERCE
 const at = (p: Point) => ({ left: `${p.x * PERCENT}%`, top: `${p.y * PERCENT}%` });
 
 /** The frozen picture with every zone drawn on it. Tap a zone to open it, drag corners to change it. */
-export function ZoneCanvas({ pictureUrl, zones, selectedId, polygon, tone, drawing, feet, onSelect, onChange, onFinish, onUndo, onCancel }: Props) {
+export function ZoneCanvas({ pictureUrl, pictureLoading = false, zones, nobody, selectedId, polygon, tone, drawing, feet, onSelect, onChange, onFinish, onUndo, onCancel }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [hover, setHover] = useState<Point | null>(null);
@@ -118,6 +121,9 @@ export function ZoneCanvas({ pictureUrl, zones, selectedId, polygon, tone, drawi
         // eslint-disable-next-line @next/next/no-img-element
         <img src={pictureUrl} alt={t("zones.pictureAlt")} className="pointer-events-none h-full w-full object-fill" />
       ) : null}
+      {!pictureUrl && pictureLoading ? (
+        <Loading label={t("zones.pictureLoading")} className="absolute inset-0 justify-center text-white" />
+      ) : null}
       <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
         <defs>
           <pattern id={HATCH_ID} width={HATCH_SIZE} height={HATCH_SIZE} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -130,7 +136,7 @@ export function ZoneCanvas({ pictureUrl, zones, selectedId, polygon, tone, drawi
             points={asPoints(z.polygon)}
             vectorEffect="non-scaling-stroke"
             strokeWidth={OUTLINE_PX}
-            className={cn(SHAPE_CLASS[zoneTone(z)], "transition-opacity", open && "opacity-40", !drawing && "pointer-events-auto cursor-pointer")}
+            className={cn(SHAPE_CLASS[zoneTone(z, nobody?.has(z.id) ?? false)], "transition-opacity", open && "opacity-40", !drawing && "pointer-events-auto cursor-pointer")}
             onClick={(e) => {
               e.stopPropagation();
               if (!drawing) onSelect?.(z);
@@ -159,7 +165,7 @@ export function ZoneCanvas({ pictureUrl, zones, selectedId, polygon, tone, drawi
           type="button"
           disabled={drawing}
           style={at(labelSpot(z.polygon))}
-          className={cn("absolute max-w-[40%] truncate rounded-full px-2 py-0.5 text-xs font-semibold shadow-card transition-opacity", CHIP_CLASS[zoneTone(z)], open && "opacity-60", drawing ? "pointer-events-none" : "cursor-pointer")}
+          className={cn("absolute max-w-[40%] truncate rounded-full px-2 py-0.5 text-xs font-semibold shadow-card transition-opacity", CHIP_CLASS[zoneTone(z, nobody?.has(z.id) ?? false)], open && "opacity-60", drawing ? "pointer-events-none" : "cursor-pointer")}
           onClick={(e) => {
             e.stopPropagation();
             onSelect?.(z);

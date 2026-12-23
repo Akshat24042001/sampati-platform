@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { Info } from "@/components/info";
@@ -78,7 +79,7 @@ export function PpeScreen() {
           ) : null
         }
       />
-      {items.isPending && allowed ? <p role="status" className="text-soft">{t("ppe.loading")}</p> : null}
+      {items.isPending && allowed ? <Loading label={t("ppe.loading")} /> : null}
       {items.isError ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-bad-text">
           {t("ppe.loadFailed")} <Button onClick={() => void items.refetch()}>{t("ppe.retry")}</Button>

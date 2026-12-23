@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app.core.static_ui import mount_ui
+from backend.app.core.static_ui import mount_ui, resolve
 from backend.app.main import create_app
 
 
@@ -73,3 +73,16 @@ def test_every_built_screen_is_served() -> None:
     assert "live" in pages
     for page in pages:
         assert resolve(DEFAULT_UI_DIR, f"/{page}/") == (DEFAULT_UI_DIR / page / "index.html").resolve()
+
+
+def test_head_checks_a_page_without_error(client: TestClient) -> None:
+    # The screens check each menu page with HEAD before opening it.
+    assert client.head("/live/").status_code == 200
+    assert client.head("/nope").status_code == 404
+
+
+def test_page_preload_file_is_found(tmp_path: Path) -> None:
+    (tmp_path / "zones" / "__next.zones").mkdir(parents=True)
+    (tmp_path / "zones" / "__next.zones" / "__PAGE__.txt").write_text("data", encoding="utf-8")
+    found = resolve(tmp_path, "/zones/__next.zones.__PAGE__.txt")
+    assert found == (tmp_path / "zones" / "__next.zones" / "__PAGE__.txt").resolve()

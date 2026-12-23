@@ -38,7 +38,7 @@ STREAM_TYPE = f"multipart/x-mixed-replace; boundary={BOUNDARY}"
 AGE_HEADER = "X-Frame-Age-Seconds"
 CHECK_SECONDS = 0.1
 CANT_SEE = "Can't see this camera right now."
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
 class DetectionStatus(BaseModel):

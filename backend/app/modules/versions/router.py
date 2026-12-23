@@ -19,7 +19,7 @@ from backend.app.modules.versions.schemas import ChangesOut, PublishIn, VersionO
 router = APIRouter(prefix="/versions", tags=["versions"])
 
 Manage = Annotated[Principal, Depends(require_permission(RULES_MANAGE))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
 @router.get("", response_model=Envelope[list[VersionOut]])

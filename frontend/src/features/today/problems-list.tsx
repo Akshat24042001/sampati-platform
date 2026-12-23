@@ -1,3 +1,4 @@
+import { Loading } from "@/components/ui/loading";
 import { Check, CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Empty, IconBox, Row, Section } from "@/components/ui/section";
@@ -64,7 +65,7 @@ export function ProblemsList(props: Props) {
   const title = t("today.problems.heading");
   const sub = t("today.problems.headingSub");
   if (props.status === "loading") {
-    return <Section title={title} sub={sub}><p role="status" className="text-soft">{t("today.problems.loading")}</p></Section>;
+    return <Section title={title} sub={sub}><Loading label={t("today.problems.loading")} className="justify-center" /></Section>;
   }
   if (props.status === "error") {
     return (

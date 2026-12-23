@@ -46,20 +46,38 @@ export interface RuleForm {
   permit: Permit;
 }
 
-export type TemplateId = "restricted" | "staffed" | "crowded" | "still" | "ppe";
+/** Starting points (D51): a zone is only an area, so what it means comes from these rules. */
+export type TemplateId = "restricted" | "staffed" | "keep_clear" | "no_lone" | "crowded" | "still" | "ppe";
 
 const PEOPLE = { measure: ZONE_MEASURE, unit: "min" } as const;
 export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "limits" | "items" | "window" | "permit">> = {
-  restricted: { ...PEOPLE, compare: "gt", value: "0", duration: "0", severity: "high" },
-  staffed: { ...PEOPLE, compare: "lt", value: "1", duration: "3", severity: "high" },
-  crowded: { ...PEOPLE, compare: "gt", value: "5", duration: "1", severity: "medium" },
+  restricted: { ...PEOPLE, unit: "s", compare: "gt", value: "0", duration: "5", severity: "high" },
+  staffed: { ...PEOPLE, compare: "lt", value: "1", duration: "5", severity: "medium" },
+  // "Standing" means present this long; walking through is shorter.
+  keep_clear: { ...PEOPLE, compare: "gt", value: "0", duration: "2", severity: "medium" },
+  no_lone: { ...PEOPLE, compare: "eq", value: "1", duration: "2", severity: "high" },
+  // Left empty so the number is asked for: how many is too many differs per area.
+  crowded: { ...PEOPLE, compare: "gt", value: "", duration: "1", severity: "medium" },
   still: { measure: STILL_MEASURE, unit: "s", compare: "gt", value: "0", duration: "30", severity: "medium" },
-  ppe: { measure: PPE_MEASURE, unit: "s", compare: "gt", value: "0", duration: "10", severity: "high" },
+  ppe: { measure: PPE_MEASURE, unit: "s", compare: "gt", value: "0", duration: "30", severity: "high" },
 };
+
+/**
+ * Picking a measure. A safety kit rule has one meaning, anyone missing a ticked item (D38), so it
+ * always saves "more than 0" and starts at 30 s.
+ */
+export function measureChange(form: RuleForm, measure: ZoneMeasure): Partial<RuleForm> {
+  if (measure !== PPE_MEASURE || form.measure === PPE_MEASURE) return { measure };
+  const { compare, value, duration, unit } = TEMPLATES.ppe;
+  return { measure, compare, value, duration, unit };
+}
 
 const isZoneMeasure = (m: string): m is ZoneMeasure => (MEASURES as readonly string[]).includes(m);
 
-export const emptyForm = (zoneId = ""): RuleForm => ({ id: null, name: "", zoneId, limits: emptyLimits(), items: [], window: alwaysOn(), permit: "any", ...TEMPLATES.staffed });
+/** What a blank rule starts as: somebody needed, fewer than 1 for 3 minutes, high. */
+const BLANK: (typeof TEMPLATES)[TemplateId] = { ...PEOPLE, compare: "lt", value: "1", duration: "3", severity: "high" };
+
+export const emptyForm = (zoneId = ""): RuleForm => ({ id: null, name: "", zoneId, limits: emptyLimits(), items: [], window: alwaysOn(), permit: "any", ...BLANK });
 
 /** A template fills the sentence. The zone stays as picked; the name says what the rule is for. */
 export function applyTemplate(form: RuleForm, id: TemplateId, zoneName: string): RuleForm {
@@ -133,8 +151,8 @@ export function bodyOf(form: RuleForm, zoneName: string): RuleBody {
     measure: form.measure,
     zone_ids: [form.zoneId],
     camera_ids: [],
-    compare: form.compare,
-    value: num(form.value) ?? 0,
+    compare: form.measure === PPE_MEASURE ? "gt" : form.compare,
+    value: form.measure === PPE_MEASURE ? 0 : (num(form.value) ?? 0),
     for_seconds: secondsOf(form) ?? 0,
     severity: form.severity,
     ...limitsBody(form.limits, form.measure === STILL_MEASURE),
@@ -155,6 +173,8 @@ export function fullSentence(form: RuleForm, zoneName: string): string {
 /** The rule as one plain sentence, used as the name of an unnamed rule. */
 export function sentence(form: RuleForm, zoneName: string): string {
   const time = durationText(secondsOf(form) ?? 0);
+  const zone = zoneName || t("rules.someZone");
+  if (form.measure === PPE_MEASURE) return tf("rules.ppeSentence", { zone, time, severity: t(`rules.severity.${form.severity}`) });
   return tf("rules.sentence", {
     measure: t(`rules.measure.${form.measure}`),
     zone: zoneName || t("rules.someZone"),

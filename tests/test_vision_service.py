@@ -293,6 +293,43 @@ def test_recovered_zone_resolves_the_incident_with_an_audit_row(env: Env) -> Non
     ) == 1
 
 
+def test_setup_reader_skips_a_removed_camera(env: Env) -> None:
+    """A removed camera (deleted_at set, D50) is never read by vision, even if still marked enabled."""
+
+    async def go() -> list[uuid.UUID]:
+        owner = create_async_engine(_owner_url(env.database))
+        md = MetaData()
+        removed = uuid.uuid4()
+        try:
+            async with owner.begin() as conn:
+                await conn.run_sync(lambda c: md.reflect(c, only=["cameras"]))
+                cams = md.tables["cameras"]
+                await conn.execute(
+                    insert(cams).values(
+                        id=removed,
+                        site_id=env.site,
+                        name=f"Gone {removed.hex[:6]}",
+                        source_kind="file",
+                        file_path="x.mp4",
+                        enabled=True,
+                        deleted_at=datetime.now().astimezone(),
+                    )
+                )
+        finally:
+            await owner.dispose()
+        engine = _vision_engine(env)
+        try:
+            reader = SetupReader(engine)
+            await reader.connect()
+            ids = list(await reader.enabled_camera_ids(env.site))
+        finally:
+            await engine.dispose()
+        assert env.camera in ids
+        return [removed] if removed in ids else []
+
+    assert asyncio.run(go()) == []
+
+
 def test_vision_reads_open_permits_and_the_site_time_zone(env: Env) -> None:
     """The vision role may read permits (migration 0015); closed and expired ones are left out (D43)."""
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { Loading } from "@/components/ui/loading";
 import { useEffect, useState, type ReactNode } from "react";
 import { Camera, ChevronRight, Cpu, Hourglass, Lock, Search, Send, ShieldCheck, Users, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
@@ -110,7 +111,7 @@ export function SettingsScreen() {
         </div>
       )}
       <CameraChecks />
-      {canEdit && list.isPending && <p role="status">{t("settings.loading")}</p>}
+      {canEdit && list.isPending && <Loading label={t("settings.loading")} className="justify-center" />}
       {canEdit && list.isError && (
         <p role="alert">
           {t("settings.loadFailed")} <Button onClick={() => void list.refetch()}>{t("settings.retry")}</Button>

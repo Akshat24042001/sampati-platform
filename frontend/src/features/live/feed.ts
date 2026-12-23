@@ -1,5 +1,5 @@
 import { t, tf } from "@/lib/i18n";
-import { clockOn, zoneStateLabel } from "@/features/today/format";
+import { clockOn, hasLimits, zoneStateLabel } from "@/features/today/format";
 import type { Incident, ZoneState } from "@/features/today/types";
 import type { components } from "@/lib/api-types";
 
@@ -48,7 +48,8 @@ export function secondsLeft(forSeconds: number, since: string | null, nowMs: num
 }
 
 function what(zone: ZoneState, rules: Rule[]): string {
-  const people = zone.state === "empty" ? null : peopleText(zone.count);
+  // A zone without limits already says its count in the state words.
+  const people = zone.state === "empty" || !hasLimits(zone) ? null : peopleText(zone.count);
   const seconds = ruleSeconds(rules, zone);
   const parts = [people, zoneStateLabel(zone).toLowerCase(), seconds === null ? null : tf("live.alertIn", { seconds })];
   return parts.filter((p): p is string => p !== null).join(", ");

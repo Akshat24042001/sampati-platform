@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import asyncio
+import uuid
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import inspect
+from sqlalchemy import inspect, select
 from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from backend.app.core.config import ROOT_DIR, get_settings
 from backend.app.modules.rules import service as rules
+from backend.app.modules.settings.models import SettingValue
 from backend.app.modules.zones import service as zones
 from backend.tests.appclient import Env, run
 from backend.tests.incident_helpers import site_id
@@ -63,24 +65,39 @@ def test_upgrade_then_downgrade(test_db_url: URL, monkeypatch: pytest.MonkeyPatc
         get_settings.cache_clear()
 
 
-def test_zone_purpose_column_is_filled_for_published_zones(
+def test_old_zone_purposes_become_watch_and_ignore_stays(
     fresh_db: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """0018 notes the stored purpose on published zones; 0020 keeps only watch and ignore (D51)."""
+    other = uuid.uuid4()
+
     async def change(env: Env) -> None:
-        _, admin = await setup_published(env)
-        url = f"/api/v1/zones/{ZONE_KEY}"
-        assert (await env.client.patch(url, json={"purpose": "keep_clear"}, headers=admin)).status_code == 200
-        await env.client.post("/api/v1/versions/draft/publish", json={}, headers=admin)
+        await setup_published(env)
+        async with env.factory() as session:
+            site = await site_id(env)
+            for target, value in ((ZONE_KEY, "keep_clear"), (other, "ignore")):
+                session.add(
+                    SettingValue(
+                        site_id=site,
+                        key="zone.type",
+                        level="zone",
+                        target_id=target,
+                        value=value,
+                        updated_by="t",
+                    )
+                )
+            await session.commit()
 
     async def check(env: Env) -> None:
         async with env.factory() as session:
             site = await site_id(env)
-            found = []
-            for number in (1, 2):
-                version = await rules.get_version_by_number(session, site, number)
-                assert version is not None
-                found += [z.purpose for z in await zones.list_for_version(session, version.id)]
-        assert found == ["keep_clear", "keep_clear"]
+            version = await rules.get_version_by_number(session, site, 1)
+            assert version is not None
+            assert [z.purpose for z in await zones.list_for_version(session, version.id)] == ["keep_clear"]
+            stored = (
+                await session.scalars(select(SettingValue).where(SettingValue.key == "zone.type"))
+            ).all()
+        assert {s.target_id: s.value for s in stored} == {ZONE_KEY: "watch", other: "ignore"}
 
     run(fresh_db, change)
     monkeypatch.setenv("SAMPATI_DB_NAME", fresh_db)

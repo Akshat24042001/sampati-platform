@@ -11,12 +11,16 @@ const TAG: Record<StateName, string> = {
   off: "bg-card text-soft border border-line",
 };
 
-/** Colour always comes with a word. */
-export function StateTag({ state, restricted = false }: { state: StateName; restricted?: boolean }) {
+/** Neutral look for a zone with no limits (D51): there is nothing good or bad about its count. */
+const PLAIN = "bg-tile text-ink";
+
+/** Colour always comes with a word. `label` replaces the state word for a zone with no limits. */
+export function StateTag({ state, restricted = false, label }: { state: StateName; restricted?: boolean; label?: string }) {
+  const plain = label !== undefined && state !== "unknown" && state !== "off";
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold", TAG[state])}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold", plain ? PLAIN : TAG[state])}>
       <span aria-hidden className="size-2 rounded-full bg-current" />
-      {stateLabel(state, restricted)}
+      {plain ? label : stateLabel(state, restricted)}
     </span>
   );
 }

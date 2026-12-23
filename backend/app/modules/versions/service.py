@@ -138,7 +138,7 @@ async def restore(
         raise ConflictError(f"Version {number} is already in use.")
     target = await rules.create_draft(session, site_id, actor_label=actor_label, actor_user_id=actor_user_id)
     zone_count = await zones.copy_zones(session, source, target)
-    await zones.restore_purposes(
+    await zones.restore_kinds(
         session, site_id, target.id, actor_label=actor_label, actor_user_id=actor_user_id
     )
     rule_count = await rules.copy_rules(session, source, target)

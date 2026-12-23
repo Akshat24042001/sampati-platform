@@ -7,10 +7,8 @@ from collections import deque
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 
-from contracts.vision import Box, Point, Track, ZoneCount, ZoneDef, ZoneState
+from contracts.vision import IGNORE_KIND, Box, Point, Track, ZoneCount, ZoneDef, ZoneState
 from vision.zones.geometry import in_any, person_in_zone
-
-IGNORE = "ignore"
 
 
 def drop_ignored(boxes: Sequence[Box], ignore_areas: Sequence[Sequence[Point]]) -> list[Box]:
@@ -19,8 +17,8 @@ def drop_ignored(boxes: Sequence[Box], ignore_areas: Sequence[Sequence[Point]]) 
 
 
 def split_ignored(zones: Sequence[ZoneDef]) -> tuple[list[ZoneDef], list[ZoneDef]]:
-    """(zones to count, Ignore areas). Ignore areas are never counted or shown as zones (D47)."""
-    return [z for z in zones if z.purpose != IGNORE], [z for z in zones if z.purpose == IGNORE]
+    """(zones to count, Ignore areas). Ignore areas are never counted or shown as zones (D47, D51)."""
+    return [z for z in zones if z.kind != IGNORE_KIND], [z for z in zones if z.kind == IGNORE_KIND]
 
 
 def drop_ignored_tracks(tracks: Sequence[Track], ignore: Sequence[ZoneDef]) -> list[Track]:

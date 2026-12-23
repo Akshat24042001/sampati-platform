@@ -31,6 +31,17 @@ export async function switchCamera(id: string, on: boolean, privacyConfirmed: bo
   return need(await api<Camera>(path, { method: "POST", body: on ? { privacy_confirmed: privacyConfirmed } : undefined }));
 }
 
+export async function deleteCamera(id: string): Promise<void> {
+  const result = await api<null>(`/cameras/${id}`, { method: "DELETE" });
+  // A success carries no data, so only a real failure is an error.
+  if (!result.ok && (result.status >= 400 || result.status === 0)) throw new ApiFailure(result.error);
+}
+
+export function useDeleteCamera() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: deleteCamera, onSuccess: () => client.invalidateQueries({ queryKey: CAMERAS_KEY }) });
+}
+
 /** One click, one connection attempt. Failures come back as data, not as an error. */
 export async function runTest(body: CameraTestRequest): Promise<ApiResult<CameraTest>> {
   return api<CameraTest>(TEST_PATH, { method: "POST", body });

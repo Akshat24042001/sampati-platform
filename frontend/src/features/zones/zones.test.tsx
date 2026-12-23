@@ -1,13 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addCorner, canSave, closesShape, draftOf, finishShape, labelSpot, listOrder, moveCorner, newDraft, overlapShare, removeCorner,
-  rulesUsingZone, summary, toFraction, zoneBody, zoneChanged, zoneTone, type Draft, type Zone,
+  addCorner, canSave, closesShape, draftOf, finishShape, labelSpot, listOrder, moveCorner, newDraft, nobodyZones, overlapShare, removeCorner,
+  rulesUsingZone, suggestName, toFraction, zoneBody, zoneChanged, zoneTone, type Draft, type Zone,
 } from "./editor";
-import { alertRule, suggestName, typicalHint } from "./purposes";
-import { COUNTING_FALLBACK, deleteZone, fetchCounting, fetchTypical, saveCounting, saveZone, saveZoneWithAlert } from "./queries";
+import { COUNTING_FALLBACK, deleteZone, fetchCounting, saveCounting, saveZone } from "./queries";
 import { ZoneCanvas } from "./zone-canvas";
-import { PurposePicker, ZoneForm } from "./zone-form";
+import { ZoneForm } from "./zone-form";
 import { ZoneList } from "./zone-list";
 
 const HTTP_OK = 200;
@@ -18,7 +17,7 @@ const SQUARE = [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.9 }];
 const reply = (data: unknown, status = HTTP_OK): Response =>
   new Response(JSON.stringify(status === HTTP_OK ? { data, error: null } : { data: null, error: data }), { status });
 
-const zone: Zone = { id: "z1", name: "Packing", polygon: SQUARE, min_people: 1, max_people: null, purpose: "staffed" };
+const zone: Zone = { id: "z1", name: "Packing", polygon: SQUARE, ignored: false };
 
 describe("drawing", () => {
   it("turns a click into a fraction of the picture, kept inside 0 to 1", () => {
@@ -62,41 +61,22 @@ describe("save a zone", () => {
     expect(canSave(draft({ name: " " }))).toBe(false);
     expect(canSave(draft({ polygon: SQUARE.slice(0, 2) }))).toBe(false);
   });
-  it("needs a number for a capacity limit, but not for a staffed post", () => {
-    expect(canSave(draft({ purpose: "capacity" }))).toBe(false);
-    expect(canSave(draft({ purpose: "capacity", people: "8" }))).toBe(true);
-    expect(canSave(draft({ purpose: "capacity", people: "0" }))).toBe(false);
-    expect(canSave(draft({ purpose: "staffed" }))).toBe(true);
-    expect(canSave(draft({ purpose: "staffed", people: "two" }))).toBe(false);
-  });
-  it("sends a new zone with POST and its purpose, never people needed or allowed", async () => {
+  it("sends a new zone with POST: only the area, its name and whether it is ignored", async () => {
     fetchMock.mockResolvedValueOnce(reply(zone));
     await saveZone("c1", draft());
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/v1/zones");
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ camera_id: "c1", name: "Bay", polygon: SQUARE, purpose: "watch", people: null });
+    expect(JSON.parse(String(init?.body))).toEqual({ camera_id: "c1", name: "Bay", polygon: SQUARE, ignored: false });
   });
-  it("sends an existing zone with PATCH and the number only for purposes that use it", async () => {
+  it("sends an existing zone with PATCH", async () => {
     fetchMock.mockResolvedValueOnce(reply(zone));
-    await saveZone("c1", { ...draftOf(zone), people: "3" });
+    await saveZone("c1", { ...draftOf(zone), ignored: true });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/v1/zones/z1");
     expect(init?.method).toBe("PATCH");
-    expect(JSON.parse(String(init?.body)).people).toBe(3);
-    expect(zoneBody({ ...draft(), purpose: "restricted", people: "3" }).people).toBeNull();
-  });
-  it("adds the starting alert to the same draft when asked", async () => {
-    const made: Zone = { ...zone, id: "z9", name: "Store", purpose: "restricted", min_people: 0, max_people: 0 };
-    fetchMock.mockResolvedValueOnce(reply(made)).mockResolvedValueOnce(reply({}));
-    await saveZoneWithAlert("c1", draft({ purpose: "restricted" }), true);
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/v1/zones", "/api/v1/rules"]);
-    const rule = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
-    expect(rule).toMatchObject({ measure: "people_in_zone", zone_ids: ["z9"], compare: "gt", value: 0, for_seconds: 5, severity: "high" });
-    fetchMock.mockReset();
-    fetchMock.mockResolvedValueOnce(reply({ ...made, purpose: "watch" }));
-    await saveZoneWithAlert("c1", draft(), true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(init?.body)).ignored).toBe(true);
+    expect(zoneBody(draft())).toEqual({ name: "Bay", polygon: SQUARE, ignored: false });
   });
   it("passes on the plain reason when the shape is refused", async () => {
     fetchMock.mockResolvedValueOnce(reply("The lines of this shape cross each other.", HTTP_REFUSED));
@@ -111,26 +91,31 @@ describe("save a zone", () => {
 });
 
 describe("zone editor on the picture", () => {
-  const OTHER: Zone = { id: "z2", name: "Store", polygon: [{ x: 0.5, y: 0.6 }, { x: 0.7, y: 0.4 }, { x: 0.6, y: 0.9 }], min_people: 0, max_people: 0, purpose: "restricted" };
+  const OTHER: Zone = { id: "z2", name: "Store", polygon: [{ x: 0.5, y: 0.6 }, { x: 0.7, y: 0.4 }, { x: 0.6, y: 0.9 }], ignored: false };
   it("puts the name chip at the top-left of the shape", () => {
     expect(labelSpot(OTHER.polygon)).toEqual({ x: 0.5, y: 0.4 });
     expect(labelSpot([])).toEqual({ x: 0, y: 0 });
   });
-  it("colours by purpose, with Ignore areas grey", () => {
-    expect(zoneTone(OTHER)).toBe("restricted");
-    expect(zoneTone(zone)).toBe("staffed");
-    expect(zoneTone({ purpose: "watch" })).toBe("normal");
-    expect(zoneTone({ purpose: "keep_clear" })).toBe("restricted");
-    expect(zoneTone({ purpose: "ignore" })).toBe("ignore");
+  it("draws every area in one colour, red where a rule says nobody is allowed, grey when ignored", () => {
+    expect(zoneTone(zone, false)).toBe("normal");
+    expect(zoneTone(OTHER, true)).toBe("nobody");
+    expect(zoneTone({ ignored: true }, true)).toBe("ignore");
+    const rules = [
+      { measure: "people_in_zone", compare: "gt", value: 0, zone_ids: ["z2"] },
+      { measure: "people_in_zone", compare: "gt", value: 5, zone_ids: ["z1"] },
+      { measure: "people_still_in_zone", compare: "gt", value: 0, zone_ids: ["z1"] },
+    ];
+    expect([...nobodyZones(rules)]).toEqual(["z2"]);
   });
   it("draws Ignore areas hatched and lists them last", () => {
-    const road: Zone = { ...OTHER, id: "z3", name: "Road", purpose: "ignore", max_people: null };
+    const road: Zone = { ...OTHER, id: "z3", name: "Road", ignored: true };
     const html = renderToStaticMarkup(<ZoneCanvas pictureUrl={null} zones={[road]} selectedId={null} polygon={[]} tone="normal" drawing={false} feet={[]} onChange={noop} />);
     expect(html).toContain("url(#zone-ignore-hatch)");
     expect(listOrder([road, OTHER]).map((z) => z.name)).toEqual(["Store", "Road"]);
-    const list = renderToStaticMarkup(<ZoneList zones={[road]} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} onAddAlert={noop} />);
-    expect(list).toContain("Never counted");
-    expect(list).not.toContain("Add alert");
+    const list = renderToStaticMarkup(<ZoneList zones={[road]} cameraName="Gate" selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
+    for (const text of ["Ignored", "People here are never counted."]) expect(list).toContain(text);
+    expect(list).not.toContain("rule");
+    expect(list).not.toContain("opacity-60");
   });
   it("shows the drawing toolbar on the picture", () => {
     const html = renderToStaticMarkup(<ZoneCanvas pictureUrl={null} zones={[]} selectedId={null} polygon={SQUARE} tone="normal" drawing feet={[]} onChange={noop} />);
@@ -146,12 +131,9 @@ describe("zone editor on the picture", () => {
   it("drops the extra corners a double-click adds", () => {
     expect(finishShape([...SQUARE, { x: 0.9, y: 0.9 }, { x: 0.9005, y: 0.9 }])).toEqual(SQUARE);
   });
-  it("says the people rule in a few words", () => {
-    expect(summary(OTHER)).toEqual({ key: "none", vars: {} });
-    expect(summary(zone)).toEqual({ key: "atLeast", vars: { n: 1 } });
-    expect(summary({ min_people: 0, max_people: 4 })).toEqual({ key: "atMost", vars: { n: 4 } });
-    expect(summary({ min_people: 2, max_people: 4 })).toEqual({ key: "range", vars: { min: 2, max: 4 } });
-    expect(summary({ min_people: 0, max_people: null })).toEqual({ key: "free", vars: {} });
+  it("suggests a plain name that is not taken yet", () => {
+    expect(suggestName("Area", [])).toBe("Area 1");
+    expect(suggestName("Area", ["Area 1", "Area 2"])).toBe("Area 3");
   });
   it("finds the rules that use a zone", () => {
     const rules = [{ name: "A", zone_ids: ["z1"] }, { name: "B", zone_ids: ["z2"] }];
@@ -161,8 +143,7 @@ describe("zone editor on the picture", () => {
   it("knows when only the counting mode changed", () => {
     expect(zoneChanged({ ...draftOf(zone), countBy: "body" }, zone)).toBe(false);
     expect(zoneChanged({ ...draftOf(zone), name: "Bay" }, zone)).toBe(true);
-    expect(zoneChanged({ ...draftOf(zone), purpose: "capacity" }, zone)).toBe(true);
-    expect(zoneChanged({ ...draftOf(zone), people: "2" }, zone)).toBe(true);
+    expect(zoneChanged({ ...draftOf(zone), ignored: true }, zone)).toBe(true);
     expect(zoneChanged(newDraft(), undefined)).toBe(true);
   });
   it("turns the percent typed into a share in range", () => {
@@ -172,19 +153,27 @@ describe("zone editor on the picture", () => {
   });
   it("draws every saved zone with its name and dims them while one is open", () => {
     const html = renderToStaticMarkup(
-      <ZoneCanvas pictureUrl={null} zones={[zone, OTHER]} selectedId="z1" polygon={SQUARE} tone="staffed" drawing={false} feet={[]} onChange={noop} />,
+      <ZoneCanvas pictureUrl={null} zones={[zone, OTHER]} nobody={new Set(["z2"])} selectedId="z1" polygon={SQUARE} tone="normal" drawing={false} feet={[]} onChange={noop} />,
     );
     expect(html).toContain("Store");
-    expect(html).toContain("fill-bad/20");
+    expect(html).toContain("stroke-bad");
+    expect(html).toContain("stroke-forest");
     expect(html).toContain("opacity-40");
     expect(html.match(/<polygon/g)).toHaveLength(2);
   });
-  it("lists zones with purpose, people rule and rules using them, or says there are none", () => {
-    const html = renderToStaticMarkup(<ZoneList zones={[OTHER]} ruleCounts={new Map([["z2", 2]])} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
-    for (const text of ["Store", "Restricted", "Nobody allowed", "Used by 2 rules", "Delete Store"]) expect(html).toContain(text);
-    const bare = renderToStaticMarkup(<ZoneList zones={[OTHER]} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} onAddAlert={noop} />);
-    expect(bare).toContain("Add alert");
-    expect(renderToStaticMarkup(<ZoneList zones={[]} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />)).toContain("No zones on this camera yet");
+  it("lists zones with name, camera and a link to their rules, or says how to start", () => {
+    const html = renderToStaticMarkup(<ZoneList zones={[OTHER]} cameraName="Gate" ruleCounts={new Map([["z2", 2]])} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
+    for (const text of ["Store", "Gate", "2 rules", "/rules?zone=z2", "Delete Store"]) expect(html).toContain(text);
+    for (const text of ["Restricted", "Nobody allowed"]) expect(html).not.toContain(text);
+    const bare = renderToStaticMarkup(<ZoneList zones={[OTHER]} cameraName="Gate" selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
+    expect(bare).toContain("Add a rule for this zone");
+    expect(bare).toContain("/rules?zone=z2&amp;add=1");
+    const empty = renderToStaticMarkup(<ZoneList zones={[]} cameraName="Gate" selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
+    for (const text of ["No zones on this camera yet", "Draw an area on the camera picture, then add a rule to say what should happen there."]) expect(empty).toContain(text);
+  });
+  it("says why delete cannot be pressed while saving", () => {
+    const html = renderToStaticMarkup(<ZoneList zones={[OTHER]} cameraName="Gate" selectedId={null} canManage busy onSelect={noop} onDelete={noop} />);
+    expect(html).toContain('title="Please wait, saving."');
   });
 });
 
@@ -212,12 +201,12 @@ describe("how a person counts as inside", () => {
   });
   it("shows the counting choice and the share box only for the body", () => {
     const html = renderToStaticMarkup(
-      <ZoneForm draft={{ ...draftOf(zone), countBy: "body" }} counting={now} saving={false} blocked={false} error={null} alert={null} onAlert={noop}
+      <ZoneForm draft={{ ...draftOf(zone), countBy: "body" }} counting={now} saving={false} blocked={false} error={null}
         onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
     );
     for (const text of ["How a person counts as inside", "Feet inside", "Any part of the body", "How much of the person must be inside"]) expect(html).toContain(text);
     const feet = renderToStaticMarkup(
-      <ZoneForm draft={draftOf(zone)} counting={now} saving={true} blocked={false} error={null} alert={null} onAlert={noop}
+      <ZoneForm draft={draftOf(zone)} counting={now} saving={true} blocked={false} error={null}
         onChange={noop} onSave={noop} onDelete={noop} onCancel={noop} />,
     );
     expect(feet).not.toContain("How much of the person");
@@ -226,57 +215,29 @@ describe("how a person counts as inside", () => {
 });
 
 describe("permit badge", () => {
-  const OTHER: Zone = { id: "z2", name: "Store", polygon: [{ x: 0.5, y: 0.6 }, { x: 0.7, y: 0.4 }, { x: 0.6, y: 0.9 }], min_people: 0, max_people: 0, purpose: "restricted" };
+  const OTHER: Zone = { id: "z2", name: "Store", polygon: [{ x: 0.5, y: 0.6 }, { x: 0.7, y: 0.4 }, { x: 0.6, y: 0.9 }], ignored: false };
   it("shows Permit open only on zones with an open permit", () => {
-    const html = renderToStaticMarkup(<ZoneList zones={[OTHER]} permitZones={new Set([OTHER.id])} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
+    const html = renderToStaticMarkup(<ZoneList zones={[OTHER]} cameraName="Gate" permitZones={new Set([OTHER.id])} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />);
     expect(html).toContain("Permit open");
-    expect(renderToStaticMarkup(<ZoneList zones={[OTHER]} permitZones={new Set()} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />)).not.toContain("Permit open");
+    expect(renderToStaticMarkup(<ZoneList zones={[OTHER]} cameraName="Gate" permitZones={new Set()} selectedId={null} canManage busy={false} onSelect={noop} onDelete={noop} />)).not.toContain("Permit open");
   });
 });
 
-describe("guided zone steps", () => {
-  const fetchMock = vi.fn<typeof fetch>();
-  beforeEach(() => {
-    fetchMock.mockReset();
-    vi.stubGlobal("fetch", fetchMock);
+describe("zone panel", () => {
+  const props = { counting: COUNTING_FALLBACK, saving: false, blocked: false, error: null, onChange: noop, onSave: noop, onDelete: noop, onCancel: noop };
+  it("asks only for a name, with counting and Ignore folded under More options", () => {
+    const html = renderToStaticMarkup(<ZoneForm {...props} draft={{ ...newDraft(), name: "Hall", polygon: SQUARE }} />);
+    for (const text of ["Name", "More options", "How a person counts as inside", "Ignore this area", "People here are never counted."]) expect(html).toContain(text);
+    for (const text of ["Restricted", "Keep clear", "Also alert me", "how many people"]) expect(html).not.toContain(text);
   });
-  it("offers seven purposes, one line each", () => {
-    const html = renderToStaticMarkup(<PurposePicker value={null} onPick={noop} />);
-    expect(html.match(/<button/g)).toHaveLength(7);
-    for (const text of ["Nobody is allowed in. Alert when someone enters.", "People may pass but not stand.", "Alert when exactly one person is there.", "Not your area. People here are never counted."]) {
-      expect(html).toContain(text);
-    }
+  it("says why Save cannot be pressed, in words and in the title", () => {
+    const html = renderToStaticMarkup(<ZoneForm {...props} draft={{ ...newDraft(), polygon: SQUARE }} />);
+    expect(html).toContain("Type a name to save.");
+    expect(html).toContain('title="Type a name to save."');
+    const pending = renderToStaticMarkup(<ZoneForm {...props} blocked draft={draftOf(zone)} />);
+    expect(pending).toContain("Publish or undo the waiting changes first.");
   });
-  it("asks for a number only where the purpose needs one, and the alert only for new zones", () => {
-    const props = { counting: COUNTING_FALLBACK, saving: false, blocked: false, error: null, onAlert: noop, onChange: noop, onSave: noop, onDelete: noop, onCancel: noop };
-    const capacity = renderToStaticMarkup(<ZoneForm {...props} draft={{ ...newDraft("capacity"), name: "Hall" }} alert={true} hint={{ text: "Usually 2 to 5 people", use: 8 }} />);
-    for (const text of ["At most how many people", "Also alert me", "Usually 2 to 5 people", "Use 8"]) expect(capacity).toContain(text);
-    const watch = renderToStaticMarkup(<ZoneForm {...props} draft={newDraft("watch")} alert={true} />);
-    expect(watch).not.toContain("how many people");
-    expect(watch).not.toContain("Also alert me");
-    const existing = renderToStaticMarkup(<ZoneForm {...props} draft={draftOf(zone)} alert={null} onChangeShape={noop} onChangePurpose={noop} />);
-    expect(existing).not.toContain("Also alert me");
-    for (const text of ["Change shape", "Change purpose", "At least how many people"]) expect(existing).toContain(text);
-  });
-  it("starts each purpose with a sensible alert", () => {
-    expect(alertRule("staffed", "z", "Post", 2)).toMatchObject({ compare: "lt", value: 2, for_seconds: 300, severity: "medium" });
-    expect(alertRule("keep_clear", "z", "Exit", 1)).toMatchObject({ compare: "gt", value: 0, for_seconds: 120 });
-    expect(alertRule("no_lone", "z", "Lab", 1)).toMatchObject({ compare: "eq", value: 1, severity: "high" });
-    expect(alertRule("capacity", "z", "Hall", 8)).toMatchObject({ compare: "gt", value: 8, for_seconds: 60 });
-    expect(alertRule("watch", "z", "Hall", 1)).toBeNull();
-    expect(alertRule("ignore", "z", "Road", 1)).toBeNull();
-  });
-  it("suggests a name that is not taken yet", () => {
-    expect(suggestName("restricted", "Gate", [])).toBe("Restricted area on Gate");
-    expect(suggestName("restricted", "Gate", ["Restricted area on Gate"])).toBe("Restricted area on Gate 2");
-  });
-  it("turns the history into a plain line and a number to use", async () => {
-    const typical = { days: 7, known_share: 0.9, enough: true, p50: 2, p90: 5, max: 7 };
-    expect(typicalHint("capacity", typical)).toEqual({ text: "Usually 2 to 5 people, at most 7 seen (last 7 days).", use: 8 });
-    expect(typicalHint("staffed", typical)?.use).toBe(2);
-    expect(typicalHint("capacity", { ...typical, enough: false })).toEqual({ text: "Not enough data yet.", use: null });
-    fetchMock.mockResolvedValueOnce(reply(typical));
-    expect(await fetchTypical("z1")).toEqual(typical);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/v1/zones/z1/typical?days=7");
+  it("offers Change shape when editing a zone", () => {
+    expect(renderToStaticMarkup(<ZoneForm {...props} draft={draftOf(zone)} onChangeShape={noop} />)).toContain("Change shape");
   });
 });

@@ -102,6 +102,8 @@ export function DataTable<T>(p: Props<T>) {
           </div>
         </header>
       )}
+      {/* Scrolls sideways instead of cutting off the last columns on a narrow window. */}
+      <div className="overflow-x-auto">
       <table aria-label={p.label} className="w-full text-left text-sm max-sm:block">
         <thead className="bg-paper text-xs font-semibold tracking-wide text-soft max-sm:hidden">
           <tr>
@@ -161,6 +163,7 @@ export function DataTable<T>(p: Props<T>) {
             ))}
         </tbody>
       </table>
+      </div>
       {!p.loading && visible.length === 0 && (
         <div className="px-4 py-8 text-center text-sm text-soft">{p.empty ?? t("common.noResults")}</div>
       )}

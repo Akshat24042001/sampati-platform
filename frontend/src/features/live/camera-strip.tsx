@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Camera } from "@/features/cameras/types";
+import { hasLimits } from "@/features/today/format";
 import type { ZoneState } from "@/features/today/types";
 
 export type Tone = "bad" | "short" | "ok" | "unknown" | "none";
@@ -34,6 +35,8 @@ export function useIsPhone(): boolean {
 
 function zoneTone(z: ZoneState): Tone {
   if (z.state === "unknown" || z.state === "off") return "unknown";
+  // A zone with no rule limits (D51) is never a problem by its count.
+  if (!hasLimits(z)) return "ok";
   if (z.max_people === 0) return z.state === "covered" ? "ok" : "bad";
   if (z.state === "empty" || z.state === "over_limit") return "bad";
   return z.state === "short" ? "short" : "ok";

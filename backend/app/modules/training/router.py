@@ -32,7 +32,7 @@ from backend.app.modules.training.schemas import (
 router = APIRouter(prefix="/training", tags=["training"])
 
 Owner = Annotated[Principal, Depends(require_permission(TRAINING_MANAGE))]
-Db = Annotated[AsyncSession, Depends(db_session)]
+Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 NO_STORE = {"Cache-Control": "no-store"}
 MEDIA = {".jpg": "image/jpeg", ".png": "image/png"}
 ZIP = "application/zip"
