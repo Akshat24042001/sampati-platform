@@ -148,6 +148,7 @@ async def copy_zones(session: AsyncSession, source: ConfigVersion, target: Confi
             polygon=old.polygon,
             min_people=old.min_people,
             max_people=old.max_people,
+            purpose=old.purpose,
         )
         await repository.add(session, row, await repository.camera_ids(session, old.id))
         copied += 1
@@ -217,7 +218,22 @@ async def create_in_draft(
     row = await add_zone(session, draft.id, zone, actor_label=actor_label, actor_user_id=actor_user_id)
     if body.purpose is not None:
         await purposes.store(session, site_id, row, body.purpose, actor_label, actor_user_id)
+        row.purpose = body.purpose
+        await session.flush()
     return row
+
+
+async def restore_purposes(
+    session: AsyncSession,
+    site_id: uuid.UUID,
+    version_id: uuid.UUID,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID,
+) -> None:
+    """Undo of a version also puts back what its zones were for (D47)."""
+    rows = await repository.list_for_version(session, version_id)
+    await purposes.put_back(session, site_id, rows, actor_label, actor_user_id)
 
 
 async def _in_draft(
@@ -273,6 +289,7 @@ async def update_in_draft(
     _check([Point(**p) for p in polygon], min_people, max_people)
     if body.purpose is not None:
         await purposes.store(session, site_id, row, body.purpose, actor_label, actor_user_id)
+        row.purpose = body.purpose
     row.name = body.name.strip() if body.name else row.name
     row.polygon, row.min_people, row.max_people = polygon, min_people, max_people
     await session.flush()

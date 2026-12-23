@@ -253,6 +253,34 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Pass: measured time to Can't see under 15 s on a real camera; no incident; reviewer PASS.
 - Who: Opus (gate), Akshat pulls the cable
 
+## Next plan (written 2026-12-23, in this order)
+
+### Phase A: demo ready (today)
+- A-01 [ ] Browser test every screen at desktop and 375 px phone width: Today, Live, Alerts, Zones (guided flow, Ignore), Rules (side panel, Advanced), Permits, Reports, Cameras, Safety kit, Training, Settings. Fix what breaks. Needs Akshat signed in on the browser pane. Who: Opus.
+- A-02 [x] Undo of a zone change also puts back its purpose (today the purpose is a setting outside the version, so Undo misses it). Fix: keep the purpose in the version's zone snapshot and restore it with the zone. Who: Sonnet.
+- A-03 [x] Open one alert by link: Alerts screen reads `?id=`, opens that alert; pop-ups and Telegram links use it. Who: Sonnet.
+- A-04 [x] After a save, show "Cameras are using this now" once vision reports the new version (closes P4-05). Who: Sonnet.
+- A-05 [x] Demo script in `docs/DEMO.md`: the three asks (no movement, restricted entry, safety kit), what to show, what to say about limits. Who: Opus.
+
+### Phase B: alerts people can rely on
+- B-01 [ ] Escalation (P5-03 rest): if an alert of priority X is not marked "I'm on it" within N minutes, send it again to the next contact group; settings per priority. Who: Opus.
+- B-02 [ ] Offline summary (P5-03 rest): when Telegram cannot be reached, keep the messages and send one summary when it is back. Who: Sonnet.
+- B-03 [ ] Unattended restart (P5-08): Sampati starts with Windows, Docker first, reconnects cameras with growing waits; cameras start as Unknown. Who: Opus.
+- B-04 [ ] Phase 3 gate unplug test (P3-07). Akshat unplugs one camera. Who: Opus.
+
+### Phase C: new checks (Preview, never a replacement for certified systems)
+- C-01 [ ] Person down: a person lying on the floor and not moving for N seconds in a zone (box shape plus stillness, zone count only, no identity). Test on clips first. Who: Opus.
+- C-02 [ ] Smoke and flame Preview: text prompts on the existing kit model on a slow schedule; test on real clips first, report false alarms honestly; screen says it does not replace a fire alarm (IS 2189). Who: Opus.
+- C-03 [ ] Remaining measures (P4-02): longest stay, time since last person, line crossings. Who: Sonnet.
+
+### Phase D: planning and reports
+- D-01 [ ] Holidays and named shifts in rule time windows (P4-03 rest). Who: Sonnet.
+- D-02 [ ] Busiest hours weighted by time, not by samples (D44 known limit). Who: Sonnet.
+- D-03 [ ] Reports print and PDF and Excel export (P6-01). Who: Sonnet.
+- D-04 [ ] Email channel (P5-02 rest). Who: Sonnet.
+
+Then the Later phases below (catch-up, installer, backup, security).
+
 ## Later phases (one line each; detail written before the phase starts)
 - P3-09 (moved from Phase 3 on 2026-12-20, one camera at 5 checks/s runs fine) Picture preparation on the graphics card; re-run the benchmark. R17, D23
 - [x] P4-01 Sentence rule builder (people in zone, templates, D35). R23
@@ -261,7 +289,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - P4-02 Remaining measures: longest stay, time since last person, line crossings. R24
 - [x] P4-03 Schedules, shifts, holidays, midnight crossing. R40 (rule time windows with midnight crossing, D42; permits to work, D43; holidays and named shifts not built)
 - P4-04 Replay on clips and on 24 h of counts. R5
-- [~] P4-05 Draft, publish, see changes, undo, hot reload (D36). Left: on-screen confirm that vision loaded it. R25, R26
+- [x] P4-05 Draft, publish, see changes, undo, hot reload (D36), on-screen confirm that vision loaded it (A-04). R25, R26
 - P4-07 Capacity check before publish, using the box benchmark. R64
 - P4-06 Gate: publish and undo without restart, 50 staged events at least 95%. R5, R26
 - P5-01 Worker and jobs table. R32

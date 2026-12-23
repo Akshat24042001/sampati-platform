@@ -33,6 +33,13 @@ export async function fetchPage(status: Status, page: number, q = ""): Promise<I
   return need(await api<IncidentPage>(`/incidents?status=${status}&page=${page}&page_size=${PAGE_SIZE}${search}`));
 }
 
+/** One alert by id. `null` when there is no such alert (422 is an id that is not even well formed). */
+export async function fetchOne(id: string): Promise<Incident | null> {
+  const result = await api<Incident>(`/incidents/${encodeURIComponent(id)}`);
+  if (!result.ok && (result.status === 404 || result.status === 422)) return null;
+  return need(result);
+}
+
 /** The blurred snapshot as a local address. Throws when there is none. */
 export async function fetchSnapshot(id: string): Promise<string> {
   const token = useAuth.getState().accessToken;
@@ -53,6 +60,9 @@ export async function act(id: string, action: Action, key: string = crypto.rando
 
 export const useIncidentPage = (status: Status, page: number, q = "") =>
   useQuery({ queryKey: ["incidents", status, page, q.trim()], queryFn: () => fetchPage(status, page, q), placeholderData: keepPreviousData });
+
+export const useIncident = (id: string | null) =>
+  useQuery({ queryKey: ["incidents", "one", id], queryFn: () => fetchOne(id ?? ""), enabled: id !== null });
 
 export const useSnapshot = (id: string) =>
   useQuery({ queryKey: ["snapshot", id], queryFn: () => fetchSnapshot(id), staleTime: Infinity, retry: false });

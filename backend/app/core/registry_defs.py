@@ -134,6 +134,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("rules.clear_after_seconds", "int", 60, "S", lo=0, hi=3600),
     # 13. System
     _d("vision.config_poll_seconds", "int", 5, "S", lo=1, hi=60),
+    _d("versions.camera_wait_seconds", "int", 30, "S", lo=10, hi=300),
     _d("reports.max_days", "int", 92, "S", lo=1, hi=366),
     # 12. Access (Owner only)
     _d("access.session_minutes", "int", 30, "S", lo=5, hi=480, perm="owner"),

@@ -65,7 +65,9 @@ class PublishIn(BaseModel):
 
 
 class VisionVersionOut(BaseModel):
-    """`published` is the version that should be running; `loaded` is what vision says it runs."""
+    """`published` is the version that should be running; `loaded` is what vision says it runs.
+    The screens warn when vision is still behind after `wait_seconds`."""
 
     published: int | None
     loaded: int | None
+    wait_seconds: int

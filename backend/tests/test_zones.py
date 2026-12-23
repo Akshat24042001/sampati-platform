@@ -264,3 +264,29 @@ def test_typical_people_use_busy_hours_and_leave_unknown_out(fresh_db: str) -> N
             assert empty.enough is False and empty.max is None and empty.known_share == 0.0
 
     run(fresh_db, scenario)
+
+
+def test_undo_puts_the_purpose_back_with_the_zone(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        _, admin = await _setup(env)
+        url = "/api/v1/zones"
+        publish = "/api/v1/versions/draft/publish"
+        for number, purpose in ((2, "keep_clear"), (3, "restricted")):
+            edit = await env.client.patch(f"{url}/{ZONE_KEY}", json={"purpose": purpose}, headers=admin)
+            assert edit.status_code == 200
+            assert (await env.client.post(publish, json={}, headers=admin)).status_code == 200, number
+
+        async def purpose_now() -> str:
+            async with env.factory() as session:
+                site = await site_id(env)
+                live = await rules.latest_published(session, site)
+                assert live is not None
+                (row,) = await zones.list_for_version(session, live.id)
+                return await purposes.purpose_of(session, site, row)
+
+        for target, expected in ((2, "keep_clear"), (1, "staffed")):
+            undo = await env.client.post(f"/api/v1/versions/{target}/restore", json={}, headers=admin)
+            assert undo.status_code == 200
+            assert await purpose_now() == expected
+
+    run(fresh_db, scenario)

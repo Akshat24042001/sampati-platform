@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { CircleCheck, Bell, Search, Siren } from "lucide-react";
 import { Info } from "@/components/info";
@@ -17,7 +18,7 @@ import type { Incident, ZoneState } from "@/features/today/types";
 import { useAuth } from "@/stores/auth";
 import { ACT_PERMISSION, available, pagesFor } from "./actions";
 import { IncidentDetail } from "./incident-detail";
-import { PAGE_SIZE, STATUSES, useAct, useIncidentPage, useSnapshot, type Action, type Status } from "./queries";
+import { PAGE_SIZE, STATUSES, useAct, useIncident, useIncidentPage, useSnapshot, type Action, type Status } from "./queries";
 
 const SEVERITY_TONE = { high: "bad", medium: "warn" } as const;
 const STATUS_TONE = { open: "warn", acknowledged: "muted", resolved: "ok" } as const;
@@ -146,7 +147,11 @@ function zoneName(i: Incident, zones: ZoneState[]): string {
 function Detail({ incident, zones, canAct, onClose, act }: { incident: Incident; zones: ZoneState[]; canAct: boolean; onClose: () => void; act: ReturnType<typeof useActWithNotice> }) {
   const snapshot = useSnapshot(incident.id);
   const status = snapshot.isPending ? "loading" : snapshot.isError ? "error" : "ready";
+  const box = useRef<HTMLDivElement>(null);
+  // An alert opened from a link sits under the list, so bring it into view.
+  useEffect(() => box.current?.scrollIntoView({ block: "nearest" }), []);
   return (
+    <div ref={box}>
     <IncidentDetail
       incident={incident}
       zones={zones}
@@ -157,14 +162,36 @@ function Detail({ incident, zones, canAct, onClose, act }: { incident: Incident;
       onAct={(action) => act.run(incident.id, action)}
       onClose={onClose}
     />
+    </div>
   );
+}
+
+/** The alert named in the address is not on this page: still loading, missing, or not reachable. */
+function Missing({ query, onClose }: { query: ReturnType<typeof useIncident>; onClose: () => void }) {
+  if (query.isPending) return <Card role="status" className="mt-4">{t("incidents.loading")}</Card>;
+  return (
+    <Card role="alert" className="mt-4 flex flex-wrap items-center gap-3">
+      <span>{query.isError ? t("incidents.error") : t("incidents.notFound")}</span>
+      {query.isError && <Button onClick={() => void query.refetch()}>{t("incidents.retry")}</Button>}
+      <Button onClick={onClose}>{t("incidents.close")}</Button>
+    </Card>
+  );
+}
+
+/** The open alert lives in the address (`?id=`), so pop-ups and Telegram can link to it. */
+function useOpenId(): [string | null, (id: string | null) => void] {
+  const router = useRouter();
+  const id = useSearchParams().get("id") || null;
+  const setId = (next: string | null): void =>
+    router.replace(next ? `/incidents/?id=${encodeURIComponent(next)}` : "/incidents/", { scroll: false });
+  return [id, setId];
 }
 
 export function IncidentsScreen() {
   const canAct = useAuth((s) => s.user?.permissions.includes(ACT_PERMISSION) ?? false);
   const [status, setStatus] = useState<Status>("open");
   const [page, setPage] = useState(1);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useOpenId();
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
   useEffect(() => {
@@ -176,7 +203,9 @@ export function IncidentsScreen() {
   const zones = useZoneStates().data?.zones ?? [];
   const items = list.data?.items ?? [];
   const pages = pagesFor(list.data?.total ?? 0, PAGE_SIZE);
-  const opened = items.find((i) => i.id === openId);
+  const listed = items.find((i) => i.id === openId);
+  const one = useIncident(listed ? null : openId);
+  const opened = listed ?? one.data;
   return (
     <>
       <PageHeader title={t("incidents.title")} sub={t("incidents.sub")} />
@@ -233,6 +262,7 @@ export function IncidentsScreen() {
           <Button disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("incidents.next")}</Button>
         </div>
       )}
+      {openId && !opened && <Missing query={one} onClose={() => setOpenId(null)} />}
       {opened && <Detail key={opened.id} incident={opened} zones={zones} canAct={canAct} act={act} onClose={() => setOpenId(null)} />}
     </>
   );

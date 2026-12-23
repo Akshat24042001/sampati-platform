@@ -89,6 +89,7 @@ def test_new_incident_is_sent_once_with_its_photo(
         assert fake.methods() == ["sendPhoto"]
         body = fake.requests[0].content
         assert JPEG in body and b"Someone entered" in body and b"HIGH" in body
+        assert f"/incidents/?id={incident}".encode() in body
         assert [(j.kind, j.status) for j in await _jobs(env)] == [("opened", "sent")]
 
     run(fresh_db, scenario)

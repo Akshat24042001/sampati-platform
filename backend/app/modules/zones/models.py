@@ -29,6 +29,8 @@ class Zone(Base):
     min_people: Mapped[int] = mapped_column(Integer)
     max_people: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # The purpose this version was saved with, so Undo can put the setting back (D47).
+    purpose: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class ZoneCamera(Base):

@@ -15,6 +15,7 @@ from backend.app.modules.health import service as vision_health
 from backend.app.modules.logs import service as audit
 from backend.app.modules.rules import service as rules
 from backend.app.modules.rules.models import PUBLISHED, ConfigVersion
+from backend.app.modules.settings import service as settings_service
 from backend.app.modules.versions.diff import diff_items
 from backend.app.modules.versions.schemas import ChangesOut, ItemChange, VersionOut, VisionVersionOut
 from backend.app.modules.zones import service as zones
@@ -64,7 +65,10 @@ async def changes(session: AsyncSession, site_id: uuid.UUID) -> ChangesOut:
 async def vision_version(session: AsyncSession, site_id: uuid.UUID) -> VisionVersionOut:
     base = await rules.latest_published(session, site_id)
     loaded = await vision_health.loaded_version(session, site_id)
-    return VisionVersionOut(published=base.number if base else None, loaded=loaded)
+    wait = await settings_service.site_value(session, "versions.camera_wait_seconds")
+    return VisionVersionOut(
+        published=base.number if base else None, loaded=loaded, wait_seconds=int(str(wait))
+    )
 
 
 async def _require_draft(session: AsyncSession, site_id: uuid.UUID) -> ConfigVersion:
@@ -134,6 +138,9 @@ async def restore(
         raise ConflictError(f"Version {number} is already in use.")
     target = await rules.create_draft(session, site_id, actor_label=actor_label, actor_user_id=actor_user_id)
     zone_count = await zones.copy_zones(session, source, target)
+    await zones.restore_purposes(
+        session, site_id, target.id, actor_label=actor_label, actor_user_id=actor_user_id
+    )
     rule_count = await rules.copy_rules(session, source, target)
     await audit.record(
         session,

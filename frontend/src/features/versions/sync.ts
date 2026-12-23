@@ -8,7 +8,6 @@ export interface SyncState {
   note: SyncNote;
 }
 
-export const LATE_MS = 30_000;
 export const NOTE_MS = 6_000;
 export const START: SyncState = { since: null, note: null };
 
@@ -17,11 +16,11 @@ export function behind(data: VisionVersion): boolean {
   return data.published !== null && (data.loaded === null || data.loaded < data.published);
 }
 
-/** One look at the status: start the clock when behind, say Updated when caught up, Late after 30 s. */
+/** One look at the status: start the clock when behind, say Updated when caught up, Late after the wait set in Settings. */
 export function nextSync(prev: SyncState, data: VisionVersion, now: number): SyncState {
   if (behind(data)) {
     const since = prev.since ?? now;
-    return { since, note: now - since > LATE_MS ? "late" : null };
+    return { since, note: now - since > data.wait_seconds * 1000 ? "late" : null };
   }
   const note: SyncNote = prev.since !== null || prev.note === "updated" ? "updated" : null;
   return { since: null, note };

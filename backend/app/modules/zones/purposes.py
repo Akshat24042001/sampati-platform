@@ -7,6 +7,7 @@ so its purpose is read from its limits and nothing changes for it.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,6 +53,20 @@ async def store(
         return
     actor = settings.Actor(actor_user_id, actor_label, is_owner=False)
     await settings.set_value(session, actor, PURPOSE_KEY, ZONE_LEVEL, row.zone_key, purpose, None)
+
+
+async def put_back(
+    session: AsyncSession,
+    site_id: uuid.UUID,
+    rows: Sequence[Zone],
+    actor_label: str,
+    actor_user_id: uuid.UUID,
+) -> None:
+    """Make each zone's purpose the one of these rows. None noted means it is read from the limits."""
+    for row in rows:
+        purpose = read_purpose(row.purpose, row.min_people, row.max_people)
+        if purpose != await purpose_of(session, site_id, row):
+            await store(session, site_id, row, purpose, actor_label, actor_user_id)
 
 
 async def typical(

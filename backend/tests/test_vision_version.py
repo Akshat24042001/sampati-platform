@@ -24,7 +24,7 @@ def test_status_follows_what_vision_loaded(fresh_db: str) -> None:
     async def scenario(env: Env) -> None:
         _camera, admin = await setup_published(env)
         before = (await env.client.get(URL, headers=admin)).json()["data"]
-        assert before == {"published": 1, "loaded": None}
+        assert before == {"published": 1, "loaded": None, "wait_seconds": 30}
         engine = create_async_engine(vision_url(fresh_db))
         async with engine.begin() as conn:
             await conn.execute(
@@ -34,7 +34,7 @@ def test_status_follows_what_vision_loaded(fresh_db: str) -> None:
             )
         await engine.dispose()
         after = (await env.client.get(URL, headers=admin)).json()["data"]
-        assert after == {"published": 1, "loaded": 1}
+        assert after == {"published": 1, "loaded": 1, "wait_seconds": 30}
 
     run(fresh_db, scenario)
 

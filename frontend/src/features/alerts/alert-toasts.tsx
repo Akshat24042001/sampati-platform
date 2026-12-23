@@ -84,7 +84,7 @@ export function AlertToasts() {
             )}
           >
             <BellRing aria-hidden className={cn("mt-0.5 size-5 shrink-0", i.severity === "high" ? "text-bad" : "text-short")} />
-            <Link href="/incidents/" className="min-h-11 min-w-0 flex-1" onClick={() => setToasts((old) => old.filter((x) => x.incident.id !== i.id))}>
+            <Link href={`/incidents/?id=${i.id}`} className="min-h-11 min-w-0 flex-1" onClick={() => setToasts((old) => old.filter((x) => x.incident.id !== i.id))}>
               <b className="block text-[15px]">{text.title}</b>
               <span className="block text-sm text-nav-text">{clockOn(i.opened_at)} · {t("alerts.open")}</span>
             </Link>

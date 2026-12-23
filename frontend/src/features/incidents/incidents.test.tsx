@@ -1,10 +1,17 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { Incident, ZoneState } from "@/features/today/types";
 import { available, pagesFor } from "./actions";
 import { IncidentDetail } from "./incident-detail";
-import { IncidentRow } from "./incidents-screen";
-import { act, fetchPage } from "./queries";
+import { IncidentRow, IncidentsScreen } from "./incidents-screen";
+import { act, fetchOne, fetchPage } from "./queries";
+
+const address = vi.hoisted(() => ({ search: "" }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: () => undefined }),
+  useSearchParams: () => new URLSearchParams(address.search),
+}));
 
 const noop = (): void => undefined;
 const incident = (over: Partial<Incident> = {}): Incident =>
@@ -76,6 +83,31 @@ describe("incident row and detail states", () => {
   it("counts pages", () => {
     expect(pagesFor(0, 20)).toBe(1);
     expect(pagesFor(41, 20)).toBe(3);
+  });
+});
+
+describe("opening an alert by link", () => {
+  const screen = (id: string, found: Incident | null) => {
+    address.search = `id=${id}`;
+    const client = new QueryClient();
+    client.setQueryData(["incidents", "one", id], found);
+    return renderToStaticMarkup(<QueryClientProvider client={client}><IncidentsScreen /></QueryClientProvider>);
+  };
+  it("opens the alert in the address even when it is not on the page", () => {
+    const html = screen("i9", incident({ id: "i9", mark: "real" }));
+    expect(html).toContain("Marked: Real");
+    expect(html).not.toContain("This alert was not found");
+  });
+  it("says plainly when there is no such alert", () => {
+    expect(screen("gone", null)).toContain("This alert was not found");
+  });
+  it("fetches by id, and a missing alert is not an error", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(JSON.stringify({ data: null, error: "Not found" }), { status: 404 }),
+    );
+    await expect(fetchOne("gone")).resolves.toBeNull();
+    expect(String(spy.mock.calls[0]?.[0])).toContain("/incidents/gone");
+    spy.mockRestore();
   });
 });
 

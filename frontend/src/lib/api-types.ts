@@ -2338,12 +2338,15 @@ export interface components {
         /**
          * VisionVersionOut
          * @description `published` is the version that should be running; `loaded` is what vision says it runs.
+         *     The screens warn when vision is still behind after `wait_seconds`.
          */
         VisionVersionOut: {
             /** Loaded */
             loaded: number | null;
             /** Published */
             published: number | null;
+            /** Wait Seconds */
+            wait_seconds: number;
         };
         /** ZoneAlertsOut */
         ZoneAlertsOut: {

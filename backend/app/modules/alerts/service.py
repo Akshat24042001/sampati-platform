@@ -136,8 +136,10 @@ async def _facts(session: AsyncSession, incident: Incident) -> messages.Facts:
     )
 
 
-def _link() -> str:
-    return get_settings().public_url.rstrip("/") + INCIDENTS_PATH
+def _link(incident_id: uuid.UUID | None = None) -> str:
+    """The Alerts screen, opened on one alert when an id is given."""
+    base = get_settings().public_url.rstrip("/") + INCIDENTS_PATH
+    return base if incident_id is None else f"{base}?id={incident_id}"
 
 
 async def _finish(
@@ -181,7 +183,10 @@ async def _send_job(
     facts = await _facts(session, incident)
     if job.kind == "opened":
         timezone = await repository.site_timezone(session, site_id) or DEFAULT_TIMEZONE
-        text, photo = messages.opened_text(facts, timezone, _link()), await _photo(session, incident.id)
+        text, photo = (
+            messages.opened_text(facts, timezone, _link(incident.id)),
+            await _photo(session, incident.id),
+        )
     else:
         text, photo = messages.closed_text(facts), None
     job.attempts += 1

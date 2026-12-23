@@ -4,8 +4,8 @@
     "loading": "Loading"
   },
   "versions": {
-    "updated": "Cameras updated",
-    "notUpdated": "Cameras not updated yet",
+    "updated": "Cameras are using this now",
+    "notUpdated": "Cameras have not picked this up yet. Check that Sampati vision is running.",
     "item": "{kind} {name} {change}",
     "pendingLabel": "Unsaved changes",
     "pendingTitle": "You have unsaved changes from before: {list}",
@@ -258,6 +258,7 @@
     "retry": "Try again",
     "empty": "Nothing here",
     "emptyTitle": "No alerts here",
+    "notFound": "This alert was not found",
     "emptyOpen": "No open alerts. All clear.",
     "emptyNext": "New alerts show up here as they happen.",
     "sub": "Alerts from your zones. Open one to see the picture.",

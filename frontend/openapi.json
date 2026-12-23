@@ -4381,7 +4381,7 @@
         "type": "object"
       },
       "VisionVersionOut": {
-        "description": "`published` is the version that should be running; `loaded` is what vision says it runs.",
+        "description": "`published` is the version that should be running; `loaded` is what vision says it runs.\nThe screens warn when vision is still behind after `wait_seconds`.",
         "properties": {
           "loaded": {
             "anyOf": [
@@ -4404,11 +4404,16 @@
               }
             ],
             "title": "Published"
+          },
+          "wait_seconds": {
+            "title": "Wait Seconds",
+            "type": "integer"
           }
         },
         "required": [
           "published",
-          "loaded"
+          "loaded",
+          "wait_seconds"
         ],
         "title": "VisionVersionOut",
         "type": "object"
