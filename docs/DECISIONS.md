@@ -413,3 +413,42 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 
 - A `people_missing_ppe` rule always means "anyone in the zone is missing a ticked item": the rule panel hides the comparison and number and saves `gt 0`, starts at 30 s, and needs at least one ticked item. The API refuses any other comparison or number for this measure with a plain 422. Rules saved before (for example "fewer than 3 for 3 min", which never fires as meant) keep working as saved until they are opened and saved again, which turns them into "more than 0".
 - Checkboxes use `src/components/ui/checkbox.tsx`: a real input kept for keyboards and screen readers with a drawn box (`Checkbox`, optional `disabledReason` shown as text and title) and pills with a check mark for picking kit items (`CheckChip`).
+
+## D53. Catch-up in two passes (P5-06, P5-07, 2026-12-24)
+
+- Why: the owner runs the PC only in office hours; cameras and recorder run all day and night. The PC being off stops the local buffer too, so the recorder is the only source for the night.
+- Measured on 25 one-minute clips of the five office cameras (23 December 2026, 17:25 to 20:26), against live checking (2 a second with the tracker): one key frame every 4 s through the live tracker lost people (one full walk-through, and one person in view for 40 s), because the tracker confirms a person only after two pictures close together. Asking only "is anyone there?" (score 0.5) flagged 16 of 16 clips with people. 5 of 38 tracks fell between key frames, each under 4 s, all in flagged clips. This replaces "1 check a second on key frames" of D13.
+- So: a scout looks at key frames only; `recovery.margin_seconds` (30) around every person is then checked by the live runner at the live rate. Between two empty key frames at most 10 s apart the area counts as empty. Any larger hole, no video, or a camera that cannot see is Unknown. Cost on this PC: scout about 1.3 s, close look about 14 s, per minute of video.
+- Compared on 17 minutes of real buffer video from four cameras (`someone` and `nobody` rules): the same 11 alerts, starting within 2 s and ending within 1 s of the live ones. Small sample.
+- Limits: a person in view for under 4 s, with nobody else seen within 30 s, can be missed. Safety kit rules are not checked on old video. After a restart in the middle, work goes on from the last moment no rule was waiting.
+- An alert that opens in skimmed time (an empty post) gets the nearest key frame as its picture, at most 10 s away, blurred like any other.
+- Recorder: ONVIF Streaming Specification 18.06, 6.5: servers shall support `Rate-Control: no` (as fast as the connection carries it) and `Frames: intra`, and 6.3 gives each picture its UTC time. FFmpeg cannot send these, so `vision/recorder` is a small RTSP client. The playback address (`/Streaming/tracks/<channel>01`), ISAPI search and channel list are Hikvision's.
+- Measured on the office recorder (Prama PT-NR2A08-Q2, V4.30.216, 24 December 2026): all five cameras recorded 24 of 24 hours, main stream only, H.265 1080p, key frame every 4 s. It writes local time with a "Z" in search and playback addresses, so its own time zone is read first (`/System/time`); its clock is within about 1 s of this PC. `Scale: 16` gives 15 to 16 times real time and is the fastest it takes; `Rate-Control: no` only 7 to 8, `Frames: intra` is ignored. One fast playback at a time (453 otherwise). It drops data when read slowly, so a span is read whole before decoding and picked up again where it stopped. After the last picture it stays silent.
+- Speed there: skimming 12 to 13 times real time, most of it waiting for the recorder; a close look takes about 50 to 60 s per minute of video with rests (145 s and 175 s for 3 busy minutes). 15 hours of five quiet cameras is therefore about 6 hours at the least (calculated, not run).
+- Compared on the same 3 minutes of two cameras, recorder against local buffer: the same two alerts, starting at the same second and 6 s apart. The ends differ because the buffer stopped when Sampati was closed.
+- A buffer file cut off by a stop has no length and a wrong write time: its length is counted from its pictures and its start is when it was made. Before, it was taken as a full minute, which gave wrong times and hid the recorder's video.
+- Retries: no answer or busy waits 10 minutes and tries again; a request the recorder refuses three times ends that job as failed.
+- Login: a view-only recorder user in `local/dev.env`. A refused login stops the catch-up at once, so the account is not locked. No camera login is ever tried on the recorder.
+- Saving: gaps are written as Unknown before any live frame (before this, the last state seemed to last through the gap). Results of a job are saved with its progress in one transaction (`catchup_jobs`, migration 0023). Late alerts are saved already resolved, with `incidents.found_late`; the live watermark and open alerts are not touched.
+- Telegram: late alerts never go out as live. Each high priority one is sent by itself, marked as found later, as soon as its camera is done, up to the hourly cap (D17). When all jobs are over, one summary (15 named, high first). "Nothing was found" is sent only after an hour or more off.
+
+## D54. Adding cameras on an unknown network (2026-12-24)
+
+- Why: the owner will try Sampati at another place as a first-time user. Before this, a person had to know each camera's address and stream path.
+- Search (`POST /cameras/find`, `cameras.edit`): a WS-Discovery question on each of this PC's networks, together with a look at which addresses of the same /24 answer on port 554. Runs only on a click, sends no login. On the office network (24 December 2026) it found all five cameras and the recorder; the recorder answers only on the port, not to the question.
+- Empty stream path: the usual paths are tried in turn, then the camera is asked over ONVIF (its own clock is used for the login stamp, since camera clocks are often wrong). A refused login stops at once; a silent camera is waited for once. Sources of the paths: Hikvision family measured here; TP-Link FAQ 4465/2680; Uniview "How to Get a Uniview Camera's RTSP Stream" (2023); Reolink support "Introduction to RTSP"; Dahua from third-party guides only. Not tried on real cameras of these makes. ONVIF and the usual path were both checked on an office camera.
+- Seen on the office cameras: they give a picture for any path, so "a picture came" does not prove the path is the light stream.
+- A pasted address (`rtsp://user:pass@host:port/path`, or a web page address) is taken apart; typed fields win. An address that is not one is refused with a plain sentence.
+- "Not on the same network" is said only when the camera is silent, its address is private, and it is outside the /24 of every network of this PC.
+- Saving an edit now reaches go2rtc at once (it used to need a restart).
+- A camera watched through the recorder (same address as `SAMPATI_RECORDER_HOST`) gets its playback channel from its live path, since the recorder's camera list holds other addresses.
+- Start: `tools/start.py` checks for the detector and a busy port first, asks for the first Owner in the same window, and `--no-demo` makes an empty site (without one no screen worked). The demo is not added to a site that was started empty.
+- Not built: recorder playback for makes outside the Hikvision family, several channels of one recorder in one step, cameras on another subnet or port in the search, HTTP digest login for ONVIF, IPv6.
+
+## D55. Colours follow the website (2026-12-24)
+
+- Why: the product and the website looked like two companies. The website moved to midnight blue-black with one sky-blue accent.
+- Tokens in `frontend/src/app/globals.css`: ink, nav and primary buttons `#0B1426` (active nav and hover `#16223B`), page `#F3F5F9`, lines `#E2E7EF` and `#C6CEDC`, soft text `#55627A`. The accent on dark is sky blue `#6EA8FF` (`nav-accent`). On light backgrounds and for the keyboard focus ring it is cobalt `#2F6BFF` (`cobalt`). The Reports bars use one blue family from `#E9EFFF` to `#2456C9`.
+- Status colours (ok, short, bad, unknown) are unchanged, since they carry meaning. There is no yellow in the brand any more.
+- The logo dot is sky blue on dark and cobalt on light (`Brand onLight`). `icon.svg` and `apple-icon.png` match the website's.
+- `docs/ui-reference.html` still shows the old green palette. It is a layout reference only. The tokens in `globals.css` win.

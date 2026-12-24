@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,7 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto mt-10 w-full sm:mt-24 max-w-sm px-4">
+      <Brand onLight className="mb-5 justify-center text-ink" />
       <Card>
         <h1 className="mb-4 text-[25px] font-semibold tracking-tight">{t("login.title")}</h1>
         <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-3.5">

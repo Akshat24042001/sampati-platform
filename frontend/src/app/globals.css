@@ -16,16 +16,16 @@
   src: url("/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
 }
 
-/* Design tokens copied from docs/ui-reference.html. Components use these names only. */
+/* Design tokens. The colours are the website's: midnight blue-black, one sky-blue accent on dark, cobalt on light. Components use these names only. */
 @theme {
-  --color-paper: #f6f7f9;
+  --color-paper: #f3f5f9;
   --color-card: #ffffff;
-  --color-line: #e6e8ec;
-  --color-line-strong: #c9ced6;
-  --color-ink: #111827;
-  --color-soft: #5b6472;
-  --color-forest: #1f2328;
-  --color-forest2: #3a4049;
+  --color-line: #e2e7ef;
+  --color-line-strong: #c6cedc;
+  --color-ink: #0b1426;
+  --color-soft: #55627a;
+  --color-forest: #0b1426;
+  --color-forest2: #16223b;
   --color-ok: #16a34a;
   --color-short: #d97706;
   --color-bad: #dc2626;
@@ -39,19 +39,21 @@
   --color-on-forest: #ffffff;
   --color-on-short: #1d1406;
   --color-white: #ffffff;
-  --color-nav: #111318;
-  --color-nav-active: #1e222a;
-  --color-nav-text: #c9ced6;
-  --color-nav-accent: #f5a524;
-  --color-unknown-bg: #f3f4f6;
-  --color-unknown-text: #374151;
-  --color-tile: #0b0d10;
-  /* One blue hue, light to dark, for the Reports busy hours and bars (D44). */
-  --color-heat-1: #e8f1fb;
-  --color-heat-2: #bcd6f2;
-  --color-heat-3: #7fb0e3;
-  --color-heat-4: #3f84cc;
-  --color-heat-5: #1d5a9e;
+  --color-nav: #0b1426;
+  --color-nav-active: #16223b;
+  --color-nav-text: #c9d3e3;
+  --color-nav-accent: #6ea8ff;
+  /* Cobalt for the same accent on light backgrounds, and for the keyboard focus ring. */
+  --color-cobalt: #2f6bff;
+  --color-unknown-bg: #eef1f6;
+  --color-unknown-text: #3a475e;
+  --color-tile: #060d1a;
+  /* One blue hue, light to dark, for the Reports busy hours and bars (D44). Same family as the website. */
+  --color-heat-1: #e9efff;
+  --color-heat-2: #c3d4ff;
+  --color-heat-3: #8fb0ff;
+  --color-heat-4: #4f80f5;
+  --color-heat-5: #2456c9;
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 2px 6px rgba(16, 24, 40, 0.05);
   --font-ui: "Instrument Sans Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", Consolas, monospace;
@@ -69,6 +71,6 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-short);
+  outline: 3px solid var(--color-cobalt);
   outline-offset: 2px;
 }
