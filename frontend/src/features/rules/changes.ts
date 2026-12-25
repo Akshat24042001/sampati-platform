@@ -7,7 +7,7 @@ export type FieldChange = components["schemas"]["FieldChange"];
 
 const FIELDS = new Set([
   "name", "polygon", "min_people", "max_people", "camera_ids", "measure", "zone_ids",
-  "compare", "value", "for_seconds", "severity", "cooldown_seconds", "clear_after_seconds", "max_per_hour", "still", "window", "permit",
+  "compare", "value", "for_seconds", "severity", "cooldown_seconds", "clear_after_seconds", "max_per_hour", "still", "window", "permit", "enabled",
 ]);
 const HIDDEN = new Set(["camera_ids", "measure", "zone_ids"]);
 
@@ -21,6 +21,7 @@ export const shownFields = (fields: FieldChange[]): FieldChange[] => fields.filt
 export function valueText(field: string, value: unknown): string {
   if ((value === null || value === undefined) && field === "window") return t("rules.window.always");
   if (value === null || value === undefined) return field === "max_people" || field === "max_per_hour" ? t("rules.noLimit") : "-";
+  if (typeof value === "boolean") return t(value ? "rules.on" : "rules.off");
   if (Array.isArray(value)) return field === "polygon" ? tf("rules.corners", { n: value.length }) : String(value.length);
   if (field === "compare" && typeof value === "string") return t(`rules.compare.${value}` as TextKey);
   if (field === "severity" && typeof value === "string") return t(`rules.severity.${value}` as TextKey);

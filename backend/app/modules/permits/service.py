@@ -147,3 +147,8 @@ async def close_permit(
         new_value=_value(row),
     )
     return row
+
+
+async def open_zone_keys(session: AsyncSession, site_id: uuid.UUID, now: datetime) -> set[uuid.UUID]:
+    """Zones with a permit open right now."""
+    return {p.zone_key for p in await repository.open_permits(session, site_id, now)}

@@ -12,10 +12,25 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.errors import AppError, ConflictError, NotFoundError
-from backend.app.modules.cameras import repository
+from backend.app.modules.cameras import find, repository
+from backend.app.modules.cameras.address import on_other_network, own_addresses
 from backend.app.modules.cameras.models import Camera
-from backend.app.modules.cameras.probe import Probe, ProbeError, ProbeTarget, pyav_probe
-from backend.app.modules.cameras.schemas import CameraCreate, CameraTestIn, CameraTestOut, CameraUpdate
+from backend.app.modules.cameras.paths import Ask, Paths, find_paths, onvif_paths
+from backend.app.modules.cameras.probe import (
+    FailReason,
+    Probe,
+    ProbeError,
+    ProbeResult,
+    ProbeTarget,
+    pyav_probe,
+)
+from backend.app.modules.cameras.schemas import (
+    CameraCreate,
+    CameraTestIn,
+    CameraTestOut,
+    CameraUpdate,
+    FoundCamera,
+)
 from backend.app.modules.cameras.service import CAMERA_ENTITY, RTSP_KIND, create_rtsp_camera
 from backend.app.modules.logs import service as audit
 from backend.app.modules.zones import service as zones
@@ -29,10 +44,18 @@ HAS_ZONES_MESSAGE = "Remove or move its zones first."
 EDITABLE_FIELDS = ("name", "host", "port", "main_path", "sub_path", "username")
 # The probe that tests replace with a fake. Read at call time, so monkeypatching it works.
 probe_fn: Probe = pyav_probe
+ask_fn: Ask = onvif_paths
+find_fn = find.find_devices
 
 
 async def list_cameras(session: AsyncSession, site_id: uuid.UUID) -> Sequence[Camera]:
     return await repository.list_all(session, site_id)
+
+
+async def find_cameras(session: AsyncSession, site_id: uuid.UUID) -> list[FoundCamera]:
+    """Devices on this PC's network that answer like a camera or recorder. Changes nothing."""
+    saved = {c.host for c in await repository.list_all(session, site_id)}
+    return [FoundCamera(host=d.host, name=d.name, added=d.host in saved) for d in await find_fn()]
 
 
 async def get_camera(session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID) -> Camera:
@@ -219,6 +242,19 @@ def _stored_password(camera: Camera) -> str | None:
         raise AppError("The stored camera password cannot be read.") from exc
 
 
+def _probe(target: ProbeTarget, timeout_s: float) -> tuple[Paths | None, ProbeResult]:
+    """Blocking. Without a stream path, look for one."""
+    try:
+        if not target.path:
+            return find_paths(target, timeout_s, probe_fn, ask_fn)
+        return None, probe_fn(target, timeout_s)
+    except ProbeError as exc:
+        silent = exc.reason in (FailReason.UNREACHABLE, FailReason.TIMED_OUT)
+        if silent and on_other_network(target.host, own_addresses()):
+            raise ProbeError(FailReason.OTHER_NETWORK) from None
+        raise
+
+
 async def test_connection(
     session: AsyncSession,
     site_id: uuid.UUID,
@@ -228,17 +264,20 @@ async def test_connection(
     actor_label: str,
     actor_user_id: uuid.UUID,
 ) -> CameraTestOut:
-    """One connection attempt. The picture is returned, never stored. Audit has no address or login."""
+    """Take one picture, finding the stream path if none was given. The picture is returned, never stored.
+    Audit has no address or login."""
     camera = await get_camera(session, site_id, data.camera_id) if data.camera_id else None
     target = _target(camera, data)
     try:
-        result = await asyncio.to_thread(probe_fn, target, timeout_s)
+        paths, result = await asyncio.to_thread(_probe, target, timeout_s)
         out = CameraTestOut(
             ok=True,
             codec=result.codec,
             width=result.width,
             height=result.height,
             fps=result.fps,
+            sub_path=paths.sub if paths else None,
+            main_path=paths.main if paths else None,
             image_base64=base64.b64encode(result.jpeg).decode("ascii"),
         )
     except ProbeError as exc:

@@ -9,6 +9,7 @@ from sqlalchemy.exc import DBAPIError
 from backend.app.core.paging import PageParams
 from backend.app.modules.logs import service
 from backend.app.modules.logs.models import AuditLog
+from backend.app.modules.logs.schemas import AuditFilter
 from backend.tests.appclient import Env, run
 
 
@@ -20,7 +21,9 @@ def test_app_role_can_insert_and_read_but_not_update_or_delete(migrated_db: str)
             )
             await session.commit()
         async with env.factory() as session:
-            rows, total = await service.list_entries(session, PageParams(1, 10), action="test.add")
+            rows, total = await service.list_entries(
+                session, PageParams(1, 10), AuditFilter(action="test.add")
+            )
             assert total == 1
             assert rows[0].id == entry.id
         async with env.factory() as session:

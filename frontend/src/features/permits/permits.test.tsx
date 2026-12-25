@@ -1,7 +1,12 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { endedPermits, openPermits, openProblem, timeLeft, usedPercent, validUntil, zonesWithPermit, type Permit } from "./logic";
+import { OpenPermitForm } from "./open-form";
 import { PermitCard } from "./permits-screen";
+
+// Panels are drawn through a portal into the page. There is no page here, so draw them in place.
+vi.mock("react-dom", async (original) => ({ ...(await original<typeof import("react-dom")>()), createPortal: (node: unknown) => node }));
 
 const NOW = new Date("2026-12-22T10:00:00Z");
 const make = (over: Partial<Permit> = {}): Permit => ({
@@ -46,5 +51,19 @@ describe("permit lists", () => {
     const html = renderToStaticMarkup(<PermitCard permit={make()} canManage onClose={noop} now={NOW} />);
     for (const text of ["Tank 2", "Welding on tank 2", "Opened by akshat", "Close permit", "2 h 30 min left"]) expect(html).toContain(text);
     expect(renderToStaticMarkup(<PermitCard permit={make()} canManage={false} onClose={noop} />)).not.toContain("Close permit");
+  });
+});
+
+describe("open permit panel", () => {
+  it("shows the form in a dialog with zone, work and Open", () => {
+    vi.stubGlobal("document", {});
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <OpenPermitForm zones={[{ id: "z1", name: "Tank 2" }]} onDone={noop} />
+      </QueryClientProvider>,
+    );
+    vi.unstubAllGlobals();
+    expect(html).toContain('role="dialog"');
+    for (const text of ["Tank 2", "<form", "Open permit"]) expect(html).toContain(text);
   });
 });

@@ -146,6 +146,7 @@ class HealthReason(StrEnum):
     DARK = "dark"
     BLURRED = "blurred"
     MOVED = "moved"
+    SYSTEM_OFF = "system_off"  # Sampati was off and no saved video was checked (D53)
 
 
 class CameraHealth(_Frozen):

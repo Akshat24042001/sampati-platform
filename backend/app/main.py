@@ -15,6 +15,7 @@ from backend.app.core.logging import CorrelationMiddleware, configure_logging
 from backend.app.core.responses import ERROR_RESPONSES, Envelope, ok
 from backend.app.core.static_ui import mount_ui
 from backend.app.modules.access.router import router as auth_router
+from backend.app.modules.access.users_router import router as users_router
 from backend.app.modules.alerts.worker import AlertWorker
 from backend.app.modules.cameras.router import router as cameras_router
 from backend.app.modules.detection_view.router import router as detection_router
@@ -29,6 +30,7 @@ from backend.app.modules.ppe.router import router as ppe_router
 from backend.app.modules.rules.router import router as rules_router
 from backend.app.modules.settings.router import router as settings_router
 from backend.app.modules.today.router import router as today_router
+from backend.app.modules.today.router import rule_status_router
 from backend.app.modules.training.router import router as training_router
 from backend.app.modules.training.worker import TrainingCleanup
 from backend.app.modules.versions.router import router as versions_router
@@ -78,6 +80,7 @@ def create_app(live_database: str | None = None) -> FastAPI:
     app.add_middleware(CorrelationMiddleware)
     app.include_router(router, responses=ERROR_RESPONSES)
     app.include_router(auth_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(users_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(logs_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(settings_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(incidents_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
@@ -87,6 +90,7 @@ def create_app(live_database: str | None = None) -> FastAPI:
     app.include_router(live_video_router, prefix=API_PREFIX)
     app.include_router(rules_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(today_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
+    app.include_router(rule_status_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(zones_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(versions_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)
     app.include_router(ppe_router, prefix=API_PREFIX, responses=ERROR_RESPONSES)

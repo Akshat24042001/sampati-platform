@@ -132,10 +132,10 @@ class OnnxDetector:
 
     def _preprocess(self, image: NDArray[np.uint8]) -> NDArray[np.float32]:
         # Resize in float, like the PyTorch reference. Resizing uint8 first rounds pixels and shifts scores.
-        scaled = cv2.resize(
-            image.astype(np.float32) / 255.0, (self._size, self._size), interpolation=cv2.INTER_LINEAR
-        )
-        normal = (scaled - self._mean) / self._std
+        # Scaling to 0-1 after it gives the same values and works on far fewer pixels.
+        size = (self._size, self._size)
+        scaled = cv2.resize(image.astype(np.float32), size, interpolation=cv2.INTER_LINEAR)
+        normal = (scaled / np.float32(255) - self._mean) / self._std
         return np.ascontiguousarray(normal.transpose(2, 0, 1)[None], dtype=np.float32)
 
     def detect(self, image: NDArray[np.uint8]) -> list[Detection]:

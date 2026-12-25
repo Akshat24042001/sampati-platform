@@ -10,7 +10,7 @@ from collections.abc import Generator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from contracts.vision import CameraHealth, Track, ZoneCount, ZoneDef
+from contracts.vision import CameraHealth, HealthReason, Track, ZoneCount, ZoneDef
 from vision.detect.base import Detector
 from vision.health.checker import HealthChecker
 from vision.sources.base import Frame, VideoSource
@@ -85,6 +85,14 @@ class Pipeline:
             for counter in counters:
                 counter.observe(health.camera_id, now, None)
         return health, [counter.snapshot(now) for counter in counters]
+
+    def quiet(self, ts: datetime, reason: HealthReason | None) -> tuple[CameraHealth, list[ZoneCount]]:
+        """Catch-up: no frame is given. The scout saw nobody around ts, or could not see (`reason`)."""
+        health = self._health.assume(ts, reason)
+        self._tracker.reset()
+        for counter in self._counters:
+            counter.observe(health.camera_id, ts, [] if health.healthy else None)
+        return health, [counter.snapshot(ts) for counter in self._counters]
 
     def run(self) -> Generator[FrameResult]:
         """Open the source, yield one result per frame until it ends, then close it."""

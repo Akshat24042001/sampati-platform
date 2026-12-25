@@ -205,6 +205,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - Who: Sonnet
 
 ### P3-01 [x] Camera wizard
+- Added 24 December 2026 (D54): find cameras on the network, find the stream path, first login and empty site at start, `docs/NEW_SITE.md`.
 - Goal: Admin adds or edits a camera in steps: address and login, test (connect to the sub stream once, read codec, size and frame rate, grab one picture), privacy confirmation (no toilets, changing or rest areas; required, audited with user and time), save. Test failures get plain reasons: cannot reach the address, wrong login, wrong stream path, timed out, codec not supported. One test attempt per click, never guesses logins.
 - Files: `backend/app/modules/cameras/{router,service,probe}.py`, `frontend/src/features/cameras/*`, `frontend/src/app/cameras/*`, language file, tests with a fake probe
 - B: 4.2, 9. R: R41, R50
@@ -262,6 +263,11 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 - A-04 [x] After a save, show "Cameras are using this now" once vision reports the new version (closes P4-05). Who: Sonnet.
 - A-05 [x] Demo script in `docs/DEMO.md`: the three asks (no movement, restricted entry, safety kit), what to show, what to say about limits. Who: Opus.
 - A-06 [x] Zones are areas, meaning lives in rules (D51). Zones with an old purpose but no matching rule (Working, Office floor) need rules from the owner. Who: Opus.
+- A-07 [x] Details, forms and results open in a side panel or dialog, never under the list; phone rows stack; plainer corner text. Not seen in a browser. Who: Sonnet.
+- A-08 [x] Users screen: list, add, set role, reset password, switch off. Audit entry for each change. No one can lock themself out; the last Owner can never be removed. Owner and Admin only. Who: Sonnet.
+- A-09 [x] Change log screen on `GET /api/v1/logs/audit`, plain words, filter by person, type and dates. Owner and Admin (audit.view). Who: Sonnet.
+- A-10 [ ] Alert times: each alert stores when the condition began (start of the waiting time) and when it ended; the alert panel shows "from 14:02:10 to 14:05:40 (3 min 30 s)", or "still going". Reports use the real span. Who: Opus.
+- A-11 [ ] Picture strip: 3 to 5 blurred frames spread over the waiting time (start, middle, alert), shown in the alert panel. Same blur, storage and delete-after rules as the snapshot. No video (load on the PC and DPDP); the panel names the camera and time to replay on the recorder. Video clips stay a later, opt-in idea. Who: Opus.
 
 ### Phase B: alerts people can rely on
 - B-01 [ ] Escalation (P5-03 rest): if an alert of priority X is not marked "I'm on it" within N minutes, send it again to the next contact group; settings per priority. Who: Opus.
@@ -297,8 +303,8 @@ Then the Later phases below (catch-up, installer, backup, security).
 - P5-02 Telegram, email, WhatsApp Cloud API channels. R32 (Telegram done, D39; email and WhatsApp still open)
 - P5-03 Escalation, hourly cap, grouping, offline summary. R32, R33 (hourly cap, repeats instead of new alerts, clear-after and one Telegram summary done, D45; escalation and the offline summary still open)
 - P5-04 Incident review screen with keyboard keys and clips. R30 (basics done: list, status filter, paging, blurred snapshot, acknowledge, resolve, marks; keys and clips still open)
-- P5-06 Catch-up jobs: gap detection, local buffer then recorder source, replay engine at low rate, found-after-restart incidents, timer carry-over, clock correction. R56, R57, R59, R60
-- P5-07 Late findings summary alert and "Found after restart" on Today. R58
+- P5-06 [~] Catch-up jobs (D53): gap detection, two-pass check of the local buffer then the recorder, found-later alerts. Built, database tests pass. Real recorder measured and rehearsed, its clock corrected (R60). Open: a whole night on the real app, timer carry-over into live (R59). R56, R57, R59, R60
+- P5-07 [~] Late findings summary on Telegram and the "Found later" mark on Alerts (D53). Built, database tests pass. Open: a line on Today. R58
 - P5-09 SMS (USB GSM modem) and phone call channels. R63
 - P5-08 Unattended restart: service autostart, reconnect with growing waits, booting cameras Unknown. R61
 - P5-05 Gate: internet off 10 minutes, nothing lost or doubled. Then cut the Sampati box's power for 30 minutes during a staged event with the recorder on: after restart the event appears as found after restart, with one summary alert and no live duplicate. Then cut all power: gap shows "Power cut", no Empty alert. R33, R56 to R61

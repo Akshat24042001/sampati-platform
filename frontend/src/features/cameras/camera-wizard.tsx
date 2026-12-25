@@ -8,7 +8,8 @@ import { t, tf, type TextKey } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { AddressStep } from "./address-step";
-import { addressComplete, createBody, emptyForm, formOf, testRequest, updateBody } from "./form";
+import { addressComplete, createBody, emptyForm, formOf, testRequest, updateBody, withPaths } from "./form";
+import { FindCameras } from "./find-cameras";
 import { PrivacyStep } from "./privacy-step";
 import { runTest, useSaveCamera } from "./queries";
 import { TestStep } from "./test-step";
@@ -21,6 +22,7 @@ const STEPS: { id: WizardStep; label: TextKey }[] = [
 ];
 const NETWORK_REASON = "network";
 const UNKNOWN_REASON = "other";
+const UNPROCESSABLE = 422;
 
 export function Stepper({ current }: { current: WizardStep }) {
   const at = STEPS.findIndex((s) => s.id === current);
@@ -68,8 +70,13 @@ export function CameraWizard({ camera, onDone, onCancel }: Props) {
   async function onTest(): Promise<void> {
     setTest({ kind: "running" });
     const result = await runTest(testRequest(form, camera?.id ?? null));
-    if (!result.ok) return setTest({ kind: "failed", reason: NETWORK_REASON });
+    if (!result.ok) {
+      // The server's own sentence, such as an address that is not one, is more use than "no connection".
+      const refused = result.status === UNPROCESSABLE ? result.error : undefined;
+      return setTest({ kind: "failed", reason: NETWORK_REASON, message: refused });
+    }
     const data = result.data;
+    if (data.ok && data.sub_path) setForm((f) => withPaths(f, data));
     setTest(data.ok ? { kind: "ok", result: data } : { kind: "failed", reason: data.reason ?? UNKNOWN_REASON });
   }
 
@@ -123,6 +130,7 @@ export function CameraWizard({ camera, onDone, onCancel }: Props) {
       footer={footer}
     >
       <Stepper current={step} />
+      {step === "address" && !editing && <FindCameras chosen={form.host} onPick={(host) => onChange({ ...form, host })} />}
       {step === "address" && <AddressStep form={form} editing={editing} onChange={onChange} />}
       {step === "test" && <TestStep state={test} onTest={() => void onTest()} />}
       {step === "privacy" && <PrivacyStep checked={privacy} failed={save.isError} onChange={setPrivacy} />}

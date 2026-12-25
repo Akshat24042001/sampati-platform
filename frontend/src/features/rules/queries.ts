@@ -4,6 +4,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import type { components } from "@/lib/api-types";
 import { api, type ApiResult } from "@/lib/api";
 import type { RuleBody, Rule, RulesReply } from "./sentence";
+import { REFETCH_MS } from "@/features/today/queries";
 
 export type Version = components["schemas"]["VersionOut"];
 export type Changes = components["schemas"]["ChangesOut"];
@@ -34,6 +35,17 @@ export async function saveRule(id: string | null, body: RuleBody): Promise<Rule>
   if (id === null) return need(await api<Rule>("/rules", { method: "POST", body }));
   return need(await api<Rule>(`/rules/${id}`, { method: "PUT", body }));
 }
+
+export const switchRule = async (id: string, enabled: boolean): Promise<Rule> =>
+  need(await api<Rule>(`/rules/${id}/enabled`, { method: "PUT", body: { enabled } }));
+
+/** What each published rule is doing now. Asked again every few seconds, like the Today screen. */
+export const useRuleStates = () =>
+  useQuery({
+    queryKey: ["rules", "states"],
+    queryFn: async () => need(await api<components["schemas"]["RuleStateOut"][]>("/today/rules")),
+    refetchInterval: REFETCH_MS,
+  });
 
 export const deleteRule = async (id: string): Promise<void> => done(await api<null>(`/rules/${id}`, { method: "DELETE" }));
 export const publishDraft = async (note: string): Promise<Version> =>

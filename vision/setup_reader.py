@@ -13,14 +13,16 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import MetaData, Table, func, select
+from sqlalchemy import MetaData, Table, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from contracts.rules import RuleDef
 from contracts.vision import Point, ZoneDef, read_kind
+from vision.catchup.plan import CatchupConfig
 from vision.health.checker import HealthConfig
 from vision.measures.still_watch import StillConfig
 from vision.rules.defaults import fill_limits
+from vision.strip import DEFAULT_STRIP_FRAMES, DEFAULT_STRIP_WIDTH, StripConfig
 from vision.zones.limits import apply_rule_limits
 
 log = logging.getLogger(__name__)
@@ -59,6 +61,8 @@ DEFAULT_STILL_WINDOW = 4.0  # still.window_seconds
 DEFAULT_STILL_LIMIT = 0.05  # still.move_limit
 DEFAULT_KEEP_LOST = 2.0  # track.keep_lost_seconds
 DEFAULT_POLL_SECONDS = 5.0  # vision.config_poll_seconds
+KEY_STRIP_FRAMES = "incident.strip_frames"
+KEY_STRIP_WIDTH = "incident.strip_max_width"
 DEFAULT_CONNECT_SECONDS = 10.0
 KEY_COOLDOWN = "rules.cooldown_minutes"
 KEY_CLEAR_AFTER = "rules.clear_after_seconds"
@@ -78,6 +82,14 @@ HEALTH_KEYS = {
     "health.moved_level": "moved_level",
     "health.moved_seconds": "moved_seconds",
     "health.recover_seconds": "recover_seconds",
+}
+# Catch-up after Sampati was off (D53): registry key -> CatchupConfig field, same defaults.
+CATCHUP_KEYS = {
+    "recovery.enabled": "enabled",
+    "recovery.min_gap_seconds": "min_gap_seconds",
+    "recovery.max_catchup_hours": "max_hours",
+    "recovery.load_percent": "load_percent",
+    "recovery.margin_seconds": "margin_seconds",
 }
 SETTING_KEYS = (
     KEY_CHECKS,
@@ -100,7 +112,10 @@ SETTING_KEYS = (
     KEY_KEEP_LOST,
     KEY_COOLDOWN,
     KEY_CLEAR_AFTER,
+    KEY_STRIP_FRAMES,
+    KEY_STRIP_WIDTH,
     *HEALTH_KEYS,
+    *CATCHUP_KEYS,
 )
 SETUP_TABLES = (
     "sites",
@@ -164,6 +179,9 @@ class CameraSetup:
     still: StillConfig = field(
         default_factory=lambda: StillConfig(DEFAULT_STILL_WINDOW, DEFAULT_STILL_LIMIT, DEFAULT_KEEP_LOST)
     )
+    strip: StripConfig = field(default_factory=StripConfig)
+    host: str | None = None  # finds the camera's channel on the recorder (D53)
+    stream_path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -177,6 +195,13 @@ class Setup:
     poll_seconds: float = DEFAULT_POLL_SECONDS
     zone_hold: dict[str, float] = field(default_factory=dict)
     timezone: str = DEFAULT_TIMEZONE
+    catchup: CatchupConfig = field(default_factory=CatchupConfig)
+
+
+def catchup_config(settings: Sequence[SettingRow]) -> CatchupConfig:
+    base = CatchupConfig()
+    values = {name: pick_setting(settings, key, getattr(base, name)) for key, name in CATCHUP_KEYS.items()}
+    return replace(base, **values)
 
 
 def health_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> HealthConfig:
@@ -279,12 +304,25 @@ class SetupReader:
     async def open_permit_zones(self, site_id: uuid.UUID, now: datetime) -> frozenset[str]:
         """Zone keys with a permit to work open right now (a cheap look, for the poll, D43).
 
-        Open means not closed and not past its end time, so expiry needs no job.
+        Open means not closed and not past its end time, so expiry needs no job. When it was opened is not
+        compared: the database clock may be a little ahead, and a fresh permit must count at once.
         """
         permits = self._tables["permits"]
-        query = select(permits.c.zone_key).where(
-            permits.c.site_id == site_id, permits.c.closed_at.is_(None), permits.c.valid_until > now
+        return await self._permit_zones(site_id, permits.c.closed_at.is_(None), permits.c.valid_until > now)
+
+    async def permit_zones_at(self, site_id: uuid.UUID, moment: datetime) -> frozenset[str]:
+        """Zone keys whose permit was open at a moment in the past, for the catch-up (D53)."""
+        permits = self._tables["permits"]
+        return await self._permit_zones(
+            site_id,
+            permits.c.opened_at <= moment,
+            or_(permits.c.closed_at.is_(None), permits.c.closed_at > moment),
+            permits.c.valid_until > moment,
         )
+
+    async def _permit_zones(self, site_id: uuid.UUID, *where: Any) -> frozenset[str]:
+        permits = self._tables["permits"]
+        query = select(permits.c.zone_key).where(permits.c.site_id == site_id, *where)
         async with self._engine.connect() as conn:
             rows = (await conn.execute(query)).all()
         return frozenset(str(r.zone_key) for r in rows)
@@ -368,6 +406,12 @@ def build_setup(
             detection_quality=int(pick_setting(settings, KEY_QUALITY, DEFAULT_QUALITY, c.id)),
             detection_max_width=int(pick_setting(settings, KEY_WIDTH, DEFAULT_WIDTH, c.id)),
             still=still_config(settings, c.id),
+            strip=StripConfig(
+                int(pick_setting(settings, KEY_STRIP_FRAMES, DEFAULT_STRIP_FRAMES, c.id)),
+                int(pick_setting(settings, KEY_STRIP_WIDTH, DEFAULT_STRIP_WIDTH, c.id)),
+            ),
+            host=getattr(c, "host", None),
+            stream_path=getattr(c, "sub_path", None),
         )
         for c in cam_rows
     ]
@@ -405,4 +449,15 @@ def build_setup(
         float(pick_setting(settings, KEY_COOLDOWN, DEFAULT_COOLDOWN_MINUTES)),
         float(pick_setting(settings, KEY_CLEAR_AFTER, DEFAULT_CLEAR_AFTER_SECONDS)),
     )
-    return Setup(site_id, number, cameras, apply_rule_limits(zones, rules), smoothing, rules, poll, hold)
+    limited = apply_rule_limits(zones, rules)
+    return Setup(
+        site_id,
+        number,
+        cameras,
+        limited,
+        smoothing,
+        rules,
+        poll,
+        hold,
+        catchup=catchup_config(settings),
+    )

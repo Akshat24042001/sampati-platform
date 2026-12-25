@@ -4,6 +4,9 @@ Alert limits (D45): once a rule has fired, its episode ends only after the condi
 for `clear_after_seconds`, so a short flicker never opens a second incident. A new episode inside the
 quiet time (`cooldown_seconds`) or over `max_per_hour` new incidents in the last hour comes out as a
 repeat: it is counted on the last incident, not opened as a new one.
+
+Condition times (A-10): a fired episode reports once when its condition ended, either when it turned
+false (the start of the clear time) or when the camera went Unknown. A gap never counts as going on.
 """
 
 from __future__ import annotations
@@ -14,6 +17,9 @@ from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta, tzinfo
+from typing import Any
+
+from pydantic import TypeAdapter
 
 from contracts.rules import Compare, Firing, RuleDef
 from vision.clock import Clock
@@ -25,6 +31,8 @@ log = logging.getLogger(__name__)
 # Old schedule names, both mean always. Time windows are `RuleDef.window` (D42).
 SUPPORTED_SCHEDULES = frozenset({"always", "every_shift"})
 CAP_PERIOD = timedelta(hours=1)  # `max_per_hour` counts new incidents in this rolling period
+END_CLEARED = "cleared"  # the condition stopped being true, or the rule turned off
+END_UNKNOWN = "unknown"  # the camera could not see, so nothing is known after this time
 
 _OPS: dict[Compare, Callable[[float, float], bool]] = {
     Compare.LT: operator.lt,
@@ -44,6 +52,31 @@ class _State:
     # The last new incident (repeats not counted) and the new incidents of the last hour.
     last_fired_at: datetime | None = None
     fired_times: deque[datetime] = field(default_factory=deque)
+    # The end of the fired episode's condition was already reported.
+    end_sent: bool = False
+
+
+_STATE = TypeAdapter(_State)
+
+
+@dataclass(frozen=True, slots=True)
+class ConditionEnd:
+    """When a fired rule's condition stopped, and why: `cleared` or `unknown`."""
+
+    rule_id: str
+    subject_id: str
+    ended_at: datetime
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class Waiting:
+    """A rule whose condition holds and whose wait time is still running."""
+
+    rule_id: str
+    subject_id: str
+    since: datetime
+    wait_seconds: float
 
 
 def validate_rule(rule: RuleDef) -> None:
@@ -60,6 +93,7 @@ class RuleEngine:
         self._permits: frozenset[str] = frozenset()
         self._rules: tuple[RuleDef, ...] = ()
         self._state: dict[tuple[str, str], _State] = {}
+        self._ends: list[ConditionEnd] = []
         self.replace_rules(rules)
 
     def set_timezone(self, tz: tzinfo) -> None:
@@ -76,7 +110,7 @@ class RuleEngine:
         An off rule behaves as if its condition became false: the episode ends and an open
         incident resolves the normal way.
         """
-        if not in_window(rule.window, now.astimezone(self._tz)):
+        if not rule.enabled or not in_window(rule.window, now.astimezone(self._tz)):
             return False
         if rule.permit == "with":
             return subject in self._permits
@@ -96,6 +130,47 @@ class RuleEngine:
         self._state = {k: v for k, v in self._state.items() if k[0] in keep}
         self._rules = tuple(rules)
 
+    def take_ends(self) -> list[ConditionEnd]:
+        """Condition ends found since the last call, each reported once per fired episode."""
+        ends, self._ends = self._ends, []
+        return ends
+
+    def waiting(self) -> list[Waiting]:
+        """Rules whose wait time is running now (not fired yet), for the picture strip (A-11)."""
+        rules = {r.rule_id: r for r in self._rules}
+        return [
+            Waiting(key[0], key[1], st.condition_since, rules[key[0]].for_seconds)
+            for key, st in self._state.items()
+            if st.condition_since is not None and not st.fired_in_episode and key[0] in rules
+        ]
+
+    def dump_state(self) -> list[dict[str, Any]]:
+        """What each rule remembers, as plain JSON, so a catch-up can carry on from here later (D53)."""
+        version = {r.rule_id: r.version for r in self._rules}
+        return [
+            {
+                "rule": key[0],
+                "subject": key[1],
+                "version": version[key[0]],
+                "state": _STATE.dump_python(st, mode="json"),
+            }
+            for key, st in self._state.items()
+            if key[0] in version
+        ]
+
+    def load_state(self, saved: Iterable[dict[str, Any]]) -> set[tuple[str, str]]:
+        """Take back a dumped state. A rule that changed since starts afresh. Returns what is going on."""
+        version = {r.rule_id: r.version for r in self._rules}
+        for item in saved:
+            if version.get(item["rule"]) == item["version"]:
+                self._state[(item["rule"], item["subject"])] = _STATE.validate_python(item["state"])
+        return {key for key, st in self._state.items() if st.fired_in_episode}
+
+    def _report_end(self, rule: RuleDef, subject: str, st: _State, at: datetime, reason: str) -> None:
+        if st.fired_in_episode and not st.end_sent:
+            st.end_sent = True
+            self._ends.append(ConditionEnd(rule.rule_id, subject, at, reason))
+
     def evaluate(self, inp: MeasureInput) -> list[Firing]:
         now = self._clock.now()
         out: list[Firing] = []
@@ -103,7 +178,7 @@ class RuleEngine:
             measure = get_measure(rule.measure)
             for subject in measure.subjects(rule):
                 if not self.is_on(rule, subject, now):
-                    self._end(rule, subject)
+                    self._end(rule, subject, now)
                     continue
                 value = measure.value(rule, subject, inp)
                 firing = self._step(rule, subject, value, now)
@@ -141,12 +216,14 @@ class RuleEngine:
         wait = rule.clear_after_seconds or 0
         return wait == 0 or (st.false_since is not None and (now - st.false_since).total_seconds() >= wait)
 
-    def _end(self, rule: RuleDef, subject: str) -> None:
+    def _end(self, rule: RuleDef, subject: str, now: datetime) -> None:
         st = self._state.get((rule.rule_id, subject))
         if st is not None:
+            self._report_end(rule, subject, st, st.false_since or now, END_CLEARED)
             st.condition_since = None
             st.fired_in_episode = False
             st.false_since = None
+            st.end_sent = False
 
     def _falling(self, rule: RuleDef, subject: str, st: _State, now: datetime) -> None:
         """The condition is false. Before firing the timer restarts; after, it must stay false a while."""
@@ -156,7 +233,7 @@ class RuleEngine:
         if st.false_since is None:
             st.false_since = now
         if self._over(rule, st, now):
-            self._end(rule, subject)
+            self._end(rule, subject, now)
 
     def _held(self, rule: RuleDef, st: _State, now: datetime) -> bool:
         """True when a new incident now would be inside the quiet time or over the hourly cap."""
@@ -172,6 +249,10 @@ class RuleEngine:
         if value is None:  # Unknown: a waiting timer restarts, a fired episode is kept as it is
             if not st.fired_in_episode:
                 st.condition_since = None
+            if st.false_since is not None:  # it had already stopped before the camera lost sight
+                self._report_end(rule, subject, st, st.false_since, END_CLEARED)
+            else:
+                self._report_end(rule, subject, st, now, END_UNKNOWN)
             return None
         if not _OPS[rule.compare](value, rule.value):
             self._falling(rule, subject, st, now)

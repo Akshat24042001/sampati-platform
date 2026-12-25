@@ -10,6 +10,7 @@ import {
   FileCheck,
   GraduationCap,
   HardHat,
+  History,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -17,9 +18,11 @@ import {
   MonitorPlay,
   Settings,
   Shapes,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { AuthGuard } from "@/components/auth-guard";
+import { Brand } from "@/components/brand";
 import { ConfirmBox, Notices } from "@/components/notices";
 import { CameraSync } from "@/features/versions/camera-sync";
 import { AlertToasts, useOpenCount } from "@/features/alerts/alert-toasts";
@@ -48,6 +51,8 @@ const NAV: NavItem[] = [
   { href: "/permits/", label: "nav.permits", icon: FileCheck },
   { href: "/ppe/", label: "nav.ppe", icon: HardHat },
   { href: "/training/", label: "nav.training", icon: GraduationCap, permission: "training.manage" },
+  { href: "/users/", label: "nav.users", icon: Users, permission: "users.manage" },
+  { href: "/changes/", label: "nav.changes", icon: History, permission: "audit.view" },
   { href: "/settings/", label: "nav.settings", icon: Settings },
 ];
 
@@ -67,15 +72,6 @@ function Badge({ count }: { count: number }) {
   return (
     <span className="ml-auto min-w-5 rounded-full bg-bad px-1.5 text-center text-xs font-bold leading-5 text-white">
       {count > BADGE_MAX ? `${BADGE_MAX}+` : count}
-    </span>
-  );
-}
-
-function Brand() {
-  return (
-    <span className="flex items-center gap-2.5">
-      <span aria-hidden className="flex size-8 items-center justify-center rounded-lg bg-nav-accent text-[15px] font-bold text-on-short">S</span>
-      <b className="text-[18px] font-semibold tracking-tight text-white">{t("app.name")}</b>
     </span>
   );
 }
@@ -109,7 +105,7 @@ function Shell({ children }: { children: ReactNode }) {
     <>
       <div className="grid min-h-screen grid-cols-1 content-start md:grid-cols-[var(--spacing-nav)_1fr]">
         <nav aria-label={t("nav.label")} className="sticky top-0 hidden h-screen flex-col gap-1 bg-nav px-3 py-5 text-nav-text md:flex">
-          <div className="px-2 pb-6"><Brand /></div>
+          <div className="px-2 pb-6"><Brand className="text-white" /></div>
           {NAV.filter(shown).map((item) => {
             const on = isActive(path, item.href);
             const Icon = item.icon;
@@ -139,7 +135,7 @@ function Shell({ children }: { children: ReactNode }) {
           </button>
         </nav>
         <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between bg-nav px-4 md:hidden">
-          <Brand />
+          <Brand className="text-white" />
           <Link href={INCIDENTS} aria-label={t("nav.incidents")} className="relative -mr-2 flex size-11 items-center justify-center text-white">
             <Bell aria-hidden className="size-5" />
             {open > 0 && <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-bad px-1 text-center text-[10px] font-bold leading-4">{open}</span>}

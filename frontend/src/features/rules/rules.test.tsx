@@ -2,6 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { valueText } from "./changes";
 import { ChangeList } from "./change-list";
+import { RuleActions } from "./rule-actions";
+import { isOn, shown, StatusBadge, summaryText } from "./rule-status";
 import { RuleBuilder } from "./rule-builder";
 import { applyTemplate, bodyOf, comparesFor, durationText, emptyForm, formOf, fullSentence, measureChange, problem, sentence, STILL_MEASURE, type Rule, type RuleForm } from "./sentence";
 import { limitDefaults, limitsOf, STILL_VALUES } from "./limits";
@@ -83,7 +85,7 @@ describe("sentence builder", () => {
   });
   it("reads a saved rule back into the sentence", () => {
     const rule: Rule = {
-      rule_key: "r1", name: "Boiler", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
+      enabled: true, rule_key: "r1", name: "Boiler", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
       compare: "lt", value: 1, for_seconds: 180, severity: "medium", cooldown_seconds: 60, permit: "any",
     };
     expect(formOf(rule)).toMatchObject({ id: "r1", duration: "3", unit: "min", value: "1" });
@@ -150,7 +152,7 @@ describe("safety kit rule", () => {
   });
   it("reads saved items back", () => {
     const rule: Rule = {
-      rule_key: "r2", name: "Helmets", measure: "people_missing_ppe", zone_ids: ["z1"], camera_ids: [], items: ["h"],
+      enabled: true, rule_key: "r2", name: "Helmets", measure: "people_missing_ppe", zone_ids: ["z1"], camera_ids: [], items: ["h"],
       compare: "gt", value: 0, for_seconds: 10, severity: "high", cooldown_seconds: 600, permit: "any",
     };
     expect(formOf(rule)).toMatchObject({ measure: "people_missing_ppe", items: ["h"] });
@@ -187,7 +189,7 @@ describe("exactly, time windows and permits", () => {
   });
   it("reads a saved window and permit back", () => {
     const rule: Rule = {
-      rule_key: "r3", name: "Night", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
+      enabled: true, rule_key: "r3", name: "Night", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
       compare: "eq", value: 1, for_seconds: 30, severity: "high", cooldown_seconds: 600, permit: "with",
       window: { days: [0], start: "22:00", end: "06:00" },
     };
@@ -243,5 +245,37 @@ describe("alert limits and how still counts", () => {
     expect(l).toEqual({ cooldown: "10", clearAfter: "", maxPerHour: "3", still: { preset: "loose", window: "3", limit: "0.08" } });
     expect(limitDefaults([{ key: "rules.cooldown_minutes", value: 45 } as Setting]).cooldownMinutes).toBe(45);
     expect(limitDefaults(undefined)).toEqual({ cooldownMinutes: 30, clearAfterSeconds: 60 });
+  });
+});
+
+describe("delete from the list", () => {
+  const html = (blocked: boolean): string => renderToStaticMarkup(<RuleActions name="Store watch" blocked={blocked} busy={false} onEdit={noop} onDelete={noop} />);
+  it("offers edit and delete on each rule", () => {
+    expect(html(false)).toContain('aria-label="Delete rule Store watch"');
+    expect(html(false)).not.toContain('disabled=""');
+  });
+  it("cannot delete while changes are waiting", () => {
+    expect(html(true)).toContain('disabled=""');
+  });
+});
+
+describe("rule status and the on/off switch", () => {
+  const rules = [{ name: "a" }, { name: "b", enabled: false }, { name: "c", enabled: true }];
+  it("counts a rule saved before the switch existed as on", () => {
+    expect(isOn({})).toBe(true);
+    expect(shown(rules, "on").map((r) => r.name)).toEqual(["a", "c"]);
+    expect(shown(rules, "off").map((r) => r.name)).toEqual(["b"]);
+    expect(shown(rules, "all")).toHaveLength(3);
+  });
+  it("says what each rule is doing in words", () => {
+    expect(renderToStaticMarkup(<StatusBadge state="watching" />)).toContain("Watching now");
+    expect(renderToStaticMarkup(<StatusBadge state="cannot_see" />)).toContain("see, check the camera");
+  });
+  it("sums up the list and leaves out empty groups", () => {
+    expect(summaryText(["watching", "watching", "outside_hours", "off"])).toBe("2 watching now, 1 paused, 1 turned off");
+    expect(summaryText([])).toBe("");
+  });
+  it("shows the switch change in plain words", () => {
+    expect(valueText("enabled", false)).toBe("Off");
   });
 });

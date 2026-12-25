@@ -64,7 +64,7 @@ export function PermitsScreen() {
 
   const columns: Column<Permit>[] = [
     { key: "zone", header: t("permits.zone"), cell: zoneOf, sortValue: zoneOf },
-    { key: "work", header: t("permits.work"), cell: (p) => p.work },
+    { key: "work", stack: true, header: t("permits.work"), cell: (p) => p.work },
     { key: "by", header: t("permits.issuedBy"), cell: (p) => p.issued_by, hideOnPhone: true },
     { key: "opened", header: t("permits.openedAt"), cell: (p) => clockOn(p.opened_at), sortValue: (p) => p.opened_at },
     { key: "ended", header: t("permits.endedAt"), cell: (p) => clockOn(p.closed_at ?? p.valid_until) },
@@ -77,7 +77,7 @@ export function PermitsScreen() {
         title={t("permits.title")}
         sub={<span className="inline-flex items-center gap-2">{t("permits.sub")} <Info text={t("permits.help")} /></span>}
         actions={
-          canManage && !opening ? (
+          canManage ? (
             <Button variant="primary" onClick={() => setOpening(true)}>
               <Plus className="mr-1.5 size-4" aria-hidden />
               {t("permits.openNew")}

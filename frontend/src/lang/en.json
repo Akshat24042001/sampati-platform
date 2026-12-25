@@ -20,7 +20,6 @@
     "thrown": "Changes thrown away",
     "applyNote": "Applied earlier changes",
     "details": "See details",
-    "hideDetails": "Hide details",
     "undone": "Change undone",
     "undoNote": "Undo of {note}",
     "ruleUsesZone": "The rule {rule} uses this zone. Change or delete that rule first."
@@ -40,7 +39,138 @@
     "ppe": "Safety kit",
     "permits": "Permits",
     "reports": "Reports",
-    "training": "Training"
+    "training": "Training",
+    "users": "People",
+    "changes": "Change log"
+  },
+  "changes": {
+    "title": "Change log",
+    "sub": "Who did what, and when. Newest first.",
+    "person": "Person",
+    "everyone": "Everyone",
+    "typeFilter": "Type",
+    "allTypes": "All types",
+    "loading": "Loading the change log",
+    "loadFailed": "Could not load the change log.",
+    "retry": "Try again",
+    "empty": "No changes found",
+    "emptySub": "Try other dates, or another person or type.",
+    "reason": "Reason",
+    "noDetails": "There are no more details for this entry.",
+    "to": "changed to",
+    "none": "none",
+    "yes": "Yes",
+    "no": "No",
+    "hidden": "hidden",
+    "points": "points",
+    "system": "Sampati",
+    "didOther": "did",
+    "type": {
+      "rule": "Rules",
+      "zone": "Zones",
+      "camera": "Cameras",
+      "config_version": "Publishing and versions",
+      "setting": "Settings",
+      "user": "People",
+      "session": "Sign ins",
+      "incident": "Alerts",
+      "alert_job": "Alert messages",
+      "permit": "Permits",
+      "ppe_item": "Safety kit items",
+      "ppe_test": "Safety kit tests",
+      "training_collection": "Training collections",
+      "training_sample": "Training pictures",
+      "training_check": "Training checks"
+    },
+    "action": {
+      "auth": {
+        "login": "signed in",
+        "login_failed": "had a failed sign in",
+        "logout": "signed out",
+        "refresh_reuse": "was signed out after a reused sign in",
+        "session_create": "renewed a sign in",
+        "session_revoke": "ended an old sign in"
+      },
+      "alert_job": {
+        "create": "queued an alert message",
+        "sent": "sent an alert message",
+        "failed": "could not send an alert message",
+        "held": "held back an alert message",
+        "summarized": "summarised an alert message",
+        "pending": "is retrying an alert message"
+      },
+      "camera": {
+        "create": "added camera",
+        "update": "changed camera",
+        "delete": "removed camera",
+        "enable": "switched on a camera",
+        "disable": "switched off a camera",
+        "test": "tested a camera",
+        "privacy_confirm": "confirmed privacy for a camera",
+        "update_login": "changed the login of a camera",
+        "update_stream": "changed the video address of a camera"
+      },
+      "incident": {
+        "acknowledge": "took on an alert",
+        "mark": "marked an alert",
+        "resolve": "closed an alert"
+      },
+      "permit": {
+        "open": "opened a permit",
+        "close": "closed a permit"
+      },
+      "ppe_item": {
+        "create": "added safety kit item",
+        "update": "changed safety kit item"
+      },
+      "ppe_test": {
+        "create": "ran a safety kit test"
+      },
+      "rule": {
+        "create": "added rule",
+        "update": "changed rule",
+        "delete": "removed rule"
+      },
+      "setting": {
+        "set": "changed setting",
+        "reset": "reset setting"
+      },
+      "training": {
+        "export": "exported training pictures"
+      },
+      "training_label": {
+        "set": "marked a training picture"
+      },
+      "training_check": {
+        "create": "ran a training check"
+      },
+      "training_collection": {
+        "create": "started a training collection",
+        "stop": "stopped a training collection"
+      },
+      "training_sample": {
+        "cleanup": "cleared old training pictures",
+        "upload": "uploaded a training picture",
+        "view": "viewed a training picture"
+      },
+      "user": {
+        "create": "added person",
+        "update": "changed person",
+        "password_reset": "set a new password for"
+      },
+      "version": {
+        "copy_zones": "copied zones",
+        "create": "started a new version",
+        "discard": "threw away waiting changes",
+        "publish": "published changes",
+        "restore": "restored an earlier version"
+      },
+      "zone": {
+        "create": "added zone",
+        "update": "changed zone",
+        "delete": "removed zone"
+      }
+    }
   },
   "training": {
     "title": "Training pictures",
@@ -146,7 +276,7 @@
     "problems": {
       "loading": "Loading open alerts",
       "emptyTitle": "No open alerts",
-      "emptyNext": "Zones are being watched. This list fills in when a rule fires.",
+      "emptyNext": "This list fills in when a rule fires.",
       "error": "Could not load open alerts. Check the connection and try again.",
       "retry": "Try again",
       "acknowledge": "I'm on it",
@@ -263,6 +393,7 @@
     "greetSub": "{greeting} Here is what needs you and how every zone is doing."
   },
   "incidents": {
+    "enlarge": "Make the picture larger",
     "title": "Alerts",
     "loading": "Loading",
     "error": "Could not load.",
@@ -312,7 +443,9 @@
     "doneAcknowledge": "Marked as on it",
     "doneResolve": "Alert resolved",
     "doneMark": "Marked as {mark}",
-    "repeats": "\u00d7{n}",
+    "foundLate": "Found later",
+    "foundLateHelp": "Sampati was off when this happened. It was found afterwards in saved video. The time shown is when it really happened.",
+    "repeats": "×{n}",
     "repeatsHelp": "Happened {n} more times, Telegram was not sent again",
     "search": "Search by zone or rule",
     "searchLabel": "Search all alerts by zone or rule name",
@@ -346,15 +479,46 @@
     "expert": "Expert settings",
     "expertCount": "{count} more, rarely needed",
     "choices": {
-      "camera_source": { "direct": "Straight from the camera", "recorder": "Through the recorder" },
-      "camera_detection_stream": { "sub": "Small stream (faster)", "main": "Main stream (sharper)" },
-      "live_stream": { "sub": "Small stream (faster)", "main": "Main stream (sharper)" },
-      "detect_model": { "nano": "Nano (fastest)", "small": "Small", "medium": "Medium", "large": "Large (most exact)" },
-      "detect_runtime": { "auto": "Pick automatically", "nvidia": "NVIDIA graphics card", "intel": "Intel", "cpu": "Processor only" },
-      "detect_batch_cameras": { "auto": "Automatic", "off": "One at a time" },
-      "zone_type": { "watch": "Watch", "ignore": "Ignore" },
-      "zone_count_by": { "feet": "Feet", "body": "Whole body" },
-      "count_partly_seen": { "use_other": "Use the other camera", "unknown": "Show Can't see" }
+      "camera_source": {
+        "direct": "Straight from the camera",
+        "recorder": "Through the recorder"
+      },
+      "camera_detection_stream": {
+        "sub": "Small stream (faster)",
+        "main": "Main stream (sharper)"
+      },
+      "live_stream": {
+        "sub": "Small stream (faster)",
+        "main": "Main stream (sharper)"
+      },
+      "detect_model": {
+        "nano": "Nano (fastest)",
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large (most exact)"
+      },
+      "detect_runtime": {
+        "auto": "Pick automatically",
+        "nvidia": "NVIDIA graphics card",
+        "intel": "Intel",
+        "cpu": "Processor only"
+      },
+      "detect_batch_cameras": {
+        "auto": "Automatic",
+        "off": "One at a time"
+      },
+      "zone_type": {
+        "watch": "Watch",
+        "ignore": "Ignore"
+      },
+      "zone_count_by": {
+        "feet": "Feet",
+        "body": "Whole body"
+      },
+      "count_partly_seen": {
+        "use_other": "Use the other camera",
+        "unknown": "Show Can't see"
+      }
     },
     "sections": {
       "cameras": "Cameras",
@@ -457,9 +621,9 @@
       "hostHelp": "The camera's address on your network.",
       "port": "Port",
       "subPath": "Sub stream path",
-      "subPathHelp": "The path of the lighter stream, for example /Streaming/Channels/102.",
+      "subPathHelp": "The path of the lighter stream. Leave it empty and Sampati finds it when you test. On a recorder this finds only the first camera. For the others type the path, for example /Streaming/Channels/202 for the second one.",
       "mainPath": "Main stream path",
-      "mainPathHelp": "The path of the sharper stream. Leave it empty if the camera has only one stream.",
+      "mainPathHelp": "The path of the sharper stream. Leave it empty and Sampati fills it in when it can.",
       "portHelp": "Most cameras use 554. Change it only if your installer set another.",
       "username": "Username",
       "password": "Password",
@@ -468,7 +632,7 @@
     },
     "test": {
       "title": "Test the camera",
-      "intro": "Sampati connects once to the sub stream and takes one picture. Nothing is saved.",
+      "intro": "Sampati connects and takes one picture. This can take up to a minute if it has to find the stream. Nothing is saved.",
       "run": "Test connection",
       "again": "Test again",
       "running": "Testing",
@@ -487,7 +651,8 @@
         "wrong_path": "The camera answered, but not on that stream path. Check the sub stream path.",
         "timed_out": "The camera did not answer in time.",
         "codec_unsupported": "The camera sends a video format Sampati cannot read. Use H.264 or H.265.",
-        "other": "The test did not work. Check the details and try again."
+        "other": "The test did not work. Check the details and try again.",
+        "other_network": "This computer is not on the same network as that camera. Connect it to the camera network, or check the address."
       },
       "sizeValue": "{width} by {height}"
     },
@@ -504,6 +669,15 @@
       "cantSee": "Can't see",
       "off": "Off",
       "none": "No zone yet"
+    },
+    "find": {
+      "run": "Find cameras on this network",
+      "running": "Looking, about 5 seconds",
+      "some": "{n} found. Pick one to fill in its address.",
+      "none": "No cameras answered. Check that this computer is on the same network as the cameras, or type the address below.",
+      "noName": "Camera or recorder",
+      "added": "Already added",
+      "failed": "The search did not work. Try again, or type the address below."
     }
   },
   "live": {
@@ -600,7 +774,8 @@
     "cameraOff": "Camera is off",
     "noPicture": "No picture",
     "pictureLoading": "Getting the camera picture",
-    "drawToolbar": "Click corner {n} · {count} of at least {min}",
+    "drawToolbar": "Corner {n}. Add at least {min}, then Finish.",
+    "drawEnough": "{count} corners. Finish or add more.",
     "drawClose": "Tap the first corner or press Finish to close the shape. Esc cancels.",
     "changeShape": "Change shape",
     "name": "Name",
@@ -647,6 +822,35 @@
     "saved": "Rule {name} saved",
     "deleted": "Rule {name} deleted",
     "deleteSure": "Delete rule {name}?",
+    "deleteNamed": "Delete rule {name}",
+    "on": "On",
+    "off": "Off",
+    "switchLabel": "Rule {name} on or off",
+    "turnedOn": "Rule {name} turned on",
+    "turnedOff": "Rule {name} turned off",
+    "state": {
+      "watching": "Watching now",
+      "alerting": "Alert open",
+      "cannot_see": "Can't see, check the camera",
+      "outside_hours": "Paused, outside its hours",
+      "permit_open": "Paused, a permit is open",
+      "no_permit": "Paused, no permit is open",
+      "off": "Turned off"
+    },
+    "summary": {
+      "alerting": "{n} with an open alert",
+      "watching": "{n} watching now",
+      "cannotSee": "{n} can't see",
+      "paused": "{n} paused",
+      "off": "{n} turned off"
+    },
+    "show": {
+      "label": "Show rules",
+      "all": "All",
+      "on": "On",
+      "off": "Off",
+      "nothing": "No rules in this list."
+    },
     "deleteBody": "Alerts from this rule stop at once. You can undo it right after.",
     "help": "A rule watches a zone and raises an alert when something is wrong for too long.",
     "none": "No rules yet. Add one, or start from a template.",
@@ -802,7 +1006,8 @@
       "max_per_hour": "At most per hour",
       "still": "How still counts",
       "window": "When it is on",
-      "permit": "Permit to work"
+      "permit": "Permit to work",
+      "enabled": "Rule"
     },
     "noLimit": "No limit",
     "corners": "{n} corners",
@@ -1103,6 +1308,59 @@
       "people": "People on average",
       "state": "State",
       "share": "Share"
+    }
+  },
+  "users": {
+    "title": "People",
+    "sub": "Who can sign in to Sampati, and what they can do.",
+    "add": "Add person",
+    "addSub": "Choose a username and a password, then tell the person both.",
+    "editTitle": "Change {name}",
+    "name": "Username",
+    "nameHelp": "Small letters. The person types this to sign in.",
+    "role": "Role",
+    "password": "Password",
+    "newPassword": "New password",
+    "passwordHelp": "At least {count} characters. Tell it to the person yourself.",
+    "showPassword": "Show password",
+    "setPassword": "Set new password",
+    "passwordSet": "New password set for {name}",
+    "passwordSelf": "Setting your own new password signs you out.",
+    "passwordOthers": "The person is signed out and has to use the new password.",
+    "canSignIn": "This person can sign in",
+    "status": "Status",
+    "on": "Can sign in",
+    "off": "Switched off",
+    "lastSignIn": "Last sign-in",
+    "never": "Never",
+    "you": "You",
+    "change": "Change",
+    "save": "Save",
+    "added": "{name} added",
+    "offTitle": "Switch off {name}?",
+    "offBody": "They are signed out at once and cannot sign in until you switch them on again.",
+    "offConfirm": "Switch off",
+    "loadFailed": "Could not load the list of people.",
+    "retry": "Try again",
+    "needName": "Type a username.",
+    "needPassword": "Type a password of at least {count} characters.",
+    "onlyOwner": "Only an Owner can change an Owner.",
+    "lastOwner": "There must always be one Owner.",
+    "selfRole": "You cannot change your own role.",
+    "selfOff": "You cannot switch yourself off.",
+    "roles": {
+      "Owner": "Owner",
+      "Admin": "Admin",
+      "Supervisor": "Supervisor",
+      "Viewer": "Viewer",
+      "Support": "Support"
+    },
+    "roleHelp": {
+      "Owner": "Can do everything, including looking after Owners.",
+      "Admin": "Sets up cameras, zones, rules and settings, and looks after people.",
+      "Supervisor": "Watches Today and Live, and handles alerts.",
+      "Viewer": "Can look at Today and Reports, and change nothing.",
+      "Support": "For Sampati staff."
     }
   },
   "sheet": {

@@ -41,6 +41,9 @@ class Incident(Base):
     marked_at: Mapped[datetime | None]
     repeats: Mapped[int]
     last_repeat_at: Mapped[datetime | None]
+    condition_ended_at: Mapped[datetime | None]
+    condition_end_reason: Mapped[str | None]
+    found_late: Mapped[bool]
 
 
 class IncidentMedia(Base):
@@ -51,3 +54,5 @@ class IncidentMedia(Base):
     kind: Mapped[str]
     path: Mapped[str]
     created_at: Mapped[datetime]
+    position: Mapped[int | None]
+    taken_at: Mapped[datetime | None]

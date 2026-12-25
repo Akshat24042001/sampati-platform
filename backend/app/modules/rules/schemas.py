@@ -43,6 +43,12 @@ class RuleIn(BaseModel):
     window: RuleWindow | None = None
     # Zone rules only (D43): any, only while no permit is open, or only while one is open.
     permit: PermitNeed = "any"
+    # None keeps what the rule has (a new rule is on), so editing a switched-off rule leaves it off.
+    enabled: bool | None = None
+
+
+class RuleSwitch(BaseModel):
+    enabled: bool
 
 
 class RuleOut(BaseModel):
@@ -62,6 +68,7 @@ class RuleOut(BaseModel):
     still: RuleStill | None = None
     window: RuleWindow | None = None
     permit: PermitNeed = "any"
+    enabled: bool = True
 
 
 class RulesOut(BaseModel):

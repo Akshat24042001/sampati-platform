@@ -7,7 +7,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +18,7 @@ from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import INCIDENTS_ACT, INCIDENTS_VIEW
 from backend.app.modules.incidents import service
 from backend.app.modules.incidents.repository import IncidentFilter
-from backend.app.modules.incidents.schemas import IncidentOut, MarkIn
+from backend.app.modules.incidents.schemas import IncidentOut, MarkIn, StripPictureOut
 
 router = APIRouter(prefix="/incidents", tags=["incidents"])
 
@@ -65,6 +65,27 @@ async def get_incident(incident_id: uuid.UUID, _: View, session: Db) -> JSONResp
 async def snapshot(incident_id: uuid.UUID, _: View, session: Db) -> Response:
     """The blurred picture saved when the incident opened. Needs login and `incidents.view`."""
     path = await service.snapshot_file(session, incident_id)
+    body = await asyncio.to_thread(path.read_bytes)
+    return Response(body, media_type=IMAGE_TYPE, headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.get("/{incident_id}/strip", response_model=Envelope[list[StripPictureOut]])
+async def strip(incident_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
+    """The pictures over the waiting time, start to alert (A-11). Empty for older alerts."""
+    rows = await service.strip(session, incident_id)
+    return ok([StripPictureOut.model_validate(r) for r in rows])
+
+
+@router.get(
+    "/{incident_id}/strip/{position}",
+    response_model=None,
+    responses={200: {"content": {IMAGE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}},
+)
+async def strip_picture(
+    incident_id: uuid.UUID, position: Annotated[int, Path(ge=0)], _: View, session: Db
+) -> Response:
+    """One blurred strip picture. Needs login and `incidents.view`."""
+    path = await service.strip_file(session, incident_id, position)
     body = await asyncio.to_thread(path.read_bytes)
     return Response(body, media_type=IMAGE_TYPE, headers={"Cache-Control": "private, max-age=3600"})
 

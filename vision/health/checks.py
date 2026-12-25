@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
+
+import cv2
 import numpy as np
 from numpy.typing import NDArray
 
@@ -27,8 +30,16 @@ def _shrink(a: Grey, n: int, axis: int) -> Grey:
 def grey_thumb(image: NDArray[np.uint8], size: tuple[int, int]) -> Grey:
     """RGB uint8 HxWx3 to a grey float thumbnail of size (width, height), rows by columns."""
     width, height = size
-    grey = np.asarray(image.astype(np.float32) @ _LUMA, dtype=np.float32)
-    return _shrink(_shrink(grey, height, 0), width, 1)
+    if image.shape[0] < height:
+        grey = np.asarray(image.astype(np.float32) @ _LUMA, dtype=np.float32)
+        return _shrink(_shrink(grey, height, 0), width, 1)
+    # Rows are averaged before anything is turned into float: a float copy of a full picture took most of
+    # the time of a check (about 45 of 50 ms at 1080p).
+    edges = np.linspace(0, image.shape[0], height + 1).astype(np.intp)
+    rows = np.empty((height, image.shape[1], 3), dtype=np.float32)
+    for i, (first, last) in enumerate(pairwise(edges)):
+        rows[i] = cv2.reduce(image[first:last], 0, cv2.REDUCE_SUM, dtype=cv2.CV_32F)[0] / (last - first)
+    return _shrink(np.asarray(rows @ _LUMA, dtype=np.float32), width, 1)
 
 
 def is_repeat(prev: Grey, cur: Grey, level: float, max_diff: float) -> bool:

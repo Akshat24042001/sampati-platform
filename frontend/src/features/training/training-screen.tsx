@@ -30,7 +30,7 @@ export function TrainingScreen() {
         actions={<Button onClick={() => void downloadExport(null).catch((e: Error) => notify(e.message, "error"))}>{t("training.exportAll")}</Button>}
       />
       <Collections list={collections.data ?? []} selected={open} onOpen={setOpen} />
-      {open ? <Marker collectionId={open} items={enabled} /> : null}
+      {open ? <Marker collectionId={open} items={enabled} onClose={() => setOpen(null)} /> : null}
       <Accuracy enabled={allowed} />
     </div>
   );

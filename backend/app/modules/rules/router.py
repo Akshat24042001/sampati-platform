@@ -18,7 +18,7 @@ from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import INCIDENTS_VIEW, RULES_MANAGE
 from backend.app.modules.rules import service
 from backend.app.modules.rules.models import ConfigVersion
-from backend.app.modules.rules.schemas import RuleIn, RuleOut, RulesOut
+from backend.app.modules.rules.schemas import RuleIn, RuleOut, RulesOut, RuleSwitch
 from backend.app.modules.settings import service as settings_service
 from backend.app.modules.zones import service as zones
 
@@ -81,6 +81,20 @@ async def update_rule(rule_id: uuid.UUID, body: RuleIn, principal: Manage, sessi
         rule_id,
         body,
         zone_keys,
+        actor_label=principal.username,
+        actor_user_id=principal.user_id,
+    )
+    return ok(service.rule_out(row))
+
+
+@router.put("/{rule_id}/enabled", response_model=Envelope[RuleOut])
+async def switch_rule(rule_id: uuid.UUID, body: RuleSwitch, principal: Manage, session: Db) -> JSONResponse:
+    draft, _ = await _draft(session, principal)
+    row = await service.switch_in_draft(
+        session,
+        draft,
+        rule_id,
+        body.enabled,
         actor_label=principal.username,
         actor_user_id=principal.user_id,
     )

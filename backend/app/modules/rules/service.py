@@ -209,6 +209,7 @@ def rule_out(row: Rule) -> RuleOut:
         still=d.still,
         window=d.window,
         permit=d.permit,
+        enabled=d.enabled,
     )
 
 
@@ -268,6 +269,7 @@ def _rule_def(rule_key: uuid.UUID, number: int, body: RuleIn) -> RuleDef:
     return RuleDef(
         rule_id=str(rule_key),
         version=number,
+        enabled=body.enabled is not False,
         name=body.name.strip() or body.name,
         measure=body.measure,
         zone_ids=tuple(str(z) for z in body.zone_ids) if body.measure in ZONE_MEASURES else (),
@@ -321,8 +323,29 @@ async def update_in_draft(
     row = await _draft_rule(session, draft, rule_key)
     await _check_targets(session, draft.site_id, body, zone_keys)
     old = dict(row.body)
+    if body.enabled is None:
+        body = body.model_copy(update={"enabled": old.get("enabled", True)})
     new = _rule_def(rule_key, draft.number, body).model_dump(mode="json", by_alias=True)
     row.name, row.body = new["name"], new
+    await session.flush()
+    await _audit_rule(session, draft, "rule.update", rule_key, actor_label, actor_user_id, old, new)
+    return row
+
+
+async def switch_in_draft(
+    session: AsyncSession,
+    draft: ConfigVersion,
+    rule_key: uuid.UUID,
+    enabled: bool,
+    *,
+    actor_label: str,
+    actor_user_id: uuid.UUID | None,
+) -> Rule:
+    """Turn one rule on or off, nothing else changes."""
+    row = await _draft_rule(session, draft, rule_key)
+    old = dict(row.body)
+    new = {**old, "enabled": enabled, "version": draft.number}
+    row.body = new
     await session.flush()
     await _audit_rule(session, draft, "rule.update", rule_key, actor_label, actor_user_id, old, new)
     return row

@@ -21,6 +21,7 @@ from backend.app.modules.cameras.schemas import (
     CameraTestIn,
     CameraTestOut,
     CameraUpdate,
+    FoundCamera,
 )
 from backend.app.modules.settings import service as settings_service
 
@@ -40,6 +41,12 @@ async def _site(session: AsyncSession) -> uuid.UUID:
 async def list_cameras(_: View, session: Db) -> JSONResponse:
     rows = await wizard.list_cameras(session, await _site(session))
     return ok([CameraOut.of(r) for r in rows])
+
+
+@router.post("/find", response_model=Envelope[list[FoundCamera]])
+async def find_cameras(_: Edit, session: Db) -> JSONResponse:
+    """Look for cameras on this PC's own network. Sends no login."""
+    return ok(await wizard.find_cameras(session, await _site(session)))
 
 
 @router.post("/test", response_model=Envelope[CameraTestOut])
@@ -81,6 +88,7 @@ async def edit_camera(camera_id: uuid.UUID, body: CameraUpdate, principal: Edit,
         actor_label=principal.username,
         actor_user_id=principal.user_id,
     )
+    await restream.sync(camera)
     return ok(CameraOut.of(camera))
 
 

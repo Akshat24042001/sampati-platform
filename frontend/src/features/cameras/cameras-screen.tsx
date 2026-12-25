@@ -88,7 +88,7 @@ export function CamerasScreen() {
         title={t("cameras.title")}
         sub={t("cameras.sub")}
         actions={
-          canEdit && !editing ? (
+          canEdit ? (
             <Button variant="primary" onClick={() => setEditing({ camera: null })}>
               <Plus className="mr-1.5 size-4" aria-hidden />
               {t("cameras.add")}

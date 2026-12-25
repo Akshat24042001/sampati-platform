@@ -111,6 +111,13 @@ class HealthChecker:
         self._prev, self._prev_t = grey, t
         return self._evaluate(ts)
 
+    def assume(self, ts: datetime, reason: HealthReason | None) -> CameraHealth:
+        """Catch-up: another checker already judged this moment. Take its answer as the current state."""
+        self._last_t = ts.timestamp()
+        self._clear_since = None
+        self._current = CameraHealth(camera_id=self._id, ts=ts, reason=reason)
+        return self._current
+
     def tick(self, now: datetime) -> CameraHealth:
         return self._evaluate(now)
 

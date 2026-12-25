@@ -13,6 +13,7 @@ from contracts.rules import Compare
 PRIORITY = {"high": "🔴 HIGH", "medium": "🟠 MEDIUM", "low": "⚪ LOW"}
 NAME_LIMIT = 200
 TIMES = "\u00d7"  # the multiplication sign in "x5"
+LATE_LINES = 15  # alerts named in one "while Sampati was off" message; the rest are counted
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_HOUR = 3600
 SOMEONE_IN = {Compare.GT.value: 0.0, Compare.GTE.value: 1.0}
@@ -31,6 +32,7 @@ class Facts:
     opened_at: datetime
     resolved_at: datetime | None = None
     items: tuple[str, ...] = ()
+    found_late: bool = False
 
 
 def _name(text: str) -> str:
@@ -99,12 +101,50 @@ def summary_text(counts: Sequence[tuple[str, int]], minutes: int, link: str) -> 
     )
 
 
-def local_time(moment: datetime, timezone: str) -> str:
+def _local(moment: datetime, timezone: str) -> datetime:
     try:
-        zone = ZoneInfo(timezone)
+        return moment.astimezone(ZoneInfo(timezone))
     except ZoneInfoNotFoundError:
-        zone = ZoneInfo("UTC")
-    return moment.astimezone(zone).strftime("%H:%M:%S")
+        return moment.astimezone(ZoneInfo("UTC"))
+
+
+def local_time(moment: datetime, timezone: str) -> str:
+    return _local(moment, timezone).strftime("%H:%M:%S")
+
+
+def day_time(moment: datetime, timezone: str) -> str:
+    """Such as "23 Dec, 21:14"."""
+    return _local(moment, timezone).strftime("%d %b, %H:%M")
+
+
+@dataclass(frozen=True)
+class Away:
+    """The time Sampati was off, as checked afterwards (D53)."""
+
+    start: datetime
+    end: datetime
+    no_video_seconds: int
+    failed_cameras: int
+
+
+def away_text(found: Sequence[Facts], away: Away, timezone: str, link: str) -> str:
+    """One summary of what saved video showed for the time Sampati was off, high priority first."""
+    head = f"While Sampati was off ({day_time(away.start, timezone)} to {day_time(away.end, timezone)}), " + (
+        "nothing was found." if not found else f"{len(found)} thing{'s' * (len(found) > 1)} happened:"
+    )
+    order = sorted(found, key=lambda f: (f.severity != "high", f.opened_at))
+    lines = [
+        f"{PRIORITY.get(f.severity, '⚪')[0]} {day_time(f.opened_at, timezone)} {headline(f)}"
+        for f in order[:LATE_LINES]
+    ]
+    if len(order) > LATE_LINES:
+        lines.append(f"and {len(order) - LATE_LINES} more")
+    if away.no_video_seconds >= SECONDS_PER_MINUTE:
+        missing = duration(away.no_video_seconds)
+        lines.append(f"There was no saved video for up to {missing}, so that time could not be checked.")
+    if away.failed_cameras:
+        lines.append(f"Cameras that could not be checked: {away.failed_cameras}.")
+    return "\n".join([head, *lines, escape(link)])
 
 
 def duration(seconds: float) -> str:
@@ -120,12 +160,10 @@ def duration(seconds: float) -> str:
 
 def opened_text(facts: Facts, timezone: str, link: str) -> str:
     marker = PRIORITY.get(facts.severity, "⚪")
-    return (
-        f"{marker} <b>{_name(facts.rule_name)}</b>\n"
-        f"{meaning(facts)}\n"
-        f"{local_time(facts.opened_at, timezone)}\n"
-        f"{escape(link)}"
-    )
+    when = local_time(facts.opened_at, timezone)
+    if facts.found_late:
+        when = f"Found later in saved video. It happened on {day_time(facts.opened_at, timezone)}."
+    return f"{marker} <b>{_name(facts.rule_name)}</b>\n{meaning(facts)}\n{when}\n{escape(link)}"
 
 
 def closed_text(facts: Facts) -> str:

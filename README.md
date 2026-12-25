@@ -1,5 +1,11 @@
 # Sampati
 
+## Start without commands
+
+Double-click `Start Sampati.bat` and choose 1. It starts Docker Desktop if needed, picks a free port from
+8000, starts everything without the demo data and opens the browser. The same menu makes a new Owner login
+and stops the database. Every step in plain words: `docs/START_HERE.md`.
+
 ## Start everything (one command)
 
 Needs Windows, Python 3.12, Docker Desktop (running), Node 24 and pnpm 9. Once:
@@ -17,16 +23,12 @@ Then, every time:
 
 It makes `local/dev.env` with random passwords if missing, starts the database, updates the tables,
 adds the demo camera, zone and rule, builds the screens if needed, and runs the API and the vision
-service together. Open http://127.0.0.1:8000. Ctrl+C stops it. First time only, make your login in a
-second window (it asks for the password):
-
-```
-.venv/Scripts/python -m backend.app.modules.access.cli create-owner --username YOURNAME
-```
+service together. The first time it asks for your Owner username and password in the same window.
+Open http://127.0.0.1:8000. Ctrl+C stops it. For a new place with other cameras see `docs/NEW_SITE.md`.
 
 Local buffer: `python -m buffer.service` (also started by `tools/start.py`) copies each enabled camera from go2rtc into one-minute `.mkv` files in `local/buffer/<camera id>/`, keeps `buffer.keep_hours` and frees the oldest when disk is under `buffer.min_free_disk_gb`. Runs apart from vision.
 
-Options: `--port N`, `--build` (rebuild the screens after a code change), `--no-demo`, `--no-vision`.
+Options: `--port N`, `--build` (rebuild the screens even if nothing changed; changed screens are rebuilt by themselves), `--no-demo` (an empty site instead of the demo), `--no-vision`.
 `--lan` lets phones and PCs on the same office network open Sampati (prints the address). Never forward the port on the router. Over plain http a page reload asks for login again, because the login cookie needs HTTPS (P7-01 adds it). From outside the office: see `docs/REMOTE_ACCESS.md` (Tailscale VPN, HTTPS, nothing opened to the internet). Demo script and morning checklist: `docs/DEMO.md`.
 The detection model `models/rfdetr-nano.onnx` must be present (see "Re-exporting the detection model").
 
@@ -71,7 +73,7 @@ Camera logins (P3-02): `.venv/Scripts/python -m tools.import_cameras_db` copies 
 `secrets/cameras.enc` into the database as disabled RTSP cameras. Safe to run again. It logs counts only.
 The password column is encrypted with the key in `~/.sampati/secret.key`; the vision role cannot read it.
 
-Camera wizard (P3-01): sign in as an Owner or Admin, open Cameras, then Add a camera. The test connects once to the sub stream and shows one picture that is not saved. Saving needs the privacy tick. The test timeout is the setting `camera.test_timeout_seconds`.
+Camera wizard (P3-01): sign in as an Owner or Admin, open Cameras, then Add a camera. "Find cameras on this network" lists what answers (no login is sent). The test connects to the sub stream, finds the stream path when it is left empty (D54), and shows one picture that is not saved. Saving needs the privacy tick. The test timeout is the setting `camera.test_timeout_seconds`.
 
 First login: `.venv/Scripts/python -m backend.app.modules.access.cli create-owner --username NAME` asks for
 the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (new files get one from
@@ -79,7 +81,7 @@ the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (ne
 `docker compose -f infra/compose.dev.yml --env-file local/dev.env down -v`.
 
 Telegram alerts: put `SAMPATI_TELEGRAM_BOT_TOKEN` and `SAMPATI_TELEGRAM_CHAT_ID` in `local/dev.env` (never in git);
-`SAMPATI_PUBLIC_URL` sets the base of the links in messages (default `http://127.0.0.1:8000`; `tools/start.py --lan` uses this PC's network address). Cleared messages are off unless `alert.telegram_send_cleared` is on. Switch off with the
+`SAMPATI_PUBLIC_URL` sets the base of the links in messages (default `http://127.0.0.1:8000`; `tools/start.py` uses the port it was started with, and with `--lan` this PC's network address). Cleared messages are off unless `alert.telegram_send_cleared` is on. Switch off with the
 setting `alert.telegram_enabled`. See DECISIONS D39.
 
 Demo data (one site, one file camera, one zone, one rule as published version 1; safe to run again):

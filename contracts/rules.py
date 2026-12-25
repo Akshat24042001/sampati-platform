@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Sequence
+from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
@@ -81,6 +82,8 @@ class RuleStill(_Frozen):
 class RuleDef(_Frozen):
     rule_id: str = Field(min_length=1)
     version: int = Field(ge=1)
+    # False: the owner switched the rule off. It alerts nobody and gives its zone no limits.
+    enabled: bool = True
     name: str = Field(min_length=1)
     measure: str = Field(min_length=1)
     zone_ids: tuple[str, ...] = ()
@@ -137,7 +140,7 @@ def zone_limits(
     A zone is only an area (D51), so with no rule it has no limits: needed 0, allowed any number.
     """
     for rule in rules:
-        if rule.measure != ZONE_MEASURE or zone_id not in rule.zone_ids:
+        if not rule.enabled or rule.measure != ZONE_MEASURE or zone_id not in rule.zone_ids:
             continue
         rmin, rmax = rule_limits(rule)
         low = max(low, rmin) if rmin is not None else low
@@ -163,3 +166,28 @@ class Firing(_Frozen):
     # True when this episode came inside the quiet time or over the hourly cap: it is counted on the
     # last incident of the rule and subject, no new incident and no new message (D45).
     repeat: bool = False
+
+
+MINUTES_PER_HOUR = 60
+
+
+def _minutes(clock: str) -> int:
+    hours, minutes = clock.split(":")
+    return int(hours) * MINUTES_PER_HOUR + int(minutes)
+
+
+def in_window(window: RuleWindow | None, local_dt: datetime) -> bool:
+    """True when `local_dt` (already in the site time zone) is inside the window. None is always.
+
+    An end at or before the start crosses midnight: the part after midnight belongs to the day
+    before, so a Monday 22:00 to 06:00 window is on until Tuesday 06:00.
+    """
+    if window is None:
+        return True
+    day = local_dt.weekday()
+    now = local_dt.hour * MINUTES_PER_HOUR + local_dt.minute
+    start, end = _minutes(window.start), _minutes(window.end)
+    if start < end:
+        return day in window.days and start <= now < end
+    yesterday = (day - 1) % DAYS_IN_WEEK
+    return (day in window.days and now >= start) or (yesterday in window.days and now < end)

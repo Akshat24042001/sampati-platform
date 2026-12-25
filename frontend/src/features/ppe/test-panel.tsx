@@ -5,6 +5,7 @@ import { Check, X } from "lucide-react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { Sheet } from "@/components/ui/sheet";
 import { Badge, IconBox, Section } from "@/components/ui/section";
 import { useCameras } from "@/features/cameras/queries";
 import { t, tf } from "@/lib/i18n";
@@ -22,7 +23,7 @@ export function TestResult({ test, items }: { test: PpeTest; items: PpeItem[] })
   if (people.length === 0) return <p className="text-soft">{t("ppe.nobody")}</p>;
   const find = (id: string): PpeItem | undefined => items.find((i) => i.id === id);
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {people.map((p) => (
         <li key={p.number} className="rounded-card border border-line bg-card p-3 shadow-card">
           <b className="text-[15px]">{tf("ppe.person", { n: p.number })}</b>
@@ -57,6 +58,7 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [testId, setTestId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   const test = useTest(testId);
@@ -73,6 +75,8 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
 
   async function run(): Promise<void> {
     setError(null);
+    setTestId(null);
+    setShown(true);
     setStartedAt(Date.now());
     setNow(Date.now());
     try {
@@ -121,15 +125,20 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
         >
           {t("ppe.runTest")}
         </Button>
-        {waiting && !timedOut ? <p role="status" className="text-soft">{t("ppe.testing")}</p> : null}
-        {timedOut ? <p role="alert" className="text-bad-text">{t("ppe.testTimeout")}</p> : null}
-        {status === "failed" ? <p role="alert" className="text-bad-text">{test.data?.message ?? t("ppe.testFailed")}</p> : null}
-        {error ? <p role="alert" className="text-bad-text">{error}</p> : null}
-        {picture.data ? (
-          // eslint-disable-next-line @next/next/no-img-element -- a blob address, not a file Next can optimise
-          <img src={picture.data} alt={t("ppe.pictureAlt")} className="w-full rounded-card border border-line" />
-        ) : null}
-        {status === "done" && test.data ? <TestResult test={test.data} items={items} /> : null}
+        <Sheet open={shown} wide title={t("ppe.test")} onClose={() => setShown(false)}>
+          <div className="flex flex-col gap-4">
+            {testId === null && !error ? <p role="status" className="text-soft">{t("ppe.testing")}</p> : null}
+            {waiting && !timedOut ? <p role="status" className="text-soft">{t("ppe.testing")}</p> : null}
+            {timedOut ? <p role="alert" className="text-bad-text">{t("ppe.testTimeout")}</p> : null}
+            {status === "failed" ? <p role="alert" className="text-bad-text">{test.data?.message ?? t("ppe.testFailed")}</p> : null}
+            {error ? <p role="alert" className="text-bad-text">{error}</p> : null}
+            {picture.data ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a blob address, not a file Next can optimise
+              <img src={picture.data} alt={t("ppe.pictureAlt")} className="w-full rounded-card border border-line" />
+            ) : null}
+            {status === "done" && test.data ? <TestResult test={test.data} items={items} /> : null}
+          </div>
+        </Sheet>
       </div>
     </Section>
   );

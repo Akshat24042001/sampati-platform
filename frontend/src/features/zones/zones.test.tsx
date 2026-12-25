@@ -119,7 +119,7 @@ describe("zone editor on the picture", () => {
   });
   it("shows the drawing toolbar on the picture", () => {
     const html = renderToStaticMarkup(<ZoneCanvas pictureUrl={null} zones={[]} selectedId={null} polygon={SQUARE} tone="normal" drawing feet={[]} onChange={noop} />);
-    expect(html).toContain("Click corner 4 · 3 of at least 3");
+    expect(html).toContain("3 corners. Finish or add more.");
     expect(html).toContain("Remove last corner");
     expect(html).toContain("Finish shape");
   });

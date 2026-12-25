@@ -38,6 +38,7 @@ START_COMMAND = (
     "docker compose -f infra/compose.dev.yml --env-file local/dev.env up -d"
 )
 SECONDS_EMPTY = 60
+PICTURES = 5  # one alert picture and a strip of four (A-11)
 SECONDS_PERSON = 10
 RULE_SECONDS = 30
 CHECKS = 2
@@ -250,9 +251,12 @@ def test_empty_zone_makes_exactly_one_incident_and_a_second_run_makes_none(env: 
         assert name in ex, name
     assert ex["zone_count"] == {"count": 0, "state": "empty", "partly_seen": False}
     assert ex["smoothing_seconds"] == 3.0 and ex["checks_per_second"] == 2.0
-    media = asyncio.run(_rows(env, t.incident_media))
-    assert len(media) == 1 and (env.media / media[0].path).is_file()
-    assert media[0].incident_id == inc.id
+    saved = asyncio.run(_rows(env, t.incident_media))
+    media = [m for m in saved if m.kind == "snapshot"]
+    strip = sorted((m for m in saved if m.kind == "strip"), key=lambda m: m.position)
+    assert len(media) == 1 and [m.position for m in strip] == [0, 1, 2, 3]  # alert picture and strip (A-11)
+    assert len(saved) == PICTURES and all((env.media / m.path).is_file() for m in saved)
+    assert {m.incident_id for m in saved} == {inc.id}
     (created_audit,) = asyncio.run(_rows(env, t.audit_log, t.audit_log.c.action == "incident.create"))
     assert created_audit.new_value["snapshot"] == media[0].path  # same transaction as the incident
     assert asyncio.run(_rows(env, t.vision_watermarks))
@@ -274,8 +278,8 @@ def test_empty_zone_makes_exactly_one_incident_and_a_second_run_makes_none(env: 
 
     asyncio.run(_run(env, empty=True, seconds=SECONDS_EMPTY))  # same input again
     assert len(asyncio.run(_rows(env, t.incidents))) == 1
-    assert len(asyncio.run(_rows(env, t.incident_media))) == 1
-    assert len(list(env.media.rglob("*.jpg"))) == 1  # the duplicate's picture was removed
+    assert len(asyncio.run(_rows(env, t.incident_media))) == PICTURES
+    assert len(list(env.media.rglob("*.jpg"))) == PICTURES  # the duplicate's pictures were removed
 
 
 def test_recovered_zone_resolves_the_incident_with_an_audit_row(env: Env) -> None:
@@ -361,6 +365,10 @@ def test_vision_reads_open_permits_and_the_site_time_zone(env: Env) -> None:
             reader = SetupReader(engine)
             await reader.connect()
             found = await reader.open_permit_zones(env.site, now)
+            # A moment in the past counts what was open then (D53): nothing before, the same one just after.
+            later = datetime.now().astimezone() + timedelta(seconds=10)
+            assert await reader.permit_zones_at(env.site, now - timedelta(hours=1)) == frozenset()
+            assert await reader.permit_zones_at(env.site, later) == found
             setup = await reader.load(env.site)
             assert setup is not None
             return found, setup.timezone

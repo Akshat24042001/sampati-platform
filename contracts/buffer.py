@@ -6,6 +6,10 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict
 
+# File names of the one-minute files: written by `buffer`, read again by the catch-up in `vision`.
+SEGMENT_EXTENSION = ".mkv"  # Matroska stays playable after a crash; MP4 without its end index does not (D32)
+SEGMENT_NAME_FORMAT = "%Y%m%d-%H%M"  # local time
+
 
 class BufferSettings(BaseModel):
     """What the buffer reads from the settings registry (docs/SETTINGS.md section 10 and 1)."""

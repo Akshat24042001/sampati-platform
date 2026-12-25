@@ -19,7 +19,7 @@ from backend.app.modules.alerts.models import AlertJob
 from backend.app.modules.settings import service as settings_service
 from backend.tests.appclient import Env, run
 from backend.tests.incident_helpers import incident_values, insert_incident, site_id, vision_url
-from contracts.db.tables import incident_media, incidents
+from contracts.db.tables import catchup_jobs, incident_media, incidents
 
 TOKEN = "123456:SECRET-TOKEN-VALUE"
 JPEG = b"\xff\xd8\xff\xe0blurred"
@@ -294,3 +294,68 @@ def test_summary_text() -> None:
     assert "in the last 2 hours: A \u00d71." in messages.summary_text([("A", 1)], 120, "l")
     assert "Held back 1 alert in the last 15 minutes" in messages.summary_text([("A", 1)], 15, "l")
     assert messages.headline(_facts()) == "Someone entered Window &lt;side&gt;"
+
+
+def test_away_summary_text() -> None:
+    late = _facts(found_late=True, opened_at=datetime(2026, 12, 23, 15, 44, tzinfo=UTC))
+    early = _facts(severity="medium", opened_at=datetime(2026, 12, 23, 14, 0, tzinfo=UTC))
+    away = messages.Away(
+        datetime(2026, 12, 23, 13, 30, tzinfo=UTC), datetime(2026, 12, 24, 4, 30, tzinfo=UTC), 7500, 0
+    )
+    lines = messages.away_text([early, late], away, "Asia/Kolkata", "http://x/").split("\n")
+    assert lines[0] == "While Sampati was off (23 Dec, 19:00 to 24 Dec, 10:00), 2 things happened:"
+    assert lines[1] == "🔴 23 Dec, 21:14 Someone entered Window &lt;side&gt;"  # high priority first
+    assert lines[2].startswith("🟠 23 Dec, 19:30")
+    assert "no saved video for up to 2 h 5 min" in lines[3]
+    assert "nothing was found." in messages.away_text([], away, "Asia/Kolkata", "http://x/")
+    many = messages.away_text([late] * 20, away, "Asia/Kolkata", "http://x/")
+    assert "and 5 more" in many
+    one = messages.opened_text(late, "Asia/Kolkata", "http://x/")
+    assert "Found later in saved video. It happened on 23 Dec, 21:14." in one
+
+
+def test_late_alerts_wait_for_every_job_and_go_out_once(fresh_db: str) -> None:
+    fake = FakeTelegram()
+
+    async def scenario(env: Env) -> None:
+        site, now = await site_id(env), datetime.now(UTC)
+        start, end = now - timedelta(hours=15), now - timedelta(minutes=5)
+        engine = create_async_engine(vision_url(fresh_db))
+
+        async def job(status: str) -> uuid.UUID:
+            made = uuid.uuid4()
+            async with engine.begin() as conn:
+                await conn.execute(
+                    catchup_jobs.insert().values(
+                        id=made, site_id=site, camera_id=uuid.uuid4(), gap_start=start, gap_end=end,
+                        done_to=end, status=status, finished_at=now if status == "done" else None,
+                    )
+                )  # fmt: skip
+            return made
+
+        await job("done")
+        waiting = await job("running")
+        for severity in ("high", "medium"):  # one of them minutes ago: still not told as live
+            opened = end if severity == "medium" else start + timedelta(hours=2)
+            await _incident(
+                env, fresh_db, severity=severity, opened_at=opened, condition_since=opened,
+                status="resolved", resolved_at=opened, resolved_reason="auto", found_late=True,
+            )  # fmt: skip
+        for _ in range(3):
+            await service.run_cycle(env.factory, transport=fake.transport, now=_later())
+        early = [r.content.decode() for r in fake.requests]
+        assert len(early) == 1 and "Found" in early[0], early  # only the high one, without waiting
+        async with engine.begin() as conn:
+            await conn.execute(
+                catchup_jobs.update()
+                .where(catchup_jobs.c.id == waiting)
+                .values(status="done", finished_at=now)
+            )
+        await engine.dispose()
+        for _ in range(3):
+            await service.run_cycle(env.factory, transport=fake.transport, now=_later())
+        sent = [r.content.decode() for r in fake.requests]
+        assert len(sent) == 2, sent  # then one summary of both, and nothing twice
+        assert "2+things+happened" in sent[1] or "2 things happened" in sent[1]
+
+    run(fresh_db, scenario)

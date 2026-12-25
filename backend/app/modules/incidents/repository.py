@@ -71,6 +71,24 @@ async def get(
     return await session.scalar(query)
 
 
+KIND_STRIP = "strip"
+
+
+async def strip_media(session: AsyncSession, incident_id: uuid.UUID) -> Sequence[IncidentMedia]:
+    """The incident's strip pictures in order (A-11). Empty for alerts without one."""
+    query = (
+        select(IncidentMedia)
+        .where(
+            IncidentMedia.incident_id == incident_id,
+            IncidentMedia.kind == KIND_STRIP,
+            IncidentMedia.position.is_not(None),
+            IncidentMedia.taken_at.is_not(None),
+        )
+        .order_by(IncidentMedia.position)
+    )
+    return (await session.scalars(query)).all()
+
+
 async def snapshot_path(session: AsyncSession, incident_id: uuid.UUID) -> str | None:
     """The stored path (relative to the media folder) of the incident's blurred snapshot, if any."""
     query = (
@@ -80,3 +98,8 @@ async def snapshot_path(session: AsyncSession, incident_id: uuid.UUID) -> str | 
         .limit(1)
     )
     return await session.scalar(query)
+
+
+async def open_rule_keys(session: AsyncSession, site_id: uuid.UUID) -> set[uuid.UUID]:
+    stmt = select(Incident.rule_key).where(Incident.site_id == site_id, Incident.status != "resolved")
+    return set((await session.scalars(stmt.distinct())).all())

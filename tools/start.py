@@ -1,8 +1,8 @@
 """Start the whole platform on this PC with one command. Never prints passwords.
 
-Steps: make local/dev.env if missing, start the database (Docker), run migrations, add the demo data,
-build the screens if needed, then run the API (serving the screens), go2rtc, the vision service and
-the local buffer together. Ctrl+C stops them all.
+Steps: check what a new PC may lack, make local/dev.env if missing, start the database (Docker), run
+migrations, add the demo data, build the screens if they changed, ask for the first login, then run the
+API (serving the screens), go2rtc, the vision service and the local buffer together. Ctrl+C stops all.
 Usage: .venv/Scripts/python tools/start.py [--port 8000] [--build] [--no-demo] [--no-vision]
 """
 
@@ -28,9 +28,11 @@ logger = logging.getLogger("start")
 PY = sys.executable
 COMPOSE = ["docker", "compose", "-f", "infra/compose.dev.yml", "--env-file", str(DEV_ENV)]
 DB_WAIT_SECONDS = 60.0
+DOCKER_CHECK_SECONDS = 30.0
 DB_RETRY_SECONDS = 2.0
 CHILD_STOP_SECONDS = 10.0
 DEFAULT_PORT = 8000
+LOCAL_HOST = "127.0.0.1"
 GO2RTC_EXE = ROOT / "local" / "bin" / "go2rtc.exe"
 
 
@@ -44,10 +46,26 @@ def _run(args: list[str], what: str) -> None:
         raise StartError(f"{what} failed. See the lines above.")
 
 
+def docker_ready() -> bool:
+    """True when the Docker engine answers. `docker version`, not `docker info`: info also loads
+    every Docker add-on, and one of them can hang for many minutes."""
+    try:
+        done = subprocess.run(
+            ["docker", "version", "--format", "{{.Server.Version}}"],
+            cwd=ROOT,
+            capture_output=True,
+            check=False,
+            timeout=DOCKER_CHECK_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        return False
+    return done.returncode == 0
+
+
 def start_database() -> None:
     if shutil.which("docker") is None:
         raise StartError("Docker is not installed. Install Docker Desktop, start it, then run this again.")
-    if subprocess.run(["docker", "info"], cwd=ROOT, capture_output=True, check=False).returncode != 0:
+    if not docker_ready():
         raise StartError(
             "Docker is not running. Start Docker Desktop, wait until it says running, then run this again."
         )
@@ -71,8 +89,32 @@ def migrate() -> None:
         time.sleep(DB_RETRY_SECONDS)
 
 
+def check_new_pc(port: int, with_vision: bool) -> None:
+    """Things a new PC often lacks, said plainly before anything starts."""
+    if with_vision and not any((ROOT / "models").glob("*.onnx")):
+        raise StartError(
+            "The people detector is missing. Copy the models folder from a PC where Sampati works "
+            "(it is not in git), or see README, Re-exporting the detection model."
+        )
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        if probe.connect_ex((LOCAL_HOST, port)) == 0:
+            raise StartError(
+                f"Something already answers at http://{LOCAL_HOST}:{port}. Sampati may be running in "
+                "another window. Close it first, or use --port with another number."
+            )
+
+
+def screens_are_current() -> bool:
+    """False when never built, or when a screen file changed after the last build."""
+    built = ROOT / "frontend" / "out" / "index.html"
+    if not built.exists():
+        return False
+    since = built.stat().st_mtime
+    return all(f.stat().st_mtime <= since for f in (ROOT / "frontend" / "src").rglob("*") if f.is_file())
+
+
 def build_screens(force: bool) -> None:
-    if not force and (ROOT / "frontend" / "out" / "index.html").exists():
+    if not force and screens_are_current():
         return
     pnpm = shutil.which("pnpm")
     if pnpm is None:
@@ -87,7 +129,8 @@ def start_go2rtc() -> subprocess.Popen[bytes] | None:
     """Write the go2rtc config and start go2rtc. Its output is dropped: it could hold camera addresses."""
     if not GO2RTC_EXE.exists():
         logger.info(
-            "go2rtc is not installed (local/bin/go2rtc.exe), so live video and cameras are off. See README."
+            "go2rtc is not installed (local/bin/go2rtc.exe), so CAMERAS WILL NOT BE WATCHED. "
+            "Copy that file from a PC where Sampati works, or see README, Live video."
         )
         return None
     _run([PY, "-m", "tools.go2rtc_config"], "Writing the go2rtc config")
@@ -99,7 +142,6 @@ def start_go2rtc() -> subprocess.Popen[bytes] | None:
     )
 
 
-LOCAL_HOST = "127.0.0.1"
 # Only with --lan, for phones on the same office network. Never forward this port on the router.
 LAN_HOST = "0.0.0.0"
 
@@ -117,9 +159,10 @@ def lan_address() -> str | None:
 def run_services(port: int, with_vision: bool, lan: bool = False) -> int:
     env = {**os.environ, "SAMPATI_SERVE_UI": "1"}
     address = lan_address() if lan else None
-    if address and "SAMPATI_PUBLIC_URL" not in os.environ:
-        # Links in Telegram messages must open on a phone, so they use this PC's network address.
-        env["SAMPATI_PUBLIC_URL"] = f"http://{address}:{port}"
+    # Links in Telegram messages use the port chosen here, and this PC's network address with --lan.
+    # An address set by hand in local/dev.env stays.
+    if address or "SAMPATI_PUBLIC_URL=" not in DEV_ENV.read_text(encoding="utf-8"):
+        env.setdefault("SAMPATI_PUBLIC_URL", f"http://{address or LOCAL_HOST}:{port}")
     api = [
         PY,
         "-m",
@@ -142,11 +185,6 @@ def run_services(port: int, with_vision: bool, lan: bool = False) -> int:
     address = lan_address() if lan else None
     if address:
         logger.info("Phones on the same network: http://%s:%d  (Windows may ask to allow it)", address, port)
-    logger.info(
-        "First time? Make your login in another window: "
-        "%s -m backend.app.modules.access.cli create-owner --username YOURNAME",
-        Path(PY).relative_to(ROOT) if Path(PY).is_relative_to(ROOT) else PY,
-    )
     try:
         while all(child.poll() is None for child in children):
             time.sleep(1.0)
@@ -182,11 +220,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if ensure_dev_env():
             logger.info("Wrote missing values to local/dev.env (random passwords, never shown)")
+        check_new_pc(args.port, not args.no_vision)
         start_database()
         migrate()
-        if not args.no_demo:
+        if args.no_demo:
+            _run([PY, "tools/seed_demo.py", "--site-only"], "Checking the site")
+        else:
             _run([PY, "tools/seed_demo.py"], "Adding the demo data (safe to repeat)")
         build_screens(args.build)
+        _run([PY, "-m", "backend.app.modules.access.cli", "first-owner"], "Checking the logins")
     except StartError as exc:
         logger.error("%s", exc)
         return 1

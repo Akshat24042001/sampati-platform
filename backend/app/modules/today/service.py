@@ -44,7 +44,7 @@ def day_start(now: datetime, timezone: str = "UTC") -> datetime:
     return datetime.combine(local.date(), time.min, tzinfo=zone).astimezone(UTC)
 
 
-async def _seen_now(session: AsyncSession, site_id: uuid.UUID, now: datetime) -> set[uuid.UUID]:
+async def seen_now(session: AsyncSession, site_id: uuid.UUID, now: datetime) -> set[uuid.UUID]:
     """Cameras that are healthy and whose watermark is recent enough to trust."""
     healthy = await repository.healthy_camera_ids(session, site_id)
     seen = await repository.last_seen(session, site_id)
@@ -67,7 +67,7 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
     version = await versions.latest_published(session, site_id)
     if version is None:
         return ZoneStatesOut(day_start=start, now=now, zones=[])
-    healthy = await _seen_now(session, site_id, now)
+    healthy = await seen_now(session, site_id, now)
     by_zone: dict[uuid.UUID, list[StatePeriodOut]] = {}
     for zone_key, state, started, ended in await repository.state_periods(session, site_id, start):
         by_zone.setdefault(zone_key, []).append(

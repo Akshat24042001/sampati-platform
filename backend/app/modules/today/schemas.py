@@ -44,3 +44,13 @@ class ZoneStatesOut(BaseModel):
     day_start: datetime
     now: datetime
     zones: list[ZoneStateOut]
+
+
+RuleStateName = Literal[
+    "off", "outside_hours", "permit_open", "no_permit", "alerting", "cannot_see", "watching"
+]
+
+
+class RuleStateOut(BaseModel):
+    rule_key: uuid.UUID
+    state: RuleStateName

@@ -20,7 +20,7 @@ from backend.app.core.errors import ConflictError, NotFoundError
 from backend.app.core.paging import PageParams
 from backend.app.modules.access.service import Principal
 from backend.app.modules.incidents import repository
-from backend.app.modules.incidents.models import Incident
+from backend.app.modules.incidents.models import Incident, IncidentMedia
 from backend.app.modules.incidents.repository import IncidentFilter
 from backend.app.modules.logs import service as audit
 from backend.app.modules.rules import service as rules
@@ -74,10 +74,8 @@ def media_dir() -> Path:
     return Path(os.environ.get("SAMPATI_MEDIA_DIR", str(DEFAULT_MEDIA_DIR))).resolve()
 
 
-async def snapshot_file(session: AsyncSession, incident_id: uuid.UUID) -> Path:
-    """The blurred snapshot file. Only files inside the media folder are ever served."""
-    incident = await get_incident(session, incident_id)
-    stored = await repository.snapshot_path(session, incident.id)
+def _inside_media(stored: str | None) -> Path:
+    """The file under the media folder. Anything outside it, or missing, is not found."""
     if stored is None:
         raise NotFoundError(NO_SNAPSHOT_MESSAGE)
     root = media_dir()
@@ -85,6 +83,24 @@ async def snapshot_file(session: AsyncSession, incident_id: uuid.UUID) -> Path:
     if not path.is_relative_to(root) or not path.is_file():
         raise NotFoundError(NO_SNAPSHOT_MESSAGE)
     return path
+
+
+async def snapshot_file(session: AsyncSession, incident_id: uuid.UUID) -> Path:
+    """The blurred snapshot file. Only files inside the media folder are ever served."""
+    incident = await get_incident(session, incident_id)
+    return _inside_media(await repository.snapshot_path(session, incident.id))
+
+
+async def strip(session: AsyncSession, incident_id: uuid.UUID) -> Sequence[IncidentMedia]:
+    """The picture strip of the incident (A-11), in order. Empty when it has none."""
+    incident = await get_incident(session, incident_id)
+    return await repository.strip_media(session, incident.id)
+
+
+async def strip_file(session: AsyncSession, incident_id: uuid.UUID, position: int) -> Path:
+    """One blurred strip picture. Only files inside the media folder are ever served."""
+    found = {m.position: m.path for m in await strip(session, incident_id)}
+    return _inside_media(found.get(position))
 
 
 def _check_acknowledge(incident: Incident) -> None:
@@ -204,3 +220,8 @@ async def mark(
         session, principal, incident_id, action="incident.mark", idempotency_key=idempotency_key,
         source_ip=source_ip, check=lambda _: None, apply=apply,
     )  # fmt: skip
+
+
+async def open_rule_keys(session: AsyncSession, site_id: uuid.UUID) -> set[uuid.UUID]:
+    """Rules with an alert nobody has resolved yet."""
+    return await repository.open_rule_keys(session, site_id)

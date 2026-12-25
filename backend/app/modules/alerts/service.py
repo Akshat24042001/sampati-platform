@@ -21,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from backend.app.core import registry
 from backend.app.core.config import get_settings
 from backend.app.core.errors import NotFoundError
-from backend.app.modules.alerts import messages, repository
+from backend.app.modules.alerts import late, messages, repository
 from backend.app.modules.alerts.models import AlertJob
 from backend.app.modules.alerts.telegram import TelegramClient
 from backend.app.modules.cameras import service as cameras
@@ -133,6 +133,7 @@ async def _facts(session: AsyncSession, incident: Incident) -> messages.Facts:
         opened_at=incident.opened_at,
         resolved_at=incident.resolved_at,
         items=tuple(items),
+        found_late=incident.found_late,
     )
 
 
@@ -237,6 +238,29 @@ async def send_due(
             return
 
 
+async def _tell_late(
+    session: AsyncSession, site_id: uuid.UUID, config: Config, client: TelegramClient, now: datetime
+) -> None:
+    """High priority ones by themselves as soon as they are found; once every catch-up job is over, one
+    summary of everything (D17, D53)."""
+    for incident in await late.next_high(session, site_id, now, config.max_per_hour):
+        await _queue(session, site_id, incident, "opened", now)
+    await session.commit()
+    jobs = await late.finished(session, site_id, now)
+    if not jobs:
+        return
+    found = await late.incidents_of(session, site_id, jobs)
+    if found or late.worth_telling(jobs):
+        timezone = await repository.site_timezone(session, site_id) or DEFAULT_TIMEZONE
+        facts = [await _facts(session, i) for i in found]
+        result = await client.send(messages.away_text(facts, late.away(jobs), timezone, _link()), None)
+        if not result.ok:
+            logger.warning("late summary not sent: %s", result.error)
+            return
+    await late.mark_told(session, site_id, jobs, now)
+    await session.commit()
+
+
 async def run_cycle(
     factory: async_sessionmaker[AsyncSession],
     *,
@@ -261,4 +285,5 @@ async def run_cycle(
         client = TelegramClient(token.get_secret_value(), chat, config.timeout, transport)
         await send_due(session, site_id, config, client, now)
         await send_summary(session, site_id, config, client, now)
+        await _tell_late(session, site_id, config, client, now)
     return config.poll

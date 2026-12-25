@@ -5,9 +5,11 @@ from __future__ import annotations
 from datetime import datetime
 from pathlib import Path
 
+from contracts.buffer import SEGMENT_EXTENSION, SEGMENT_NAME_FORMAT
+
+EXTENSION = SEGMENT_EXTENSION
+NAME_FORMAT = SEGMENT_NAME_FORMAT
 SEGMENT_SECONDS = 60.0  # blueprint 3.5 rule 2: one-minute files
-EXTENSION = ".mkv"  # Matroska stays playable after a crash; MP4 without its end index does not (D32)
-NAME_FORMAT = "%Y%m%d-%H%M"
 
 
 def should_cut(is_key_frame: bool, packet_seconds: float, segment_start_seconds: float | None) -> bool:

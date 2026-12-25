@@ -18,6 +18,7 @@ DEV_ENV_FILE = ROOT_DIR / "local" / "dev.env"
 PREFIX = "SAMPATI_"
 DEFAULT_MEDIA_DIR = "local/media"
 DEFAULT_DETECTION_DIR = "local/detection"
+DEFAULT_BUFFER_DIR = "local/buffer"
 DEFAULT_GO2RTC_HOST = "127.0.0.1"
 DEFAULT_GO2RTC_RTSP_PORT = 8554
 
@@ -33,6 +34,11 @@ class VisionConfig:
     detection_dir: Path = ROOT_DIR / DEFAULT_DETECTION_DIR
     go2rtc_host: str = DEFAULT_GO2RTC_HOST
     go2rtc_rtsp_port: int = DEFAULT_GO2RTC_RTSP_PORT
+    buffer_dir: Path = ROOT_DIR / DEFAULT_BUFFER_DIR
+    # The recorder, for the catch-up (D53). A view-only login; without it only the local buffer is used.
+    recorder_host: str = ""
+    recorder_user: str = ""
+    recorder_password: str = field(default="", repr=False)
 
     def database_url(self) -> URL:
         return URL.create(
@@ -68,6 +74,7 @@ def load_config(environ: Mapping[str, str] | None = None, env_file: Path | None 
 
     media = Path(get("MEDIA_DIR", DEFAULT_MEDIA_DIR))
     detection = Path(get("DETECTION_DIR", DEFAULT_DETECTION_DIR))
+    buffer = Path(get("BUFFER_DIR", DEFAULT_BUFFER_DIR))
     return VisionConfig(
         db_host=get("DB_HOST", "127.0.0.1"),
         db_port=int(get("DB_PORT", "5433")),
@@ -78,4 +85,8 @@ def load_config(environ: Mapping[str, str] | None = None, env_file: Path | None 
         detection_dir=detection if detection.is_absolute() else ROOT_DIR / detection,
         go2rtc_host=get("VISION_GO2RTC_HOST", DEFAULT_GO2RTC_HOST),
         go2rtc_rtsp_port=int(get("VISION_GO2RTC_RTSP_PORT", str(DEFAULT_GO2RTC_RTSP_PORT))),
+        buffer_dir=buffer if buffer.is_absolute() else ROOT_DIR / buffer,
+        recorder_host=get("RECORDER_HOST", ""),
+        recorder_user=get("RECORDER_USER", ""),
+        recorder_password=get("RECORDER_PASSWORD", ""),
     )

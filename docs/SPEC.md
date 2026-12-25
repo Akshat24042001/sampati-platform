@@ -109,7 +109,7 @@ Version 0.1, written in Phase 0 on 18 December 2026. Source of truth for design 
 - A9. Hand counts for Phase 1 are typed into a CSV template the tools generate.
 - A10. Office test site (addresses taken from cam-era, nothing else): five Prama/Hikvision cameras at 192.168.1.201 to .205 (all answer on the video port from this PC), and a Hikvision-family recorder, very likely at 192.168.1.200 (the only other device with the video port open; login not tried).
 - A11. Camera logins are imported once from cam-era's encrypted store by a tool that never prints them, then stored Sampati's own way (DECISIONS D14). The stored account is `admin`; a view-only user is safer (SPEC Q8).
-- A12. Catch-up checks at 1 per second by default, decoding key frames only, which is enough for rules measured in minutes.
+- A12. Catch-up scouts key frames only, then checks the parts with people at the live rate. Checking key frames alone lost people who walk past (D53).
 
 ## 3. Settings registry coverage (B 4.2)
 Full design with defaults, limits, levels and permissions: `docs/SETTINGS.md` (it wins over this table).
@@ -131,7 +131,7 @@ Entities (cameras, zones, rules, shifts, holidays, users, roles, contacts, templ
 | Look | `look.logo`, `look.accent_colour`, `look.language`, `look.date_format` (site) | 6 |
 | Reports | `report.sections`, `report.schedule`, `report.recipients` (site) | 6 |
 | System | `system.log_keep_days`, `vision.config_poll_seconds`, `vision.zone_sample_seconds` (site) | 2 |
-| Recovery (B 3.5) | `recovery.watermark_seconds`, `recovery.min_gap_seconds`, `recovery.max_catchup_hours`, `recovery.catchup_checks_per_second`, `recovery.source_order` (site); `buffer.keep_hours`, `buffer.min_free_disk_gb` (site); `camera.source` direct or recorder channel (camera); `clock.max_offset_seconds` (site) | 3, 5 |
+| Recovery (B 3.5) | `recovery.enabled`, `recovery.min_gap_seconds`, `recovery.max_catchup_hours`, `recovery.load_percent`, `recovery.margin_seconds` (site); `buffer.keep_hours`, `buffer.min_free_disk_gb` (site); `camera.source` direct or recorder channel (camera); `clock.max_offset_seconds` (site) | 3, 5 |
 
 Fixed in code, never in the registry: the five rules in B 1.2, the audit log, password rules, legal limits in B 9.
 

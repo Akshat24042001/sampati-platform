@@ -71,7 +71,7 @@ export function PpeScreen() {
           </span>
         }
         actions={
-          allowed && form === null ? (
+          allowed ? (
             <Button variant="primary" onClick={() => edit(emptyItem())}>
               <Plus className="mr-1.5 size-4" aria-hidden />
               {t("ppe.add")}
@@ -105,7 +105,7 @@ export function PpeScreen() {
               })}
             />
           ))}
-          {allowed && form === null ? (
+          {allowed ? (
             <li>
               <button
                 type="button"

@@ -30,6 +30,7 @@ class FailReason(StrEnum):
     WRONG_PATH = "wrong_path"
     TIMED_OUT = "timed_out"
     CODEC_UNSUPPORTED = "codec_unsupported"
+    OTHER_NETWORK = "other_network"
 
 
 MESSAGES: dict[FailReason, str] = {
@@ -38,11 +39,13 @@ MESSAGES: dict[FailReason, str] = {
     FailReason.WRONG_PATH: "The camera answered, but not on that stream path. Check the sub stream path.",
     FailReason.TIMED_OUT: "The camera did not answer in time.",
     FailReason.CODEC_UNSUPPORTED: "The camera sends a video format Sampati cannot read. Use H.264 or H.265.",
+    FailReason.OTHER_NETWORK: "This computer is not on the same network as that camera. "
+    "Connect it to the camera network, or check the address.",
 }
 
 
 class ProbeError(Exception):
-    """A failed test. `reason` is one of the five plain reasons; the message is safe to show."""
+    """A failed test. `reason` is one of the plain reasons; the message is safe to show."""
 
     def __init__(self, reason: FailReason) -> None:
         super().__init__(MESSAGES[reason])
@@ -82,7 +85,8 @@ def classify(exc: BaseException) -> FailReason:
         exc, av.error.HTTPUnauthorizedError | av.error.HTTPForbiddenError | av.error.PermissionError
     ):
         return FailReason.WRONG_LOGIN
-    if isinstance(exc, av.error.HTTPNotFoundError):
+    # It answered, but has no video there. Makes differ: 404, 400 (Prama), a closed line, an empty stream.
+    if isinstance(exc, av.error.HTTPClientError | av.error.HTTPServerError | av.error.EOFError | IndexError):
         return FailReason.WRONG_PATH
     if isinstance(exc, av.error.TimeoutError | av.error.ContainerTimeoutError | TimeoutError):
         return FailReason.TIMED_OUT

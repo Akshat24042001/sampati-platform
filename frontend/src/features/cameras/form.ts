@@ -1,4 +1,4 @@
-import type { AddressForm, Camera, CameraCreate, CameraTestRequest, CameraUpdate } from "./types";
+import type { AddressForm, Camera, CameraCreate, CameraTest, CameraTestRequest, CameraUpdate } from "./types";
 
 const DEFAULT_PORT = "554";
 const PORT_MIN = 1;
@@ -43,6 +43,11 @@ export function testRequest(form: AddressForm, cameraId: string | null): CameraT
     username: form.username,
     password: form.password === "" ? null : form.password,
   };
+}
+
+/** The stream paths the test found, unless the person typed their own. */
+export function withPaths(form: AddressForm, found: CameraTest): AddressForm {
+  return { ...form, subPath: form.subPath || (found.sub_path ?? ""), mainPath: form.mainPath || (found.main_path ?? "") };
 }
 
 export function createBody(form: AddressForm, privacyConfirmed: boolean): CameraCreate {

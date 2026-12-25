@@ -5,15 +5,20 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, tzinfo
 from pathlib import Path
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import numpy as np
+from numpy.typing import NDArray
+
 from contracts.rules import Firing, RuleDef
-from contracts.vision import VISION_HEARTBEAT_SECONDS, CameraHealth, ZoneCount, ZoneDef
+from contracts.vision import VISION_HEARTBEAT_SECONDS, Box, CameraHealth, HealthReason, ZoneCount, ZoneDef
 from vision.blur import blur_heads, save_jpeg
+from vision.catchup.store import CatchupStore
 from vision.clock import FakeClock
 from vision.debug_frame import DetectionWriter, detection_path
 from vision.detect.base import Detector
@@ -28,6 +33,7 @@ from vision.rules.engine import RuleEngine
 from vision.setup_reader import DEFAULT_TIMEZONE, CameraSetup
 from vision.sources.base import Frame, VideoSource
 from vision.store import Store, explanation_payload, incident_row
+from vision.strip import StripConfig, StripFrame, StripKeeper, save_strip
 from vision.track.bytetrack import ByteTrackTracker
 from vision.training.collector import Collector
 from vision.zones.counter import ZoneCounter, split_ignored
@@ -70,7 +76,7 @@ class CameraRunner:
         zones: Sequence[ZoneDef],
         zone_smoothing: dict[str, float],
         rules: Sequence[RuleDef],
-        store: Store,
+        store: Store | CatchupStore,
         media_dir: Path,
         detector: Detector,
         detection_dir: Path | None = None,
@@ -99,6 +105,7 @@ class CameraRunner:
         self._health = HealthChecker(self._cam_id, camera.health)
         self._tracker = ByteTrackTracker()
         self._still = StillSet(camera.still, self.rules)
+        self._strip = StripKeeper(camera.strip)
         self._hold = zone_hold or {}
         self._counters = [
             ZoneCounter(z, zone_smoothing[z.zone_id], self._hold.get(z.zone_id, 0.0)) for z in zones
@@ -126,6 +133,8 @@ class CameraRunner:
         self.frames = 0
         # Training pictures (D48): set by the service when a collection may be open.
         self.collector: Collector | None = None
+        self.warming = False  # catch-up: only fill the counts, this time was already checked
+        self.still: Callable[[datetime], Frame | None] | None = None  # catch-up: a saved picture near a time
 
     @property
     def zones(self) -> list[ZoneDef]:
@@ -138,6 +147,15 @@ class CameraRunner:
     @property
     def rules(self) -> tuple[RuleDef, ...]:
         return self._engine.rules
+
+    def rule_state(self) -> list[dict[str, Any]]:
+        """Catch-up (D53): what the rules remember now, saved with the progress."""
+        return self._engine.dump_state()
+
+    def carry_on(self, state: Iterable[dict[str, Any]]) -> set[tuple[str, str]]:
+        """Catch-up (D53): go on from a saved rule state. Returns the alerts still going on."""
+        self._open = {_key(*key) for key in self._engine.load_state(state)}
+        return set(self._open)
 
     def replace_rules(self, rules: Sequence[RuleDef]) -> None:
         self._engine.replace_rules(narrow_rules(rules, self._cam_id, {z.zone_id for z in self._zones}))
@@ -159,6 +177,11 @@ class CameraRunner:
             return
         self.camera = replace(self.camera, still=config)
         self._still.set_base(config)
+
+    def replace_strip(self, config: StripConfig) -> None:
+        """New picture strip settings (A-11). Frames held for the old ones are dropped."""
+        self.camera = replace(self.camera, strip=config)
+        self._strip.set_config(config)
 
     def replace_setup(
         self,
@@ -215,6 +238,17 @@ class CameraRunner:
         health, counts = self._pipeline.stalled(now)
         await self._apply(now, health, counts, None)
 
+    async def quiet(self, ts: datetime, reason: HealthReason | None) -> None:
+        """Catch-up (D53): the scout saw nobody around ts, or could not see for `reason`."""
+        health, counts = self._pipeline.quiet(ts, reason)
+        if health.healthy:
+            self._still.observe(ts, [], 1, 1)
+        await self._apply(ts, health, counts, None)
+
+    async def blind(self, ts: datetime) -> None:
+        """Catch-up (D53): no saved video from ts on. Unknown, never Empty."""
+        await self.quiet(ts, HealthReason.SYSTEM_OFF)
+
     async def finish(self) -> None:
         if self.last_ts is not None:
             await self._store.watermark(self.camera.camera_id, self.last_ts)
@@ -240,6 +274,8 @@ class CameraRunner:
         self._clock.set(ts)
         zone_counts = {c.zone_id: c for c in counts}
         still, rule_still = self._still_counts(health, res)
+        if self.warming:
+            return
         inp = MeasureInput(
             ts=ts,
             zone_counts=zone_counts,
@@ -251,6 +287,11 @@ class CameraRunner:
         await self._record(ts, health, zone_counts, res)
         for firing in self._engine.evaluate(inp):
             await self._fire(firing, res, zone_counts, health)
+        for end in self._engine.take_ends():
+            await self._store.condition_end(*_key(end.rule_id, end.subject_id), end.ended_at, end.reason)
+        if res is not None and health.healthy:
+            boxes = [t.box for t in res.tracks]
+            self._strip.observe(self._engine.waiting(), ts, res.frame.image, boxes, self.camera.head_blur)
         for rule_id, subject in self._engine.cleared(inp):
             key = _key(rule_id, subject)
             if key in self._open:
@@ -323,20 +364,48 @@ class CameraRunner:
             camera_health={self._cam_id: reason},
         )
         row = incident_row(firing, self._site, self.camera.model, explanation)
-        snapshot = None if res is None else await self._save_snapshot(row["id"], firing, res)
-        incident_id = await self._store.create_incident(row, snapshot)
+        if res is not None:
+            image, boxes = res.frame.image, [t.box for t in res.tracks]
+            snapshot = await self._save_snapshot(row["id"], firing, image, boxes)
+        else:
+            snapshot = await self._save_still(row["id"], firing)
+        strip = await save_strip(
+            self._media, self._media_base(row["id"], firing), self._strip_frames(firing, res)
+        )
+        incident_id = await self._store.create_incident(row, snapshot, strip)
         if incident_id is None:
-            if snapshot is not None:
-                (self._media / snapshot).unlink(missing_ok=True)
+            for rel in [snapshot, *(p.path for p in strip)]:
+                if rel is not None:
+                    (self._media / rel).unlink(missing_ok=True)
             return
         self._open.add(_key(firing.rule_id, firing.subject_id))
         log.info("incident %s opened for rule %s", incident_id, firing.rule_id)
 
-    async def _save_snapshot(self, incident_id: uuid.UUID, firing: Firing, res: FrameResult) -> str | None:
-        image = res.frame.image
+    def _media_base(self, incident_id: uuid.UUID, firing: Firing) -> str:
+        return f"{self._site}/{firing.fired_at.date().isoformat()}/{incident_id}"
+
+    def _strip_frames(self, firing: Firing, res: FrameResult | None) -> list[StripFrame]:
+        """The frames kept over the waiting time, then the alert frame. Only from a camera that sees."""
+        alert = None
+        if res is not None and res.health.healthy:
+            boxes = [t.box for t in res.tracks]
+            alert = self._strip.alert_frame(firing.fired_at, res.frame.image, boxes, self.camera.head_blur)
+        return self._strip.take(firing.rule_id, firing.subject_id, firing.condition_since, alert)
+
+    async def _save_still(self, incident_id: uuid.UUID, firing: Firing) -> str | None:
+        """Catch-up (D53): an alert in skimmed time gets the nearest saved picture, blurred like any other."""
+        frame = None if self.still is None else await asyncio.to_thread(self.still, firing.fired_at)
+        if frame is None:
+            return None
+        seen = await asyncio.to_thread(self.detector.detect, frame.image)
+        return await self._save_snapshot(incident_id, firing, frame.image, [d.box for d in seen])
+
+    async def _save_snapshot(
+        self, incident_id: uuid.UUID, firing: Firing, image: NDArray[np.uint8], boxes: Sequence[Box]
+    ) -> str | None:
         if self.camera.head_blur:
-            image = blur_heads(image, [t.box for t in res.tracks])
-        rel = f"{self._site}/{firing.fired_at.date().isoformat()}/{incident_id}.jpg"
+            image = blur_heads(image, boxes)
+        rel = f"{self._media_base(incident_id, firing)}.jpg"
         try:
             await asyncio.to_thread(save_jpeg, image, self._media / rel)
         except OSError:

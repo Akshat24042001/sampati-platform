@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResult } from "@/lib/api";
-import type { Camera, CameraCreate, CameraTest, CameraTestRequest, CameraUpdate } from "./types";
+import type { Camera, CameraCreate, CameraTest, CameraTestRequest, CameraUpdate, FoundCamera } from "./types";
 
 export const CAMERAS_KEY = ["cameras"] as const;
 export const TEST_PATH = "/cameras/test";
@@ -45,6 +45,11 @@ export function useDeleteCamera() {
 /** One click, one connection attempt. Failures come back as data, not as an error. */
 export async function runTest(body: CameraTestRequest): Promise<ApiResult<CameraTest>> {
   return api<CameraTest>(TEST_PATH, { method: "POST", body });
+}
+
+/** Looks for cameras on this computer's network. Only runs on a click. */
+export function useFindCameras() {
+  return useMutation({ mutationFn: async () => need(await api<FoundCamera[]>("/cameras/find", { method: "POST" })) });
 }
 
 export function useCameras() {

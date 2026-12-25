@@ -45,6 +45,8 @@ def validation_message(exc: RequestValidationError) -> str:
     first = errors[0]
     where = ".".join(str(p) for p in first["loc"] if p not in ("body", "query", "path"))
     reason = str(first["msg"])
+    if first["type"] == "value_error":  # our own plain sentence
+        return reason.removeprefix("Value error, ")
     return f"{where}: {reason}" if where else reason
 
 

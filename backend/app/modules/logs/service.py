@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.paging import PageParams
 from backend.app.modules.logs import repository
 from backend.app.modules.logs.models import AuditLog
+from backend.app.modules.logs.schemas import AuditFilter
 
 
 async def record(
@@ -47,9 +48,9 @@ async def record(
 
 
 async def list_entries(
-    session: AsyncSession, params: PageParams, *, action: str | None = None, entity_type: str | None = None
+    session: AsyncSession, params: PageParams, wanted: AuditFilter
 ) -> tuple[Sequence[AuditLog], int]:
-    return await repository.list_entries(session, params, action=action, entity_type=entity_type)
+    return await repository.list_entries(session, params, wanted)
 
 
 async def has_idempotency_key(

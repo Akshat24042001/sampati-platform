@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, model_validator
+
+from backend.app.modules.cameras.address import clean_host, clean_path, unpack
 
 
 class CameraOut(BaseModel):
@@ -31,30 +34,41 @@ class CameraOut(BaseModel):
 
 
 MAX_PORT = 65535
+Host = Annotated[str, Field(min_length=1, max_length=255), AfterValidator(clean_host)]
+StreamPath = Annotated[str, Field(max_length=500), AfterValidator(clean_path)]
 
 
-class CameraCreate(BaseModel):
+class _Address(BaseModel):
+    """A whole address pasted in the address box fills the other fields."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _unpack(cls, data: Any) -> Any:
+        return unpack(data)
+
+
+class CameraCreate(_Address):
     """Wizard save. `privacy_confirmed` must be true or the API refuses."""
 
     name: str = Field(min_length=1, max_length=200)
-    host: str = Field(min_length=1, max_length=255)
+    host: Host
     port: int = Field(default=554, ge=1, le=MAX_PORT)
-    main_path: str = Field(default="", max_length=500)
-    sub_path: str = Field(default="", max_length=500)
+    main_path: StreamPath = ""
+    sub_path: StreamPath = ""
     username: str = Field(max_length=200)
     password: SecretStr
     enabled: bool = True
     privacy_confirmed: bool = False
 
 
-class CameraUpdate(BaseModel):
+class CameraUpdate(_Address):
     """Edit. Leave `password` out to keep the old one."""
 
     name: str | None = Field(default=None, min_length=1, max_length=200)
-    host: str | None = Field(default=None, min_length=1, max_length=255)
+    host: Host | None = None
     port: int | None = Field(default=None, ge=1, le=MAX_PORT)
-    main_path: str | None = Field(default=None, max_length=500)
-    sub_path: str | None = Field(default=None, max_length=500)
+    main_path: StreamPath | None = None
+    sub_path: StreamPath | None = None
     username: str | None = Field(default=None, max_length=200)
     password: SecretStr | None = None
 
@@ -63,13 +77,13 @@ class CameraEnable(BaseModel):
     privacy_confirmed: bool = False
 
 
-class CameraTestIn(BaseModel):
+class CameraTestIn(_Address):
     """Address fields plus login, or `camera_id` to fill the gaps (and the password) from a saved camera."""
 
     camera_id: uuid.UUID | None = None
-    host: str | None = Field(default=None, min_length=1, max_length=255)
+    host: Host | None = None
     port: int | None = Field(default=None, ge=1, le=MAX_PORT)
-    sub_path: str | None = Field(default=None, max_length=500)
+    sub_path: StreamPath | None = None
     username: str | None = Field(default=None, max_length=200)
     password: SecretStr | None = None
 
@@ -84,4 +98,14 @@ class CameraTestOut(BaseModel):
     width: int | None = None
     height: int | None = None
     fps: float | None = None
+    sub_path: str | None = None
+    main_path: str | None = None
     image_base64: str | None = None
+
+
+class FoundCamera(BaseModel):
+    """A device that answered on this PC's network. `added` when a saved camera has that address."""
+
+    host: str
+    name: str | None = None
+    added: bool = False

@@ -24,6 +24,8 @@ def diff_items(kind: Kind, old: Snapshot, new: Snapshot) -> list[ItemChange]:
             fields = [FieldChange(field=f, new=v) for f, v in after.items()]
             out.append(ItemChange(kind=kind, key=key, name=_name(after), change="added", fields=fields))
             continue
+        if "enabled" in after:  # rules saved before the switch existed were on
+            before = {"enabled": True, **before}
         fields = [
             FieldChange(field=f, old=before.get(f), new=v) for f, v in after.items() if before.get(f) != v
         ]

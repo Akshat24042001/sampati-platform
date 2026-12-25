@@ -59,7 +59,7 @@ function DrawBar({ corners, onUndo, onFinish, onCancel }: { corners: number; onU
   return (
     <div role="toolbar" aria-label={t("zones.step1")} className="absolute inset-x-2 bottom-2 flex flex-wrap items-center gap-2 rounded-card bg-ink/85 px-3 py-2 text-white shadow-card" onClick={(e) => e.stopPropagation()}>
       <span className="min-w-0 flex-1 text-sm font-medium" aria-live="polite">
-        {tf("zones.drawToolbar", { n: corners + 1, count: corners, min: MIN_CORNERS })}
+        {corners < MIN_CORNERS ? tf("zones.drawToolbar", { n: corners + 1, min: MIN_CORNERS }) : tf("zones.drawEnough", { count: corners })}
       </span>
       <button type="button" className={cn(btn, "hover:bg-white/15")} disabled={corners === 0} onClick={onUndo}>
         <Undo2 className="size-4" aria-hidden />

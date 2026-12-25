@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from contracts.db import tables as t
 from contracts.rules import Firing
 from contracts.vision import ZoneCount
+from vision.strip import StripPicture
 
 log = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ STATUS_OPEN = "open"
 STATUS_RESOLVED = "resolved"
 REASON_AUTO = "auto"
 KIND_SNAPSHOT = "snapshot"
+KIND_STRIP = "strip"
 
 
 def idempotency_key(f: Firing) -> str:
@@ -82,6 +84,19 @@ def incident_row(
         "explanation": explanation,
         "idempotency_key": idempotency_key(f),
     }
+
+
+def strip_rows(incident_id: Any, strip: Sequence[StripPicture]) -> list[dict[str, Any]]:
+    return [
+        {
+            "incident_id": incident_id,
+            "kind": KIND_STRIP,
+            "path": p.path,
+            "position": p.position,
+            "taken_at": p.taken_at,
+        }
+        for p in strip
+    ]
 
 
 def audit_row(
@@ -178,11 +193,11 @@ class Store:
         return True
 
     async def create_incident(
-        self, row: dict[str, Any], snapshot_path: str | None = None
+        self, row: dict[str, Any], snapshot_path: str | None = None, strip: Sequence[StripPicture] = ()
     ) -> uuid.UUID | None:
         """Insert with ON CONFLICT DO NOTHING. None when the key or the one-open rule already holds one.
 
-        The snapshot row and the audit row go in the same transaction; the audit row names the snapshot.
+        The snapshot and strip rows and the audit row go in the same transaction; the audit row names them.
         """
         async with self._engine.begin() as conn:
             stmt = insert(t.incidents).values(**row).on_conflict_do_nothing().returning(t.incidents.c.id)
@@ -195,10 +210,42 @@ class Store:
                 new_value["snapshot"] = snapshot_path
                 media = {"incident_id": new_id, "kind": KIND_SNAPSHOT, "path": snapshot_path}
                 await conn.execute(insert(t.incident_media).values(**media))
+            if strip:
+                new_value["strip"] = [p.path for p in strip]
+                await conn.execute(insert(t.incident_media).values(strip_rows(new_id, strip)))
             await conn.execute(
                 insert(t.audit_log).values(**audit_row(self._site, "incident.create", new_id, new_value))
             )
         return uuid.UUID(str(new_id))
+
+    async def condition_end(
+        self, rule_key: str, subject_id: str, ended_at: datetime, reason: str
+    ) -> uuid.UUID | None:
+        """Record when the open incident's condition stopped (A-10), audited in one transaction.
+
+        Written once: a later end never replaces the first, so a gap is never counted as going on.
+        """
+        inc = t.incidents
+        stmt = (
+            update(inc)
+            .where(
+                inc.c.site_id == self._site,
+                inc.c.rule_key == uuid.UUID(rule_key),
+                inc.c.subject_id == uuid.UUID(subject_id),
+                inc.c.status != STATUS_RESOLVED,
+                inc.c.condition_ended_at.is_(None),
+            )
+            .values(condition_ended_at=ended_at, condition_end_reason=reason)
+            .returning(inc.c.id)
+        )
+        async with self._engine.begin() as conn:
+            found = (await conn.execute(stmt)).scalar()
+            if found is None:
+                return None
+            value = {"condition_ended_at": ended_at.isoformat(), "reason": reason}
+            audit = audit_row(self._site, "incident.condition_end", found, value)
+            await conn.execute(insert(t.audit_log).values(**audit))
+        return uuid.UUID(str(found))
 
     async def open_incidents(self) -> set[tuple[str, str]]:
         """(rule_key, subject_id) of incidents not resolved yet, so a restart can resolve them later."""

@@ -2,7 +2,7 @@
 
 import { Loading } from "@/components/ui/loading";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { CircleCheck, Bell, Search, Siren } from "lucide-react";
 import { Info } from "@/components/info";
@@ -38,6 +38,17 @@ export function Repeats({ incident }: { incident: Incident }) {
   );
 }
 
+/** Marks an alert found afterwards in saved video, because Sampati was off when it happened (D53). */
+export function FoundLate({ incident }: { incident: Incident }) {
+  if (!incident.found_late) return null;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Badge tone="muted">{t("incidents.foundLate")}</Badge>
+      <Info text={t("incidents.foundLateHelp")} />
+    </span>
+  );
+}
+
 interface RowProps {
   incident: Incident;
   zones: ZoneState[];
@@ -55,14 +66,14 @@ export function IncidentRow({ incident, zones, onOpen, canAct = false, busy = fa
   const buttons = available(incident, canAct && onAct !== undefined);
   return (
     <li className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 first:border-t-0 sm:flex-nowrap sm:px-5">
-      <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
+      <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 text-left max-sm:basis-full">
         <IconBox tone={tone}><Icon className="size-5" aria-hidden /></IconBox>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 font-semibold">{text.title} <Repeats incident={incident} /></span>
+          <span className="flex items-center gap-2 font-semibold">{text.title} <Repeats incident={incident} /><FoundLate incident={incident} /></span>
           <span className="block text-sm text-soft">{clockOn(incident.opened_at)} · {text.detail}</span>
         </span>
       </button>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:pl-13">
         <Badge tone={STATUS_TONE[incident.status as Status] ?? "muted"} dot>{t(`incidents.status.${incident.status as Status}`)}</Badge>
         {buttons.acknowledge && <Button disabled={busy} onClick={() => onAct?.("acknowledge")}>{t("incidents.acknowledge")}</Button>}
         {buttons.resolve && <Button disabled={busy} onClick={() => onAct?.("resolve")}>{t("incidents.resolve")}</Button>}
@@ -114,7 +125,7 @@ function columns(zones: ZoneState[], canAct: boolean, act: ReturnType<typeof use
         );
       },
     },
-    { key: "what", header: t("incidents.col.what"), className: "xl:min-w-64", cell: (i) => { const x = explain(i, zones); return <span className="flex flex-col"><span className="flex items-center gap-2 font-semibold">{x.title} <Repeats incident={i} /></span><span className="text-xs text-soft">{x.detail}</span></span>; } },
+    { key: "what", stack: true, header: t("incidents.col.what"), className: "xl:min-w-64", cell: (i) => { const x = explain(i, zones); return <span className="flex flex-col"><span className="flex items-center gap-2 font-semibold">{x.title} <Repeats incident={i} /><FoundLate incident={i} /></span><span className="text-xs text-soft">{x.detail}</span></span>; } },
     { key: "zone", header: t("incidents.col.zone"), hideOnPhone: true, className: "max-xl:hidden", cell: (i) => zoneName(i, zones) },
     { key: "opened", header: t("incidents.col.opened"), sortValue: (i) => Date.parse(i.opened_at), cell: (i) => clockOn(i.opened_at) },
     {
@@ -145,37 +156,42 @@ function zoneName(i: Incident, zones: ZoneState[]): string {
 }
 
 
-function Detail({ incident, zones, canAct, onClose, act }: { incident: Incident; zones: ZoneState[]; canAct: boolean; onClose: () => void; act: ReturnType<typeof useActWithNotice> }) {
-  const snapshot = useSnapshot(incident.id);
-  const status = snapshot.isPending ? "loading" : snapshot.isError ? "error" : "ready";
-  const box = useRef<HTMLDivElement>(null);
-  // An alert opened from a link sits under the list, so bring it into view.
-  useEffect(() => box.current?.scrollIntoView({ block: "nearest" }), []);
+/** The alert named in the address is not on this page: still loading, missing, or not reachable. */
+function Missing({ query }: { query: ReturnType<typeof useIncident> }) {
+  if (query.isPending) return <Loading label={t("incidents.loading")} className="justify-center" />;
   return (
-    <div ref={box}>
-    <IncidentDetail
-      incident={incident}
-      zones={zones}
-      canAct={canAct}
-      picture={{ status, url: snapshot.data ?? null }}
-      busy={act.savingId === incident.id}
-      failed={act.isError}
-      onAct={(action) => act.run(incident.id, action)}
-      onClose={onClose}
-    />
+    <div role="alert" className="flex flex-wrap items-center gap-3">
+      <span>{query.isError ? t("incidents.error") : t("incidents.notFound")}</span>
+      {query.isError && <Button onClick={() => void query.refetch()}>{t("incidents.retry")}</Button>}
     </div>
   );
 }
 
-/** The alert named in the address is not on this page: still loading, missing, or not reachable. */
-function Missing({ query, onClose }: { query: ReturnType<typeof useIncident>; onClose: () => void }) {
-  if (query.isPending) return <Card className="mt-4"><Loading label={t("incidents.loading")} className="justify-center" /></Card>;
+interface PanelProps {
+  incident?: Incident;
+  query: ReturnType<typeof useIncident>;
+  zones: ZoneState[];
+  canAct: boolean;
+  act: ReturnType<typeof useActWithNotice>;
+  onClose: () => void;
+}
+
+/** Stays open while an alert is in the address, so it does not blink when the list changes. */
+function Panel({ incident, query, zones, canAct, act, onClose }: PanelProps) {
+  const snapshot = useSnapshot(incident?.id ?? null);
+  const status = snapshot.isPending ? "loading" : snapshot.isError ? "error" : "ready";
   return (
-    <Card role="alert" className="mt-4 flex flex-wrap items-center gap-3">
-      <span>{query.isError ? t("incidents.error") : t("incidents.notFound")}</span>
-      {query.isError && <Button onClick={() => void query.refetch()}>{t("incidents.retry")}</Button>}
-      <Button onClick={onClose}>{t("incidents.close")}</Button>
-    </Card>
+    <IncidentDetail
+      incident={incident}
+      placeholder={<Missing query={query} />}
+      zones={zones}
+      canAct={canAct}
+      picture={{ status, url: snapshot.data ?? null }}
+      busy={incident !== undefined && act.savingId === incident.id}
+      failed={act.isError}
+      onAct={(action) => incident && act.run(incident.id, action)}
+      onClose={onClose}
+    />
   );
 }
 
@@ -263,8 +279,7 @@ export function IncidentsScreen() {
           <Button disabled={page >= pages} onClick={() => setPage(page + 1)}>{t("incidents.next")}</Button>
         </div>
       )}
-      {openId && !opened && <Missing query={one} onClose={() => setOpenId(null)} />}
-      {opened && <Detail key={opened.id} incident={opened} zones={zones} canAct={canAct} act={act} onClose={() => setOpenId(null)} />}
+      {openId && <Panel incident={opened ?? undefined} query={one} zones={zones} canAct={canAct} act={act} onClose={() => setOpenId(null)} />}
     </>
   );
 }

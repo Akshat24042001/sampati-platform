@@ -64,8 +64,8 @@ export const useIncidentPage = (status: Status, page: number, q = "") =>
 export const useIncident = (id: string | null) =>
   useQuery({ queryKey: ["incidents", "one", id], queryFn: () => fetchOne(id ?? ""), enabled: id !== null });
 
-export const useSnapshot = (id: string) =>
-  useQuery({ queryKey: ["snapshot", id], queryFn: () => fetchSnapshot(id), staleTime: Infinity, retry: false });
+export const useSnapshot = (id: string | null) =>
+  useQuery({ queryKey: ["snapshot", id], queryFn: () => fetchSnapshot(id ?? ""), enabled: id !== null, staleTime: Infinity, retry: false });
 
 export function useAct() {
   const client = useQueryClient();

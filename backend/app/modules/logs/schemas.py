@@ -1,10 +1,22 @@
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
+
+
+@dataclass(frozen=True)
+class AuditFilter:
+    """What to show. Every field is optional; `date_to` is not included."""
+
+    action: str | None = None
+    entity_type: str | None = None
+    actor_user_id: uuid.UUID | None = None
+    date_from: datetime | None = None
+    date_to: datetime | None = None
 
 
 class AuditEntryOut(BaseModel):

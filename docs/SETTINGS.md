@@ -161,6 +161,8 @@ Alert groups (who gets told: names, phone numbers, opt-in) are edited on People 
 | `incident.severity_names` | Names for low, medium, high | S | Low, Medium, High | A | I |
 | `incident.close_reasons` | Reasons offered when closing | S | built-in list | A | I |
 | `incident.note_required_for` | Marks that need a note | S | False alert | A | I |
+| `incident.strip_frames` | Blurred pictures kept per alert, spread over the rule's waiting time, start to alert, 3 to 5 (A-11) | S | 4 | A | I |
+| `incident.strip_max_width` | Widest each alert picture is kept and saved, in pixels, 320 to 1280 (A-11) | S | 640 | A | I |
 
 ## 10. Catch-up after outages (blueprint 3.5)
 
@@ -169,14 +171,14 @@ Alert groups (who gets told: names, phone numbers, opt-in) are edited on People 
 | `buffer.enabled` | Keep a local copy of video | S, C | on | | A | I |
 | `buffer.keep_hours` | Hours of local video kept | S | 24 | 1 to 168 | A | I |
 | `buffer.min_free_disk_gb` | Delete oldest video before free space drops below | S | 20 | 5 to 500 | A | I |
+| `recovery.enabled` | Check the time Sampati was off | S | on | | A | I |
 | `recovery.min_gap_seconds` | Gaps shorter than this are ignored | S | 30 | 5 to 600 | A | I |
-| `recovery.max_catchup_hours` | Look back at most | S | 6 | 0 to 72 | A | I |
-| `recovery.catchup_checks_per_second` | Check rate when catching up | S | 1 | 0.2 to 5 | A | I |
-| `recovery.source_order` | Where to look first | S | buffer, recorder | | A | I |
-| `recovery.watermark_seconds` | How often progress is saved | S | 5 | 1 to 60 | A | I |
+| `recovery.max_catchup_hours` | Look back at most. 72 covers a weekend | S | 72 | 0 to 168 | A | I |
+| `recovery.load_percent` | How hard to work on old video. 50 rests as long as it works | S | 50 | 10 to 100 | A | I |
+| `recovery.margin_seconds` | Look closely this long before and after a person is seen | S | 30 | 5 to 120 | A | I |
 | `clock.max_offset_seconds` | Warn when a camera or recorder clock is off by more | S | 60 | 5 to 3600 | A | I |
 
-The recorder (address, login, channel per camera) is edited in the camera wizard.
+The buffer is always looked at first, then the recorder. The recorder address and its view-only login are `SAMPATI_RECORDER_HOST`, `SAMPATI_RECORDER_USER` and `SAMPATI_RECORDER_PASSWORD` in `local/dev.env` (never `.env`); each camera's channel is found by its address (D53). Progress is saved with the results, not on a timer.
 
 ## 11. Privacy
 

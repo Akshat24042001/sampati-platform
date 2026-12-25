@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import type { Incident, ZoneState } from "@/features/today/types";
 import { available, pagesFor } from "./actions";
-import { IncidentDetail } from "./incident-detail";
+import { IncidentDetail, Lightbox } from "./incident-detail";
 import { IncidentRow, IncidentsScreen } from "./incidents-screen";
 import { act, fetchOne, fetchPage } from "./queries";
 
@@ -12,6 +12,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: () => undefined }),
   useSearchParams: () => new URLSearchParams(address.search),
 }));
+
+// Panels are drawn through a portal into the page. There is no page here, so draw them in place.
+vi.mock("react-dom", async (original) => ({ ...(await original<typeof import("react-dom")>()), createPortal: (node: unknown) => node }));
+vi.stubGlobal("document", {});
 
 const noop = (): void => undefined;
 const incident = (over: Partial<Incident> = {}): Incident =>
@@ -72,6 +76,12 @@ describe("incident row and detail states", () => {
     const plain = renderToStaticMarkup(<IncidentRow incident={incident()} zones={zones} onOpen={noop} />);
     expect(plain).not.toContain("\u00d7");
   });
+  it("says when an alert was found later in saved video", () => {
+    const html = renderToStaticMarkup(<IncidentRow incident={incident({ found_late: true })} zones={zones} onOpen={noop} />);
+    expect(html).toContain("Found later");
+    const plain = renderToStaticMarkup(<IncidentRow incident={incident()} zones={zones} onOpen={noop} />);
+    expect(plain).not.toContain("Found later");
+  });
   it("searches on the server", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
       new Response(JSON.stringify({ data: { items: [], total: 0, page: 1, page_size: 20 }, error: null }), { status: 200 }),
@@ -86,6 +96,21 @@ describe("incident row and detail states", () => {
   });
 });
 
+describe("alert panel and large picture", () => {
+  it("shows the alert in a dialog with the picture ready to enlarge", () => {
+    const html = detail(incident(), true);
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('aria-label="Make the picture larger"');
+    expect(html.match(/role="dialog"/g)).toHaveLength(1);
+  });
+  it("shows the large picture only while open, with Close", () => {
+    const open = renderToStaticMarkup(<Lightbox url="blob:x" open onClose={noop} />);
+    expect(open).toContain('role="dialog"');
+    expect(open).toContain("Close");
+    expect(renderToStaticMarkup(<Lightbox url="blob:x" open={false} onClose={noop} />)).toBe("");
+  });
+});
+
 describe("opening an alert by link", () => {
   const screen = (id: string, found: Incident | null) => {
     address.search = `id=${id}`;
@@ -95,6 +120,7 @@ describe("opening an alert by link", () => {
   };
   it("opens the alert in the address even when it is not on the page", () => {
     const html = screen("i9", incident({ id: "i9", mark: "real" }));
+    expect(html).toContain('role="dialog"');
     expect(html).toContain("Marked: Real");
     expect(html).not.toContain("This alert was not found");
   });

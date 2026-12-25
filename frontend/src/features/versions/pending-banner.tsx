@@ -6,6 +6,7 @@ import { TriangleExclamationPoint } from "lucide-react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { IconBox } from "@/components/ui/section";
+import { Sheet } from "@/components/ui/sheet";
 import { ChangeList } from "@/features/rules/change-list";
 import { discardDraft, publishDraft, useChanges } from "@/features/rules/queries";
 import { t, tf } from "@/lib/i18n";
@@ -62,9 +63,11 @@ export function PendingBanner({ busy = false }: { busy?: boolean }) {
         <Button className="flex-1 sm:flex-none" disabled={act.isPending} onClick={() => void run(false)}>
           {t("versions.throwAway")}
         </Button>
-        <Button className="sm:ml-auto" onClick={() => setOpen(!open)}>{open ? t("versions.hideDetails") : t("versions.details")}</Button>
+        <Button className="sm:ml-auto" onClick={() => setOpen(true)}>{t("versions.details")}</Button>
       </div>
-      {open ? <ChangeList items={data.changes} /> : null}
+      <Sheet open={open} title={t("versions.pendingLabel")} onClose={() => setOpen(false)}>
+        <ChangeList items={data.changes} />
+      </Sheet>
     </section>
   );
 }

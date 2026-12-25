@@ -114,6 +114,12 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("buffer.enabled", "bool", True, "SC"),
     _d("buffer.keep_hours", "int", 24, "S", lo=1, hi=168),
     _d("buffer.min_free_disk_gb", "int", 20, "S", lo=5, hi=500),
+    # Catch-up after Sampati was off (D53). `vision.catchup.plan.CatchupConfig` holds the same defaults.
+    _d("recovery.enabled", "bool", True, "S"),
+    _d("recovery.min_gap_seconds", "int", 30, "S", lo=5, hi=600),
+    _d("recovery.max_catchup_hours", "int", 72, "S", lo=0, hi=168),
+    _d("recovery.load_percent", "int", 50, "S", lo=10, hi=100),
+    _d("recovery.margin_seconds", "int", 30, "S", lo=5, hi=120),
     # 8. Alerts (Telegram, D39)
     _d("alert.telegram_enabled", "bool", True, "S"),
     _d("alert.telegram_poll_seconds", "int", 5, "S", lo=2, hi=60),
@@ -126,6 +132,9 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("alert.telegram_max_per_hour", "int", 10, "S", lo=1, hi=200),
     _d("alert.telegram_high_always", "bool", True, "S"),
     _d("alert.telegram_summary_minutes", "int", 60, "S", lo=15, hi=1440),
+    # Picture strip of an alert (A-11): blurred frames over the waiting time, kept in memory until it fires.
+    _d("incident.strip_frames", "int", 4, "S", lo=3, hi=5),
+    _d("incident.strip_max_width", "int", 640, "S", lo=320, hi=1280),
     # 6. Rules: permits to work (D43)
     _d("permits.max_hours", "int", 8, "S", lo=1, hi=72),
     # Rules: defaults for a rule that leaves them empty (D45)

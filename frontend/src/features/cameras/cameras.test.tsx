@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AddressStep } from "./address-step";
 import { CameraList, EnableConfirm } from "./camera-list";
 import { Stepper } from "./camera-wizard";
-import { addressComplete, emptyForm, formOf, testRequest, updateBody } from "./form";
+import { addressComplete, emptyForm, formOf, testRequest, updateBody, withPaths } from "./form";
+import { FoundList } from "./find-cameras";
 import { PrivacyStep } from "./privacy-step";
 import { runTest, switchCamera } from "./queries";
 import { reasonText, TestStep } from "./test-step";
-import type { AddressForm, Camera, CameraTest, TestState } from "./types";
+import type { AddressForm, Camera, CameraTest, FoundCamera, TestState } from "./types";
 import { useAuth } from "@/stores/auth";
 
 const HTTP_OK = 200;
@@ -87,6 +88,7 @@ describe("step 2: test", () => {
     ["timed_out", "did not answer in time"],
     ["codec_unsupported", "video format Sampati cannot read"],
     ["network", "Could not reach the Sampati server"],
+    ["other_network", "not on the same network"],
     ["something_new", "The test did not work. Check the details"],
   ])("explains %s in plain words", (reason, words) => {
     const html = test({ kind: "failed", reason });
@@ -94,6 +96,33 @@ describe("step 2: test", () => {
     expect(html).toContain(words);
     expect(reasonText(reason)).toContain(words);
     expect(html).not.toContain("data:image");
+  });
+});
+
+describe("finding cameras", () => {
+  const list = (found: FoundCamera[]) =>
+    renderToStaticMarkup(<FoundList found={found} chosen="10.0.0.5" onPick={noop} />);
+  it("lists what answered, marks the chosen one and those already added", () => {
+    const html = list([
+      { host: "10.0.0.5", name: "Gate model", added: false },
+      { host: "10.0.0.6", name: null, added: true },
+    ]);
+    expect(html).toContain("2 found");
+    expect(html).toContain("Gate model");
+    expect(html).toContain("Camera or recorder");
+    expect(html).toContain("Already added");
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+  });
+  it("says what to check when nothing answers", () => {
+    expect(list([])).toContain("same network as the cameras");
+  });
+  it("fills in the stream paths found, but keeps typed ones", () => {
+    const found = { ...good, sub_path: "/s", main_path: "/m" };
+    expect(withPaths(filled(), found)).toMatchObject({ subPath: "/s", mainPath: "/m" });
+    expect(withPaths(filled({ subPath: "/mine" }), found).subPath).toBe("/mine");
+  });
+  it("shows the server's own sentence when it refuses the address", () => {
+    expect(test({ kind: "failed", reason: "network", message: "That address does not look right." })).toContain("does not look right");
   });
 });
 

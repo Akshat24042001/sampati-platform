@@ -4,7 +4,8 @@ import { Loading } from "@/components/ui/loading";
 import { useEffect, useState } from "react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
-import { Empty, Section } from "@/components/ui/section";
+import { Empty } from "@/components/ui/section";
+import { Sheet } from "@/components/ui/sheet";
 import type { PpeItem } from "@/features/ppe/queries";
 import { t, tf } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
@@ -26,7 +27,7 @@ function Picture({ sampleId }: { sampleId: string }) {
   if (picture.isError) return <p className="p-8 text-center text-soft">{t("training.pictureGone")}</p>;
   if (!picture.data) return <Loading label={t("app.loading")} className="justify-center p-8" />;
   // eslint-disable-next-line @next/next/no-img-element -- a blob address, not a file Next can optimise
-  return <img src={picture.data} alt={t("training.pictureAlt")} className="mx-auto max-h-[60vh] w-auto rounded-card object-contain" />;
+  return <img src={picture.data} alt={t("training.pictureAlt")} className="mx-auto max-h-[60vh] w-auto max-w-full rounded-card object-contain" />;
 }
 
 export function MarkButtons({ sample, item, focused, onMark }: { sample: Sample; item: PpeItem; focused: boolean; onMark: (value: Mark) => void }) {
@@ -49,7 +50,7 @@ export function MarkButtons({ sample, item, focused, onMark }: { sample: Sample;
   );
 }
 
-export function Marker({ collectionId, items }: { collectionId: string; items: PpeItem[] }) {
+export function Marker({ collectionId, items, onClose }: { collectionId: string; items: PpeItem[]; onClose: () => void }) {
   const samples = useSamples(collectionId);
   const mark = useSetMark(collectionId);
   const [at, setAt] = useState(0);
@@ -89,19 +90,26 @@ export function Marker({ collectionId, items }: { collectionId: string; items: P
   });
 
   const done = markedCount(list, ids);
+  const nav = sample && items.length > 0 ? (
+    <div className="flex w-full flex-wrap justify-between gap-2">
+      <Button onClick={() => move(at - 1)}>{t("training.previous")}</Button>
+      <Button onClick={() => move(nextUnmarked(list, ids, at))}>{t("training.skip")}</Button>
+      <Button onClick={() => move(at + 1)}>{t("training.next")}</Button>
+    </div>
+  ) : undefined;
   return (
-    <Section
-      title={<>{t("training.marking")} <Info text={t("training.keysHelp")} /></>}
-      sub={list.length ? tf("training.progress", { done, total: list.length }) : undefined}
-    >
+    <Sheet open xl title={t("training.marking")} description={list.length ? tf("training.progress", { done, total: list.length }) : undefined} onClose={onClose} footer={nav}>
       {items.length === 0 ? (
         <Empty title={t("training.noItems")} sub={t("training.noItemsSub")} />
       ) : !sample ? (
         <Empty title={t("training.noPictures")} sub={t("training.noPicturesSub")} />
       ) : (
         <div className="flex flex-col gap-4">
-          <div className="h-2 overflow-hidden rounded-full bg-line" aria-hidden>
-            <div className="h-full bg-forest" style={{ width: `${(done / list.length) * 100}%` }} />
+          <div className="flex items-center gap-2">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-line" aria-hidden>
+              <div className="h-full bg-forest" style={{ width: `${(done / list.length) * 100}%` }} />
+            </div>
+            <Info text={t("training.keysHelp")} />
           </div>
           <Picture sampleId={sample.id} />
           <p className="text-center text-sm text-soft">{tf("training.pictureOf", { n: at + 1, total: list.length, time: new Date(sample.taken_at).toLocaleString("en-GB") })}</p>
@@ -110,13 +118,8 @@ export function Marker({ collectionId, items }: { collectionId: string; items: P
               <MarkButtons key={item.id} sample={sample} item={item} focused={n === focus} onMark={(v) => put(item, v)} />
             ))}
           </div>
-          <div className="flex flex-wrap justify-between gap-2">
-            <Button onClick={() => move(at - 1)}>{t("training.previous")}</Button>
-            <Button onClick={() => move(nextUnmarked(list, ids, at))}>{t("training.skip")}</Button>
-            <Button onClick={() => move(at + 1)}>{t("training.next")}</Button>
-          </div>
         </div>
       )}
-    </Section>
+    </Sheet>
   );
 }

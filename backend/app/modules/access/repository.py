@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 
 from sqlalchemy import select, update
@@ -26,6 +27,22 @@ async def add_user(session: AsyncSession, user: User) -> User:
     session.add(user)
     await session.flush()
     return user
+
+
+async def list_users(session: AsyncSession) -> Sequence[User]:
+    return (await session.scalars(select(User).order_by(User.username))).all()
+
+
+async def lock_active_owner_ids(session: AsyncSession, owner_role: str) -> set[uuid.UUID]:
+    """Locked until commit, so two changes at once cannot both remove "the other" Owner."""
+    query = (
+        select(User.id)
+        .join(Role, User.role_id == Role.id)
+        .where(Role.name == owner_role, User.is_active)
+        .order_by(User.id)
+        .with_for_update(of=User)
+    )
+    return set((await session.scalars(query)).all())
 
 
 async def add_session(session: AsyncSession, row: AuthSession) -> AuthSession:

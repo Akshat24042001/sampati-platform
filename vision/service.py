@@ -27,6 +27,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from contracts.redact import install as install_redaction
 from vision.camera_runner import CameraRunner
+from vision.catchup.service import person_detector, start_catchup
+from vision.catchup.store import CatchupStore
 from vision.clock import SystemClock
 from vision.config import ROOT_DIR, VisionConfig, load_config
 from vision.detect.base import Detector
@@ -99,6 +101,7 @@ def apply_setup(setup: Setup, runners: Sequence[CameraRunner]) -> None:
         cam = next((c for c in setup.cameras if c.camera_id == runner.camera.camera_id), None)
         if cam is not None:
             runner.replace_still(cam.still)
+            runner.replace_strip(cam.strip)
 
 
 class Fleet:
@@ -201,7 +204,7 @@ async def poll_versions(
 
 def make_runners(
     setup: Setup,
-    store: Store,
+    store: Store | CatchupStore,
     media: Path,
     detectors: DetectorFactory,
     detection_dir: Path | None = None,
@@ -279,6 +282,21 @@ async def run_service(
                 log.exception("could not report the loaded version")
 
         await report(setup.version_number)
+
+        def late_runner(fresh: Setup, camera_id: uuid.UUID, late: CatchupStore) -> CameraRunner | None:
+            """A runner for the past: same zones, rules and person model as live, its own store."""
+            cams = [c for c in fresh.cameras if c.camera_id == camera_id]
+            detector = person_detector(fleet.runners, camera_id)
+            if not cams or detector is None:
+                return None
+            made = make_runners(replace(fresh, cameras=cams), late, config.media_dir, lambda _: detector)
+            return made[0] if made else None
+
+        # Before any live frame: the first one moves the watermark that marks where the gap began (D53).
+        catchup = None
+        if not once_file:
+            catchup = await start_catchup(engine, reader, setup, config, datetime.now(UTC), late_runner)
+        catchup_task = None
         fleet = Fleet(
             runners,
             lambda s: make_runners(
@@ -296,10 +314,10 @@ async def run_service(
         kit_poller = None
         if ppe is not None:
 
-            def person_detector(camera_id: uuid.UUID) -> Detector | None:
-                return next((r.detector for r in fleet.runners if r.camera.camera_id == camera_id), None)
+            def detector_of(camera_id: uuid.UUID) -> Detector | None:
+                return person_detector(fleet.runners, camera_id)
 
-            kit = ppe.poll(site_id, person_detector, setup.poll_seconds, config.go2rtc_host)
+            kit = ppe.poll(site_id, detector_of, setup.poll_seconds, config.go2rtc_host)
             kit_poller = asyncio.create_task(kit)
         training_poller = None
         if training is not None:
@@ -313,6 +331,9 @@ async def run_service(
                 for r in runners:
                     if r.camera.source_kind == "rtsp":
                         fleet.start(r)
+                if catchup is not None:
+                    catchup_task = asyncio.create_task(catchup.run())
+                    catchup_task.add_done_callback(fleet._ended)
             await asyncio.gather(*(play_file(r, loop) for r in files))
             for r in runners:
                 log.info("camera %s: %d frames", r.camera.name, r.frames)
@@ -320,6 +341,8 @@ async def run_service(
                 await asyncio.Event().wait()
         finally:
             poller.cancel()
+            if catchup_task is not None:
+                catchup_task.cancel()
             if kit_poller is not None:
                 kit_poller.cancel()
             if training_poller is not None:

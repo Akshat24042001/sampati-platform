@@ -19,7 +19,7 @@ const CHIP = "inline-flex min-h-11 cursor-pointer items-center rounded-full bord
 const DEFAULT_MINUTES = 60;
 const TONE = { collecting: "ok", waiting: "warn", finished: "muted", uploads: "muted" } as const;
 
-function NewCollection({ onDone }: { onDone: (id: string) => void }) {
+function NewCollection({ onDone }: { onDone: () => void }) {
   const cameras = useCameras();
   const create = useCreateCollection();
   const [cameraId, setCameraId] = useState("");
@@ -35,7 +35,7 @@ function NewCollection({ onDone }: { onDone: (id: string) => void }) {
     create.mutate(body, {
       onSuccess: (c) => {
         notify(tf("training.created", { name: c.name }));
-        onDone(c.id);
+        onDone();
       },
       onError: (e) => notify(e.message, "error"),
     });
@@ -47,10 +47,10 @@ function NewCollection({ onDone }: { onDone: (id: string) => void }) {
       title={t("training.newTitle")}
       description={t("training.newSub")}
       dirty={cameraId !== "" || name !== ""}
-      onClose={() => onDone("")}
+      onClose={() => onDone()}
       footer={
         <>
-          <Button type="button" onClick={() => onDone("")}>{t("training.cancel")}</Button>
+          <Button type="button" onClick={() => onDone()}>{t("training.cancel")}</Button>
           <Button type="submit" form={formId} variant="primary" disabled={blocked !== null || create.isPending}>{create.isPending ? t("common.saving") : t("training.create")}</Button>
         </>
       }
@@ -116,7 +116,7 @@ export function CollectionRow({ c, selected, onOpen }: { c: Collection; selected
   const running = c.status === "collecting" || c.status === "waiting";
   return (
     <li className={cn("flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 sm:px-5", selected && "bg-forest/5")}>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 max-sm:basis-full">
         <div className="flex flex-wrap items-center gap-2 font-semibold">
           {c.name}
           <Badge tone={TONE[c.status]}>{t(`training.status.${c.status}`)}</Badge>
@@ -156,7 +156,7 @@ export function Collections({ list, selected, onOpen }: { list: Collection[]; se
           ))}
         </ul>
       )}
-      {adding ? <NewCollection onDone={(id) => { setAdding(false); if (id) onOpen(id); }} /> : null}
+      {adding ? <NewCollection onDone={() => setAdding(false)} /> : null}
     </Section>
   );
 }

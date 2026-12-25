@@ -27,9 +27,15 @@ def _job_exists(kind: str, *extra: ColumnElement[bool]) -> ColumnElement[bool]:
 
 
 async def new_incidents(session: AsyncSession, site_id: uuid.UUID, since: datetime) -> Sequence[Incident]:
+    """Alerts found late in saved video are told by `late.py`, never as if they were live (D53)."""
     query = (
         select(Incident)
-        .where(Incident.site_id == site_id, Incident.opened_at >= since, ~_job_exists("opened"))
+        .where(
+            Incident.site_id == site_id,
+            Incident.opened_at >= since,
+            Incident.found_late.is_(False),
+            ~_job_exists("opened"),
+        )
         .order_by(Incident.opened_at)
         .limit(BATCH)
     )
@@ -114,3 +120,11 @@ async def held_jobs(session: AsyncSession) -> Sequence[AlertJob]:
         .limit(BATCH)
     )
     return (await session.scalars(query)).all()
+
+
+async def with_job(session: AsyncSession, incident_ids: Sequence[uuid.UUID], kind: str) -> set[uuid.UUID]:
+    """Which of these incidents already have a Telegram message of this kind, sent or waiting."""
+    query = select(AlertJob.incident_id).where(
+        AlertJob.incident_id.in_(incident_ids), AlertJob.channel == CHANNEL_TELEGRAM, AlertJob.kind == kind
+    )
+    return set((await session.scalars(query)).all())

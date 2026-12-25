@@ -45,6 +45,7 @@ metadata = MetaData(naming_convention=NAMING_CONVENTION)
 STATUSES = ("open", "acknowledged", "resolved")
 MARKS = ("real", "false_alert", "unsure")
 RESOLVED_REASONS = ("auto", "user")
+END_REASONS = ("cleared", "unknown")  # why the condition of an alert stopped (A-10)
 OPEN_INCIDENT_INDEX = "uq_incidents_one_open"
 
 
@@ -146,10 +147,16 @@ incidents = Table(
     # A repeat inside the rule's quiet time or over its hourly cap adds 1 here, no new incident (D45).
     Column("repeats", Integer(), nullable=False, server_default="0"),
     _stamp("last_repeat_at"),
+    # When the condition stopped (A-10): null while it goes on. `unknown` means the camera lost sight.
+    _stamp("condition_ended_at"),
+    Column("condition_end_reason", String(20), nullable=True),
+    # Found later in saved video, after Sampati was off (D53). Times are when it really happened.
+    Column("found_late", Boolean(), nullable=False, server_default=text("false")),
     UniqueConstraint("idempotency_key", name="uq_incidents_idempotency_key"),
     CheckConstraint(_in("status", STATUSES), name="status"),
     CheckConstraint(_in("mark", MARKS), name="mark"),
     CheckConstraint(_in("resolved_reason", RESOLVED_REASONS), name="resolved_reason"),
+    CheckConstraint(_in("condition_end_reason", END_REASONS), name="condition_end_reason"),
     # One open incident per rule and subject, enforced by the database (R29).
     Index(
         OPEN_INCIDENT_INDEX,
@@ -170,6 +177,9 @@ incident_media = Table(
     Column("kind", String(30), nullable=False),
     Column("path", Text(), nullable=False),
     Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    # Picture strip (A-11): the order of a `strip` picture and the frame time it shows.
+    Column("position", Integer(), nullable=True),
+    _stamp("taken_at"),
     Index("ix_incident_media_incident_id", "incident_id"),
 )
 
@@ -206,4 +216,29 @@ vision_status = Table(
     Column("loaded_version", Integer(), nullable=False),
     _stamp("updated_at", nullable=False),
     PrimaryKeyConstraint("site_id", name="pk_vision_status"),
+)
+
+# One row per camera and stretch of time Sampati was off (D53). `done_to` moves on as video is checked, so
+# a restart carries on from there. `told_at` is set by the backend once the summary went out.
+CATCHUP_STATUSES = ("pending", "running", "done", "failed")
+catchup_jobs = Table(
+    "catchup_jobs",
+    metadata,
+    Column("id", Uuid(), primary_key=True, default=uuid.uuid4),
+    Column("site_id", Uuid(), nullable=False),
+    Column("camera_id", Uuid(), nullable=False),
+    _stamp("gap_start", nullable=False),
+    _stamp("gap_end", nullable=False),
+    _stamp("done_to", nullable=False),
+    Column("status", String(10), nullable=False, server_default="pending"),
+    # Seconds of the gap with no saved video at all, so nobody can know what happened then.
+    Column("no_video_seconds", Integer(), nullable=False, server_default="0"),
+    Column("found", Integer(), nullable=False, server_default="0"),
+    # What was still going on at `done_to` (rule timers, open alerts), so a restart carries on in the middle.
+    Column("resume", JSONB(none_as_null=True), nullable=True),
+    _stamp("finished_at"),
+    _stamp("told_at"),
+    UniqueConstraint("camera_id", "gap_start", name="uq_catchup_jobs_camera_id"),
+    CheckConstraint(_in("status", CATCHUP_STATUSES), name="status"),
+    Index("ix_catchup_jobs_status", "status"),
 )

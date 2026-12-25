@@ -38,6 +38,21 @@ class IncidentOut(BaseModel):
     # Repeats inside the rule's quiet time or over its cap; Telegram was not sent again (D45).
     repeats: int = 0
     last_repeat_at: datetime | None = None
+    # When the condition stopped (A-10). Null while it goes on, and on alerts from before A-10.
+    condition_ended_at: datetime | None = None
+    # `cleared`, or `unknown` when the camera could not see from that time on.
+    condition_end_reason: Literal["cleared", "unknown"] | None = None
+    # Found later in saved video, after Sampati was off (D53). The times are when it really happened.
+    found_late: bool = False
+
+
+class StripPictureOut(BaseModel):
+    """One picture of the alert's strip (A-11): its order and the frame time it shows."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    position: int
+    taken_at: datetime
 
 
 class MarkIn(BaseModel):

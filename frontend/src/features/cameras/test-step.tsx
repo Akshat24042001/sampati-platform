@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { t, tf, type TextKey } from "@/lib/i18n";
 import type { CameraTest, TestState } from "./types";
 
-const REASONS = ["unreachable", "wrong_login", "wrong_path", "timed_out", "codec_unsupported"] as const;
+const REASONS = ["unreachable", "wrong_login", "wrong_path", "timed_out", "codec_unsupported", "other_network"] as const;
 const NETWORK_REASON = "network";
 
 /** Plain words for a failure reason. An unknown reason gets the general sentence. */
@@ -50,7 +50,7 @@ export function TestStep({ state, onTest }: Props) {
       </div>
       {state.kind === "failed" && (
         <p role="alert" className="rounded-control bg-badbg px-3 py-2 text-bad-text">
-          <b>{t("cameras.test.failed")}.</b> {reasonText(state.reason)}
+          <b>{t("cameras.test.failed")}.</b> {state.message ?? reasonText(state.reason)}
         </p>
       )}
       {state.kind === "ok" && (

@@ -25,6 +25,8 @@ export interface Column<T> {
   className?: string;
   /** Left out of the stacked card on phones. */
   hideOnPhone?: boolean;
+  /** Long text: on phones it takes the full width of the card, without its label. */
+  stack?: boolean;
 }
 
 interface Props<T> {
@@ -140,6 +142,9 @@ export function DataTable<T>(p: Props<T>) {
               <tr
                 key={p.rowKey(row)}
                 onClick={p.onRowClick ? () => p.onRowClick?.(row) : undefined}
+                // The row can be reached by keyboard, and gets focus back when its panel closes.
+                tabIndex={p.onRowClick ? 0 : undefined}
+                onKeyDown={p.onRowClick ? (e) => { if (e.key === "Enter" && e.target === e.currentTarget) { e.preventDefault(); p.onRowClick?.(row); } } : undefined}
                 className={cn(
                   "border-t border-line first:border-t-0 hover:bg-paper max-sm:block max-sm:space-y-1 max-sm:px-4 max-sm:py-3",
                   p.onRowClick && "cursor-pointer",
@@ -152,11 +157,12 @@ export function DataTable<T>(p: Props<T>) {
                     className={cn(
                       "px-5 py-2.5 align-middle max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-0.5",
                       c.hideOnPhone && "max-sm:hidden",
+                      c.stack && "max-sm:block",
                       c.className,
                     )}
                   >
-                    {i > 0 && c.header && <span className="text-xs text-soft sm:hidden">{c.header}</span>}
-                    <span className="min-w-0 max-sm:text-right">{c.cell(row)}</span>
+                    {i > 0 && c.header && !c.stack && <span className="text-xs text-soft sm:hidden">{c.header}</span>}
+                    <span className={cn("min-w-0", c.stack ? "max-sm:block" : "max-sm:text-right")}>{c.cell(row)}</span>
                   </td>
                 ))}
               </tr>

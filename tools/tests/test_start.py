@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import socket
 import subprocess
 from typing import Any
 
@@ -26,6 +28,34 @@ def test_docker_not_running_gives_a_plain_message(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(subprocess, "run", failed)
     with pytest.raises(start.StartError, match="Docker is not running"):
         start.start_database()
+
+
+def test_a_new_pc_without_the_detector_is_told(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    monkeypatch.setattr(start, "ROOT", tmp_path)
+    with pytest.raises(start.StartError, match="people detector is missing"):
+        start.check_new_pc(1, True)
+    start.check_new_pc(1, False)
+
+
+def test_changed_screens_are_built_again(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    monkeypatch.setattr(start, "ROOT", tmp_path)
+    page, built = tmp_path / "frontend/src/page.tsx", tmp_path / "frontend/out/index.html"
+    for file in (page, built):
+        file.parent.mkdir(parents=True)
+        file.write_text("x")
+    os.utime(page, (100, 100))
+    os.utime(built, (200, 200))
+    assert start.screens_are_current() is True
+    os.utime(page, (300, 300))
+    assert start.screens_are_current() is False
+
+
+def test_a_second_start_on_the_same_port_is_told() -> None:
+    with socket.socket() as busy:
+        busy.bind((start.LOCAL_HOST, 0))
+        busy.listen()
+        with pytest.raises(start.StartError, match="already answers"):
+            start.check_new_pc(busy.getsockname()[1], False)
 
 
 def test_main_returns_1_without_starting_services(monkeypatch: pytest.MonkeyPatch) -> None:

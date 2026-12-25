@@ -145,15 +145,15 @@ The product must keep working with no internet, and after a power cut it must re
 2. A small **local buffer** process copies each sub stream to disk in one-minute files, without re-encoding, and keeps them for a set number of hours. It is separate from `vision`, so a `vision` crash loses nothing. It also supplies incident clips.
 3. `vision` saves a **watermark** per camera: the time of the last frame it fully processed. It saves this to the database every few seconds.
 4. On start, any gap between the watermark and now that is longer than a set limit becomes a **catch-up job**. Sources are tried in order: local buffer, recorder playback, then none. With no source, the gap is stored as Unknown with its reason.
-5. Catch-up runs **the same engine** as live and as rule replay (4.4), at a lower check rate, and never slows live work. Its incidents carry the real time they happened and a "found after restart" mark.
-6. Findings from catch-up go out as **one summary per person**: "While Sampati was off, 10:02 to 11:40, 3 things happened". High severity items are named one by one in it. They are never sent as if they were live.
+5. Catch-up runs **the same engine** as live and as rule replay (4.4), in two passes (D53): key frames only to find where anyone is seen, then those parts at the live check rate. It works on one camera at a time at a limited load, so it does not slow live work. Its incidents carry the real time they happened and a "found after restart" mark.
+6. Findings from catch-up go out as **one summary per person**: "While Sampati was off, 10:02 to 11:40, 3 things happened". High severity items come first in it and are also sent one by one, marked as found later (D17). They are never sent as if they were live.
 7. If a zone was still Empty at the end of the gap, the live timer continues from when it really started. It does not start again from zero.
 8. Recorder and camera clocks are read without changing them, and their offset from the box is used to correct catch-up times. A large offset is shown in System health.
 9. The box restarts by itself after power returns: BIOS set to power on, services start on boot, database checks itself, cameras reconnect with growing waits. A camera that is still booting is Unknown, not Empty.
 10. Nothing in the interface loads from the internet. Fonts, scripts and models ship inside the install. Updates come as an offline bundle (USB) as well as online.
 11. A small UPS for the box, the recorder, the PoE switch and the router is part of the install, not an extra. With it, a short power cut leaves no gap at all.
 
-**Limits we tell the client plainly:** catch-up from a recorder may run only as fast as real time (not verified, measured in Phase 1). Catch-up covers a set number of hours. When everything lost power, nothing was recorded, so nothing can be checked.
+**Limits we tell the client plainly:** the office recorder gives back its video at up to 16 times real time, one camera at a time, so a 15 hour night of five cameras takes about 7.5 hours or more (measured 10 times real time on empty hours, D53). Other recorders must be measured (`python -m tools.recorder_speed`). Catch-up covers a set number of hours. When everything lost power, nothing was recorded, so nothing can be checked.
 
 ## 4. The customisation engine
 

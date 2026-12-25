@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.paging import PageParams
 from backend.app.modules.logs.models import AuditLog
+from backend.app.modules.logs.schemas import AuditFilter
 
 
 async def add(session: AsyncSession, entry: AuditLog) -> AuditLog:
@@ -17,19 +18,29 @@ async def add(session: AsyncSession, entry: AuditLog) -> AuditLog:
     return entry
 
 
+def _conditions(wanted: AuditFilter) -> list[ColumnElement[bool]]:
+    found: list[ColumnElement[bool]] = []
+    if wanted.action:
+        found.append(AuditLog.action == wanted.action)
+    if wanted.entity_type:
+        found.append(AuditLog.entity_type == wanted.entity_type)
+    if wanted.actor_user_id:
+        found.append(AuditLog.actor_user_id == wanted.actor_user_id)
+    if wanted.date_from:
+        found.append(AuditLog.created_at >= wanted.date_from)
+    if wanted.date_to:
+        found.append(AuditLog.created_at < wanted.date_to)
+    return found
+
+
 async def list_entries(
-    session: AsyncSession, params: PageParams, *, action: str | None, entity_type: str | None
+    session: AsyncSession, params: PageParams, wanted: AuditFilter
 ) -> tuple[Sequence[AuditLog], int]:
-    query = select(AuditLog)
-    count = select(func.count()).select_from(AuditLog)
-    if action:
-        query, count = query.where(AuditLog.action == action), count.where(AuditLog.action == action)
-    if entity_type:
-        query = query.where(AuditLog.entity_type == entity_type)
-        count = count.where(AuditLog.entity_type == entity_type)
+    conditions = _conditions(wanted)
+    query = select(AuditLog).where(*conditions)
     query = query.order_by(AuditLog.created_at.desc(), AuditLog.id).offset(params.offset).limit(params.limit)
     rows = (await session.scalars(query)).all()
-    total = (await session.scalar(count)) or 0
+    total = (await session.scalar(select(func.count()).select_from(AuditLog).where(*conditions))) or 0
     return rows, total
 
 

@@ -41,7 +41,7 @@ export function Row({ icon, title, sub, children, className }: { icon?: ReactNod
         <div className="flex flex-wrap items-center gap-2 font-semibold">{title}</div>
         {sub && <div className="mt-0.5 text-sm text-soft">{sub}</div>}
       </div>
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+      {children && <div className={cn("flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full", icon ? "max-sm:pl-13" : "")}>{children}</div>}
     </div>
   );
 }

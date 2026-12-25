@@ -211,6 +211,16 @@ async def authenticate(session: AsyncSession, access_token: str) -> Principal:
     return _principal(user, row.id)
 
 
+def check_password(password: str) -> None:
+    if len(password) < security.MIN_PASSWORD_LENGTH:
+        raise AppError(f"Password must be at least {security.MIN_PASSWORD_LENGTH} characters.")
+
+
+async def any_user(session: AsyncSession) -> bool:
+    """False on a brand new install, before the first Owner is made."""
+    return bool(await repository.list_users(session))
+
+
 async def create_user(
     session: AsyncSession,
     username: str,
@@ -223,8 +233,7 @@ async def create_user(
     username = username.strip().lower()
     if not username:
         raise AppError("Username is required.")
-    if len(password) < security.MIN_PASSWORD_LENGTH:
-        raise AppError(f"Password must be at least {security.MIN_PASSWORD_LENGTH} characters.")
+    check_password(password)
     role = await repository.get_role_by_name(session, role_name)
     if role is None:
         raise AppError("Unknown role.")

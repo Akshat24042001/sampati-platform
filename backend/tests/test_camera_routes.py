@@ -213,6 +213,7 @@ def test_each_failure_reason_reaches_the_screen(
     migrated_db: str, monkeypatch: pytest.MonkeyPatch, reason: FailReason
 ) -> None:
     monkeypatch.setattr(wizard, "probe_fn", FakeProbe(fail=reason))
+    monkeypatch.setattr(wizard, "own_addresses", lambda: ["10.9.8.1"])  # on the camera's network
 
     async def scenario(env: Env) -> None:
         admin = await _token(env, ADMIN)
@@ -287,6 +288,9 @@ def test_av_errors_map_to_plain_reasons() -> None:
         av.error.HTTPUnauthorizedError: FailReason.WRONG_LOGIN,
         av.error.HTTPForbiddenError: FailReason.WRONG_LOGIN,
         av.error.HTTPNotFoundError: FailReason.WRONG_PATH,
+        av.error.HTTPBadRequestError: FailReason.WRONG_PATH,
+        av.error.HTTPServerError: FailReason.WRONG_PATH,
+        av.error.EOFError: FailReason.WRONG_PATH,
         av.error.ConnectionRefusedError: FailReason.UNREACHABLE,
         av.error.TimeoutError: FailReason.TIMED_OUT,
         av.error.DemuxerNotFoundError: FailReason.CODEC_UNSUPPORTED,
