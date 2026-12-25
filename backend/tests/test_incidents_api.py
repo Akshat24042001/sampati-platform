@@ -146,3 +146,14 @@ def test_search_finds_zone_and_rule_names_across_pages(fresh_db: str) -> None:
         assert one["repeats"] == 0 and one["last_repeat_at"] is None
 
     run(fresh_db, scenario)
+
+
+def test_a_camera_alert_is_named_after_the_camera(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        camera_id, head = await setup_published(env)
+        row = await _make(env, fresh_db, subject_id=camera_id, measure="camera_health")
+        r = await env.client.get(f"{URL}/{row}", headers=head)
+        assert r.status_code == 200, r.text
+        assert r.json()["data"]["subject_name"].startswith("cam-")
+
+    run(fresh_db, scenario)

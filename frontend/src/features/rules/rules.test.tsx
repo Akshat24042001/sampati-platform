@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { valueText } from "./changes";
 import { ChangeList } from "./change-list";
+import { CameraWatch, cameraRuleBody, notCovered } from "./camera-watch";
 import { RuleActions } from "./rule-actions";
 import { isOn, shown, StatusBadge, summaryText } from "./rule-status";
 import { RuleBuilder } from "./rule-builder";
@@ -279,3 +280,23 @@ describe("rule status and the on/off switch", () => {
     expect(valueText("enabled", false)).toBe("Off");
   });
 });
+
+describe("camera check", () => {
+  const rule = { ...cameraRuleBody(["c1"]), rule_key: "k", zone_ids: [], camera_ids: ["c1"], items: [], enabled: true, permit: "any" as const, value: 1 } as unknown as Rule;
+  const html = (rules: Rule[], cameraIds: string[]): string =>
+    renderToStaticMarkup(<CameraWatch rules={rules} cameraIds={cameraIds} states={new Map()} blocked={false} onSave={noop} onSwitch={noop} />);
+  it("alerts when health stays below 1 for a minute, high priority", () => {
+    expect(cameraRuleBody(["c1", "c2"])).toMatchObject({ measure: "camera_health", camera_ids: ["c1", "c2"], compare: "lt", value: 1, for_seconds: 60, severity: "high" });
+  });
+  it("offers to turn it on when there is no such rule, and stays away with no camera", () => {
+    expect(html([], ["c1"])).toContain("role=\"switch\"");
+    expect(html([rule], ["c1"])).not.toContain("Delete");
+    expect(html([], [])).toBe("");
+  });
+  it("says when a new camera is not watched yet", () => {
+    expect(notCovered(rule, ["c1", "c2"])).toEqual(["c2"]);
+    expect(html([rule], ["c1", "c2"])).toContain("Watching 1 of 2 cameras");
+    expect(html([rule], ["c1"])).not.toContain("Include all cameras");
+  });
+});
+

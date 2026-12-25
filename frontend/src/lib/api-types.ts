@@ -1878,6 +1878,8 @@ export interface components {
              * Format: uuid
              */
             subject_id: string;
+            /** Subject Name */
+            subject_name?: string | null;
             /** Threshold */
             threshold: number;
             /** Value */
@@ -1954,7 +1956,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "someone_entered" | "nobody_there" | "too_many" | "too_few" | "exact_count" | "not_moving" | "safety_kit" | "camera" | "other";
+            kind: "someone_entered" | "nobody_there" | "too_many" | "too_few" | "exact_count" | "not_moving" | "safety_kit" | "camera" | "vehicle" | "animal" | "near_vehicle" | "other";
         };
         /** LabelIn */
         LabelIn: {

@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { t, tf, type TextKey } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { useAuth } from "@/stores/auth";
+import { CameraAlert } from "./camera-alert";
 import { CameraChecks, SETTINGS_EDIT } from "./camera-checks";
 import { isChanged, isExpert, sectionGroups, type SectionId } from "./logic";
 import { SettingRow } from "./setting-row";
@@ -110,6 +111,7 @@ export function SettingsScreen() {
           </nav>
         </div>
       )}
+      <CameraAlert />
       <CameraChecks />
       {canEdit && list.isPending && <Loading label={t("settings.loading")} className="justify-center" />}
       {canEdit && list.isError && (

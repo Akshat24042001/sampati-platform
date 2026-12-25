@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import numpy as np
 from numpy.typing import NDArray
 
-from contracts.rules import Firing, RuleDef
+from contracts.rules import THING_MEASURES, Firing, RuleDef
 from contracts.vision import VISION_HEARTBEAT_SECONDS, Box, CameraHealth, HealthReason, ZoneCount, ZoneDef
 from vision.blur import blur_heads, save_jpeg
 from vision.catchup.store import CatchupStore
@@ -37,6 +37,7 @@ from vision.strip import StripConfig, StripFrame, StripKeeper, save_strip
 from vision.track.bytetrack import ByteTrackTracker
 from vision.training.collector import Collector
 from vision.zones.counter import ZoneCounter, split_ignored
+from vision.zones.things import ThingSet
 
 log = logging.getLogger(__name__)
 
@@ -114,7 +115,10 @@ class CameraRunner:
         # Safety kit (D38): zones and item sets named by `people_missing_ppe` rules.
         self._ppe = None if ppe is None else PpeChecker(ppe)
         self._kit = kit_wants(self.rules)
-        self._pipeline = Pipeline(None, self._health, detector, self._tracker, self._counters, self._ignore)
+        self._things = ThingSet(self._owned, zone_smoothing)
+        self._pipeline = Pipeline(
+            None, self._health, detector, self._tracker, self._counters, self._ignore, self.wants_things
+        )
         self._open: set[tuple[str, str]] = set()
         self._detection = (
             None
@@ -147,6 +151,10 @@ class CameraRunner:
     @property
     def rules(self) -> tuple[RuleDef, ...]:
         return self._engine.rules
+
+    def wants_things(self) -> bool:
+        """True when a rule of this camera watches vehicles or animals."""
+        return any(r.enabled and r.measure in THING_MEASURES for r in self.rules)
 
     def rule_state(self) -> list[dict[str, Any]]:
         """Catch-up (D53): what the rules remember now, saved with the progress."""
@@ -210,13 +218,20 @@ class CameraRunner:
         self._owned = [z for z in zones if z.camera_ids[0] == self._cam_id]
         self._kit = kit_wants(self.rules)
         self._still.set_rules(self.rules)
+        self._things.set_zones(self._owned, zone_smoothing)
         self._pipeline.replace_counters(counters, ignore)
 
     async def run(self, source: VideoSource) -> None:
         """Play the source to its end. The pipeline runs in a thread so other cameras keep going."""
         await self.start()
         self._pipeline = Pipeline(
-            source, self._health, self._detector, self._tracker, self._counters, self._ignore
+            source,
+            self._health,
+            self._detector,
+            self._tracker,
+            self._counters,
+            self._ignore,
+            self.wants_things,
         )
         results = self._pipeline.run()
         try:
@@ -243,6 +258,7 @@ class CameraRunner:
         health, counts = self._pipeline.quiet(ts, reason)
         if health.healthy:
             self._still.observe(ts, [], 1, 1)
+            self._things.observe(ts, [], [])
         await self._apply(ts, health, counts, None)
 
     async def blind(self, ts: datetime) -> None:
@@ -257,6 +273,8 @@ class CameraRunner:
         self.last_ts = res.frame.meta.ts
         self.frames += 1
         self._show(res)
+        if res.health.healthy:
+            self._things.observe(res.frame.meta.ts, [t.box for t in res.tracks], res.things)
         if self.collector is not None:
             meta = res.frame.meta
             self.collector.observe(self.camera.camera_id, meta.ts, res.frame.image, res.tracks, self._zones)
@@ -274,6 +292,8 @@ class CameraRunner:
         self._clock.set(ts)
         zone_counts = {c.zone_id: c for c in counts}
         still, rule_still = self._still_counts(health, res)
+        if not health.healthy:
+            self._things.reset()
         if self.warming:
             return
         inp = MeasureInput(
@@ -283,6 +303,7 @@ class CameraRunner:
             still_counts=still,
             rule_still_counts=rule_still,
             kit_counts=self._kit_counts(ts, health, res),
+            thing_counts=self._things.counts(ts),
         )
         await self._record(ts, health, zone_counts, res)
         for firing in self._engine.evaluate(inp):

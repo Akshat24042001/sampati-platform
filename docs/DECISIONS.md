@@ -463,3 +463,19 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - An off rule is treated by vision like a rule outside its hours (its open alert ends the normal way) and gives its zone no limits on Live and Today. Editing an off rule leaves it off (`RuleIn.enabled` None keeps it).
 - `GET /api/v1/today/rules` gives one state per published rule, in this order: off, outside_hours, permit_open or no_permit, alerting, cannot_see, watching. A rule is never "watching" when its camera cannot be seen. `in_window` moved to `contracts/rules.py` so screen and vision use the same check.
 - The Rules list has the state, a switch, Delete, and an All, On, Off filter. Restart needed: vision older than this cannot read a rule saved with `enabled`.
+
+## D57. Camera check, and camera alerts named after the camera (2026-12-25)
+
+- Why: a camera that stops must never look like "all quiet", and vision could already alert on it, but no screen could turn it on.
+- The Rules screen has a "Camera check" card: one `camera_health` rule (below 1 for 60 s, high) over all switched-on cameras, with switch, delete and "Include all cameras" when a new one is added.
+- `IncidentOut.subject_name` carries the camera's name for camera alerts, which had shown "A zone".
+- Use case order and phases: `docs/USE_CASES.md`.
+
+## D58. Vehicles and animals (2026-12-25)
+
+- Why: the owner asked for the website use cases in order; phase 2 needs vehicles and animals, which the COCO-trained RF-DETR already outputs.
+- New zone measures `vehicles_in_zone`, `animals_in_zone`, `people_near_vehicle`. Same model run as people; extra classes are read only when a camera has such a rule.
+- Things are kept apart from people (`Thing`, not `Detection`), so a vehicle is never counted, tracked or blurred as a person.
+- A driver (90% inside the vehicle box, feet above its lower quarter) is not "near" it; motorcycles cannot endanger. Smoothed like people counts; only a zone's first camera counts; Unknown is never 0. Catch-up looks closely where a vehicle or animal shows if a rule needs it.
+- Proposed limit of proof: class numbers match the rfdetr class list; first check on 6 stock photos: cows and dog 3/3; trucks weak (Nano missed a painted truck Small found at 0.52; both missed a loaded flatbed, scores about 0.3). Threshold left unchanged: two photos are too few to tune on. Not verified on site cameras.
+- The camera alert moved from Rules to Settings as one switch, with no delete (changes D57).

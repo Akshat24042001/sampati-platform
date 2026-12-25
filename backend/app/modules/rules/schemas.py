@@ -6,14 +6,14 @@ import uuid
 
 from pydantic import BaseModel, Field
 
-from contracts.rules import Compare, PermitNeed, RuleStill, RuleWindow, Severity
+from contracts.rules import THING_MEASURES, Compare, PermitNeed, RuleStill, RuleWindow, Severity
 
 # Measures a rule can use today. Each one is a plugin in vision/measures.
-MEASURES = ("people_in_zone", "people_still_in_zone", "people_missing_ppe", "camera_health")
+MEASURES = ("people_in_zone", "people_still_in_zone", "people_missing_ppe", "camera_health", *THING_MEASURES)
 ZONE_MEASURE = "people_in_zone"
 STILL_MEASURE = "people_still_in_zone"  # people not moving in a zone (D34)
 PPE_MEASURE = "people_missing_ppe"  # people without safety kit items, Preview (D34, D38)
-ZONE_MEASURES = (ZONE_MEASURE, STILL_MEASURE, PPE_MEASURE)
+ZONE_MEASURES = (ZONE_MEASURE, STILL_MEASURE, PPE_MEASURE, *THING_MEASURES)
 MAX_ITEMS = 20
 CAMERA_MEASURE = "camera_health"
 MAX_VALUE = 200

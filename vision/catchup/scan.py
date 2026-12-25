@@ -33,6 +33,7 @@ class Scout:
     def __init__(self, runner: CameraRunner, detector: Detector) -> None:
         self._cam = runner.camera
         self._detector = detector
+        self._runner = runner
         self._health = HealthChecker(str(runner.camera.camera_id), runner.camera.health)
 
     def look(self, piece: Piece) -> list[Look]:
@@ -41,10 +42,18 @@ class Scout:
         out: list[Look] = []
         for frame in piece.video.frames(self._cam.camera_id, piece.span, None):
             health = self._health.observe(frame)
-            seen = self._detector.detect(frame.image) if health.healthy else []
-            people = sum(1 for d in seen if d.confidence >= SCOUT_SCORE)
+            people = self._around(frame) if health.healthy else 0
             out.append(Look(frame.meta.ts, health.reason, people))
         return out
+
+    def _around(self, frame: Frame) -> int:
+        """Things worth a close look: people, plus vehicles and animals when a rule needs them."""
+        if self._runner.wants_things():
+            seen, things = self._detector.detect_things(frame.image)
+            scores = [d.confidence for d in seen] + [t.confidence for t in things]
+        else:
+            scores = [d.confidence for d in self._detector.detect(frame.image)]
+        return sum(1 for score in scores if score >= SCOUT_SCORE)
 
 
 def quiet_times(

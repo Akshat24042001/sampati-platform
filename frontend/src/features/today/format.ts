@@ -72,6 +72,9 @@ const MEASURE_TITLES: Record<string, TextKey> = {
   people_still_in_zone: "today.problems.title.people_still_in_zone",
   people_missing_ppe: "today.problems.title.people_missing_ppe",
   camera_health: "today.problems.title.camera_health",
+  vehicles_in_zone: "today.problems.title.vehicles_in_zone",
+  animals_in_zone: "today.problems.title.animals_in_zone",
+  people_near_vehicle: "today.problems.title.people_near_vehicle",
 };
 
 const COMPARE_TEXT: Record<string, TextKey> = {
@@ -122,6 +125,10 @@ function peopleDetail(incident: Incident): string | null {
 
 /** Not moving and safety kit: how many people, e.g. "2 people not moving." */
 function measureDetail(incident: Incident): string | null {
+  if (incident.measure === "camera_health") return t("today.problems.cameraDetail");
+  if (incident.measure === "vehicles_in_zone") return tf("today.problems.vehiclesSeen", { count: incident.value });
+  if (incident.measure === "animals_in_zone") return tf("today.problems.animalsSeen", { count: incident.value });
+  if (incident.measure === "people_near_vehicle") return tf("today.problems.people.nearVehicle", { seen: seen(incident.value) });
   if (incident.measure === "people_still_in_zone") return tf("today.problems.people.still", { seen: seen(incident.value) });
   if (incident.measure === "people_missing_ppe") return tf("today.problems.people.noKit", { seen: seen(incident.value) });
   return null;
@@ -129,7 +136,8 @@ function measureDetail(incident: Incident): string | null {
 
 /** Plain words for one incident: zone, what was seen against the limit, and since when. */
 export function explain(incident: Incident, zones: ZoneState[]): ProblemText {
-  const zone = zones.find((z) => z.zone_key === incident.subject_id)?.name ?? t("today.problems.unknownZone");
+  // A camera alert is about a camera, not a zone: the reply names it.
+  const zone = zones.find((z) => z.zone_key === incident.subject_id)?.name ?? incident.subject_name ?? t("today.problems.unknownZone");
   const titleKey = peopleTitle(incident) ?? MEASURE_TITLES[incident.measure] ?? "today.problems.title.other";
   const detailKey = COMPARE_TEXT[incident.compare];
   const vars = { limit: incident.threshold, value: incident.value };

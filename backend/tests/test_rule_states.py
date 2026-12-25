@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from backend.app.modules.alerts import messages
 from backend.app.modules.today.rule_states import Now, state_of
 from backend.tests.appclient import Env, run
 from backend.tests.version_helpers import RULE_KEY, ZONE_KEY, setup_published
@@ -87,3 +88,46 @@ def test_switching_off_survives_an_edit_and_shows_in_the_changes(fresh_db: str) 
         assert [s["state"] for s in states.json()["data"]] in (["cannot_see"], ["outside_hours"])
 
     run(fresh_db, scenario)
+
+
+def test_vehicle_rules_are_zone_rules_with_their_own_words(fresh_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        _, head = await setup_published(env)
+        for measure in ("vehicles_in_zone", "animals_in_zone", "people_near_vehicle"):
+            body = {
+                "name": measure,
+                "measure": measure,
+                "zone_ids": [str(ZONE_KEY)],
+                "compare": "gt",
+                "value": 0,
+                "for_seconds": 3,
+                "severity": "high",
+                "permit": "without",
+            }
+            r = await env.client.post("/api/v1/rules", json=body, headers=head)
+            assert r.status_code == 201, r.text
+            assert r.json()["data"]["zone_ids"] == [str(ZONE_KEY)]
+        missing = dict(body, zone_ids=[])
+        assert (await env.client.post("/api/v1/rules", json=missing, headers=head)).status_code == 422
+
+    run(fresh_db, scenario)
+
+
+def test_vehicle_alert_messages() -> None:
+    def words(measure: str, value: float) -> str:
+        return messages.meaning(
+            messages.Facts(
+                severity="high",
+                rule_name="r",
+                subject="Loading bay",
+                measure=measure,
+                compare="gt",
+                threshold=0,
+                value=value,
+                opened_at=datetime(2026, 1, 5, tzinfo=UTC),
+            )
+        )
+
+    assert words("vehicles_in_zone", 2) == "Vehicle in Loading bay\n2 seen."
+    assert words("animals_in_zone", 1) == "Animal in Loading bay\n1 seen."
+    assert words("people_near_vehicle", 1) == "Person near a vehicle in Loading bay\n1 person on foot."

@@ -10,6 +10,13 @@ from contracts.vision import AwareTime, CameraHealth, ZoneCount
 
 
 @dataclass(frozen=True)
+class ThingCounts:
+    vehicles: int
+    animals: int
+    people_near_vehicle: int
+
+
+@dataclass(frozen=True)
 class MeasureInput:
     ts: AwareTime
     zone_counts: dict[str, ZoneCount] = field(default_factory=dict)
@@ -20,6 +27,8 @@ class MeasureInput:
     rule_still_counts: dict[str, dict[str, int | None]] = field(default_factory=dict)
     # zone id -> item set -> people missing at least one of them (D38); missing or None is Unknown.
     kit_counts: dict[str, dict[frozenset[str], int | None]] = field(default_factory=dict)
+    # zone id -> vehicles and animals; missing is Unknown.
+    thing_counts: dict[str, ThingCounts] = field(default_factory=dict)
 
 
 class Measure(Protocol):

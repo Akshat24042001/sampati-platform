@@ -286,6 +286,7 @@
       "acknowledgeFailed": "Could not save. Try again.",
       "since": "Since {time}",
       "unknownZone": "A zone",
+      "cameraDetail": "Check its power and network, and that nothing covers it.",
       "heading": "Open alerts",
       "headingSub": "Alerts that nobody has dealt with yet.",
       "severity": {
@@ -304,7 +305,10 @@
         "tooMany": "Too many people in {zone}",
         "tooFew": "Too few people in {zone}",
         "onlyOne": "Only one person in {zone}",
-        "exactly": "Exactly {count} people in {zone}"
+        "exactly": "Exactly {count} people in {zone}",
+        "vehicles_in_zone": "Vehicle in {zone}",
+        "animals_in_zone": "Animal in {zone}",
+        "people_near_vehicle": "Person near a vehicle in {zone}"
       },
       "detail": {
         "lt": "Needs at least {limit}. {value} seen.",
@@ -324,8 +328,11 @@
         "onlyOne": "1 person seen. Nobody should work here alone.",
         "exactly": "{seen} seen.",
         "still": "{seen} not moving.",
-        "noKit": "{seen} without the kit."
-      }
+        "noKit": "{seen} without the kit.",
+        "nearVehicle": "{seen} on foot near it."
+      },
+      "vehiclesSeen": "Vehicles seen: {count}.",
+      "animalsSeen": "Animals seen: {count}."
     },
     "strip": {
       "title": "Today, zone by zone",
@@ -823,6 +830,14 @@
     "deleted": "Rule {name} deleted",
     "deleteSure": "Delete rule {name}?",
     "deleteNamed": "Delete rule {name}",
+    "camera": {
+      "title": "Camera alert",
+      "name": "Camera stopped",
+      "ask": "Get told when a camera stops",
+      "askSub": "Off, unplugged, covered or frozen for 1 minute. A camera that stops must never look like all is quiet.",
+      "coverAll": "Include all cameras",
+      "sentence": "Alerts when a camera cannot see for {minutes} min. Watching {covered} of {total} cameras."
+    },
     "on": "On",
     "off": "Off",
     "switchLabel": "Rule {name} on or off",
@@ -869,7 +884,10 @@
       "no_lone": "No working alone",
       "crowded": "Too many people",
       "still": "No movement",
-      "ppe": "Safety kit"
+      "ppe": "Safety kit",
+      "near_vehicle": "Person near vehicle",
+      "vehicle_waiting": "Vehicle waiting",
+      "animal": "Stray animal"
     },
     "templateLine": {
       "restricted": "Alert when anyone is inside for 5 seconds.",
@@ -878,7 +896,10 @@
       "no_lone": "Alert when one person is there alone for 2 minutes.",
       "crowded": "Type how many people are too many, then save.",
       "still": "Alert when someone has not moved for 30 seconds.",
-      "ppe": "Pick the safety kit items people must wear."
+      "ppe": "Pick the safety kit items people must wear.",
+      "near_vehicle": "Alert when a person on foot and a car, bus or truck are in the area together.",
+      "vehicle_waiting": "Alert when a vehicle stays for 45 minutes. Also shows when vehicles come to a gate, if you shorten the time.",
+      "animal": "Alert when a dog, cat, cow, horse or sheep is in the area. Other animals are not recognised."
     },
     "templateName": {
       "restricted": "Nobody allowed in {zone}",
@@ -887,17 +908,22 @@
       "no_lone": "No working alone in {zone}",
       "crowded": "Too many people in {zone}",
       "still": "No movement in {zone}",
-      "ppe": "Safety kit in {zone}"
+      "ppe": "Safety kit in {zone}",
+      "near_vehicle": "Person near a vehicle in {zone}",
+      "vehicle_waiting": "Vehicle waiting in {zone}",
+      "animal": "Animal in {zone}"
     },
     "when": "When",
     "measureLabel": "What to watch",
     "measure": {
       "people_in_zone": "people in",
       "people_still_in_zone": "people not moving in",
-      "people_missing_ppe": "people without safety kit in"
+      "people_missing_ppe": "people without safety kit in",
+      "vehicles_in_zone": "vehicles in",
+      "animals_in_zone": "animals in",
+      "people_near_vehicle": "people near a vehicle in"
     },
     "is": "are",
-    "peopleFor": "for",
     "then": "then alert with",
     "unitLabel": "Time unit",
     "unit": {
@@ -1068,6 +1094,14 @@
         "without": "only without a permit",
         "with": "only while a permit is open"
       }
+    },
+    "countFor": {
+      "people_in_zone": "for",
+      "people_still_in_zone": "for",
+      "people_missing_ppe": "for",
+      "vehicles_in_zone": "vehicles for",
+      "animals_in_zone": "animals for",
+      "people_near_vehicle": "people for"
     }
   },
   "permits": {
@@ -1274,7 +1308,10 @@
       "not_moving": "Not moving",
       "safety_kit": "Safety kit missing",
       "camera": "Camera problem",
-      "other": "Other"
+      "other": "Other",
+      "vehicle": "Vehicle",
+      "animal": "Animal",
+      "near_vehicle": "Person near vehicle"
     },
     "busy": {
       "title": "Busiest hours",

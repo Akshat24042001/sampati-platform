@@ -6,16 +6,17 @@ Time comes only from frame timestamps, so a clip and a live camera behave the sa
 from __future__ import annotations
 
 import logging
-from collections.abc import Generator, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Generator, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
 
-from contracts.vision import CameraHealth, HealthReason, Track, ZoneCount, ZoneDef
+from contracts.vision import CameraHealth, HealthReason, Thing, Track, ZoneCount, ZoneDef
 from vision.detect.base import Detector
 from vision.health.checker import HealthChecker
 from vision.sources.base import Frame, VideoSource
 from vision.track.base import Tracker
 from vision.zones.counter import ZoneCounter, drop_ignored_tracks
+from vision.zones.geometry import person_in_zone
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +29,7 @@ class FrameResult:
     health: CameraHealth
     tracks: list[Track]
     counts: list[ZoneCount]
+    things: list[Thing] = field(default_factory=list)  # vehicles and animals, only when a rule asks
 
 
 class Pipeline:
@@ -39,7 +41,9 @@ class Pipeline:
         tracker: Tracker,
         zone_counters: Sequence[ZoneCounter],
         ignore: Sequence[ZoneDef] = (),
+        wants_things: Callable[[], bool] = lambda: False,
     ) -> None:
+        self._wants_things = wants_things
         self._source = source
         self._health = health
         self._detector = detector
@@ -56,8 +60,13 @@ class Pipeline:
         counters = self._counters
         health = self._health.observe(frame)
         tracks: list[Track] = []
+        things: list[Thing] = []
         if health.healthy:
-            detections = self._detector.detect(frame.image)
+            if self._wants_things():
+                detections, seen = self._detector.detect_things(frame.image)
+                things = [t for t in seen if not any(person_in_zone(t.box, a) for a in self._ignore)]
+            else:
+                detections = self._detector.detect(frame.image)
             # People in an Ignore area are dropped before anything counts, watches or stores them (D47).
             tracks = drop_ignored_tracks(
                 self._tracker.update(detections, meta.width, meta.height), self._ignore
@@ -71,7 +80,7 @@ class Pipeline:
             for counter in counters:
                 counter.observe(meta.camera_id, meta.ts, None)
         counts = [counter.snapshot(meta.ts) for counter in counters]
-        return FrameResult(frame=frame, health=health, tracks=tracks, counts=counts)
+        return FrameResult(frame=frame, health=health, tracks=tracks, counts=counts, things=things)
 
     def stalled(self, now: datetime) -> tuple[CameraHealth, list[ZoneCount]]:
         """No frame arrived: health from the clock alone, zones Unknown once their samples are old.

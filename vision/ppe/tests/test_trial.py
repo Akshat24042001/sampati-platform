@@ -9,7 +9,7 @@ import pytest
 from numpy.typing import NDArray
 
 from contracts.rules import Compare, RuleDef, Severity
-from contracts.vision import Box, Detection
+from contracts.vision import Box, Detection, Thing
 from vision.ppe.hub import PpeHub
 from vision.ppe.tests.test_checker import HELMET, FakeModel
 from vision.ppe.tests.test_tokenizer import SMALL
@@ -23,6 +23,9 @@ class FakePeople:
 
     def detect(self, image: NDArray[np.uint8]) -> list[Detection]:
         return [Detection(box=Box(x1=0.4, y1=0.2, x2=0.6, y2=0.9), confidence=0.9)]
+
+    def detect_things(self, image: NDArray[np.uint8]) -> tuple[list[Detection], list[Thing]]:
+        return self.detect(image), []
 
 
 def _hub(model: FakeModel) -> PpeHub:

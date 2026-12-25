@@ -13,7 +13,9 @@ export const ZONE_MEASURE = "people_in_zone";
 export const STILL_MEASURE = "people_still_in_zone";
 /** People without safety kit items, Preview (D38). */
 export const PPE_MEASURE = "people_missing_ppe";
-export const MEASURES = [ZONE_MEASURE, STILL_MEASURE, PPE_MEASURE] as const;
+/** Vehicles and animals, and people on foot where a vehicle is. */
+export const THING_MEASURES = ["vehicles_in_zone", "animals_in_zone", "people_near_vehicle"] as const;
+export const MEASURES = [ZONE_MEASURE, STILL_MEASURE, PPE_MEASURE, ...THING_MEASURES] as const;
 export type ZoneMeasure = (typeof MEASURES)[number];
 export type Unit = "s" | "min";
 export const UNITS: Unit[] = ["s", "min"];
@@ -47,7 +49,7 @@ export interface RuleForm {
 }
 
 /** Starting points (D51): a zone is only an area, so what it means comes from these rules. */
-export type TemplateId = "restricted" | "staffed" | "keep_clear" | "no_lone" | "crowded" | "still" | "ppe";
+export type TemplateId = "restricted" | "staffed" | "keep_clear" | "no_lone" | "crowded" | "still" | "ppe" | "near_vehicle" | "vehicle_waiting" | "animal";
 
 const PEOPLE = { measure: ZONE_MEASURE, unit: "min" } as const;
 export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "limits" | "items" | "window" | "permit">> = {
@@ -60,6 +62,10 @@ export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "nam
   crowded: { ...PEOPLE, compare: "gt", value: "", duration: "1", severity: "medium" },
   still: { measure: STILL_MEASURE, unit: "s", compare: "gt", value: "0", duration: "30", severity: "medium" },
   ppe: { measure: PPE_MEASURE, unit: "s", compare: "gt", value: "0", duration: "30", severity: "high" },
+  near_vehicle: { measure: "people_near_vehicle", unit: "s", compare: "gt", value: "0", duration: "3", severity: "high" },
+  // Loading and unloading take a while: only a long stay is worth a message.
+  vehicle_waiting: { measure: "vehicles_in_zone", unit: "min", compare: "gt", value: "0", duration: "45", severity: "medium" },
+  animal: { measure: "animals_in_zone", unit: "s", compare: "gt", value: "0", duration: "10", severity: "medium" },
 };
 
 /**

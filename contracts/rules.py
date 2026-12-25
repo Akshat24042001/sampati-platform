@@ -115,6 +115,8 @@ class RuleDef(_Frozen):
 
 
 ZONE_MEASURE = "people_in_zone"
+# Vehicles and animals in a zone, and people on foot where a vehicle is.
+THING_MEASURES = ("vehicles_in_zone", "animals_in_zone", "people_near_vehicle")
 
 
 def rule_limits(rule: RuleDef) -> tuple[int | None, int | None]:

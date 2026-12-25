@@ -44,6 +44,8 @@ class IncidentOut(BaseModel):
     condition_end_reason: Literal["cleared", "unknown"] | None = None
     # Found later in saved video, after Sampati was off (D53). The times are when it really happened.
     found_late: bool = False
+    # The camera's name for a camera alert. Zone alerts leave it empty; screens know the zones.
+    subject_name: str | None = None
 
 
 class StripPictureOut(BaseModel):

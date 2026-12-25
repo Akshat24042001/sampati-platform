@@ -25,6 +25,7 @@ import { deleteRule, saveRule, switchRule, useRules, useRuleStates, useZoneChoic
 import { isOn, shown, StatusBadge, summaryText, type Show } from "./rule-status";
 import { limitDefaults } from "./limits";
 import { RuleBuilder } from "./rule-builder";
+import { CAMERA_MEASURE } from "./camera-watch";
 import { RuleActions } from "./rule-actions";
 import { ruleIcon } from "./rule-icon";
 import { bodyOf, emptyForm, formOf, fullSentence, type RuleBody, type RuleForm } from "./sentence";
@@ -88,7 +89,8 @@ export function RulesScreen() {
   const [form, setForm] = useState<RuleForm | null>(linked);
   const [start, setStart] = useState<RuleForm | null>(linked);
   const zoneName = (id: string): string => zones.find((z) => z.id === id)?.name ?? "";
-  const all = rules.data?.rules ?? [];
+  const every = rules.data?.rules ?? [];
+  const all = every.filter((r) => r.measure !== CAMERA_MEASURE);
   const inZone = asked.zone ? rulesUsingZone(all, asked.zone) : all;
   const list = shown(inZone, show);
   const summary = summaryText(inZone.flatMap((r) => states.get(r.rule_key) ?? []));

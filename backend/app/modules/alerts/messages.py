@@ -44,6 +44,12 @@ def meaning(facts: Facts) -> str:
     subject = _name(facts.subject)
     if facts.measure == "camera_health":
         return f"Camera cannot see {subject}"
+    if facts.measure == "vehicles_in_zone":
+        return f"Vehicle in {subject}\n{facts.value:g} seen."
+    if facts.measure == "animals_in_zone":
+        return f"Animal in {subject}\n{facts.value:g} seen."
+    if facts.measure == "people_near_vehicle":
+        return f"Person near a vehicle in {subject}\n{_seen(facts.value)} on foot."
     if facts.measure == "people_still_in_zone":
         return f"Someone has not moved in {subject}\n{_seen(facts.value)} not moving."
     if facts.measure == "people_missing_ppe":

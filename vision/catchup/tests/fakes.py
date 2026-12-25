@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from contracts.rules import RuleDef
-from contracts.vision import Box, Detection, FrameMeta, Point, ZoneDef
+from contracts.vision import Box, Detection, FrameMeta, Point, Thing, ZoneDef
 from vision.camera_runner import CameraRunner
 from vision.catchup.plan import Span
 from vision.catchup.store import CatchupStore
@@ -89,6 +89,9 @@ class MarkDetector:
         if image[0, 0, 0] != 255:
             return []
         return [Detection(box=Box(x1=0.4, y1=0.2, x2=0.6, y2=0.8), confidence=0.9)]
+
+    def detect_things(self, image: NDArray[np.uint8]) -> tuple[list[Detection], list[Thing]]:
+        return self.detect(image), []
 
 
 def rule(compare: str, value: float, wait: float, **more: Any) -> RuleDef:

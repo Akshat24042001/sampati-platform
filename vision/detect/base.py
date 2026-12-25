@@ -7,7 +7,7 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import NDArray
 
-from contracts.vision import Detection
+from contracts.vision import Detection, Thing
 
 
 class Detector(Protocol):
@@ -19,3 +19,7 @@ class Detector(Protocol):
         ...
 
     def detect(self, image: NDArray[np.uint8]) -> list[Detection]: ...
+
+    def detect_things(self, image: NDArray[np.uint8]) -> tuple[list[Detection], list[Thing]]:
+        """People as `detect` gives them, plus vehicles and animals, from one run."""
+        ...

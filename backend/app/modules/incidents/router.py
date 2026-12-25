@@ -16,7 +16,9 @@ from backend.app.core.paging import Page, PageParams, make_page, page_params
 from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import INCIDENTS_ACT, INCIDENTS_VIEW
+from backend.app.modules.cameras import service as cameras
 from backend.app.modules.incidents import service
+from backend.app.modules.incidents.models import Incident
 from backend.app.modules.incidents.repository import IncidentFilter
 from backend.app.modules.incidents.schemas import IncidentOut, MarkIn, StripPictureOut
 
@@ -28,6 +30,13 @@ Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 IMAGE_TYPE = "image/jpeg"
 MAX_QUERY = 100
 IdempotencyKey = Annotated[str | None, Header(alias="Idempotency-Key", max_length=200)]
+
+
+async def _out(session: AsyncSession, row: Incident) -> IncidentOut:
+    out = IncidentOut.model_validate(row)
+    if row.measure == "camera_health":
+        out.subject_name = await cameras.name_of(session, row.subject_id)
+    return out
 
 
 def _ip(request: Request) -> str | None:
@@ -49,12 +58,12 @@ async def list_incidents(
     """`q` finds incidents whose zone or rule name contains it, across all pages."""
     filters = IncidentFilter(status, severity, subject_id, date_from, date_to)
     rows, total = await service.list_incidents(session, params, filters, q)
-    return ok(make_page([IncidentOut.model_validate(r) for r in rows], total=total, params=params))
+    return ok(make_page([await _out(session, r) for r in rows], total=total, params=params))
 
 
 @router.get("/{incident_id}", response_model=Envelope[IncidentOut])
 async def get_incident(incident_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
-    return ok(IncidentOut.model_validate(await service.get_incident(session, incident_id)))
+    return ok(await _out(session, await service.get_incident(session, incident_id)))
 
 
 @router.get(
@@ -97,7 +106,7 @@ async def acknowledge(
     row = await service.acknowledge(
         session, principal, incident_id, idempotency_key=key, source_ip=_ip(request)
     )
-    return ok(IncidentOut.model_validate(row))
+    return ok(await _out(session, row))
 
 
 @router.post("/{incident_id}/resolve", response_model=Envelope[IncidentOut])
@@ -105,7 +114,7 @@ async def resolve(
     incident_id: uuid.UUID, principal: Act, session: Db, request: Request, key: IdempotencyKey = None
 ) -> JSONResponse:
     row = await service.resolve(session, principal, incident_id, idempotency_key=key, source_ip=_ip(request))
-    return ok(IncidentOut.model_validate(row))
+    return ok(await _out(session, row))
 
 
 @router.post("/{incident_id}/mark", response_model=Envelope[IncidentOut])
@@ -120,4 +129,4 @@ async def mark(
     row = await service.mark(
         session, principal, incident_id, body.mark, idempotency_key=key, source_ip=_ip(request)
     )
-    return ok(IncidentOut.model_validate(row))
+    return ok(await _out(session, row))

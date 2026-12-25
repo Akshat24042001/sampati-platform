@@ -15,6 +15,9 @@ AlertKind = Literal[
     "not_moving",
     "safety_kit",
     "camera",
+    "vehicle",
+    "animal",
+    "near_vehicle",
     "other",
 ]
 ReportState = Literal["covered", "short", "empty", "over_limit", "unknown", "off"]

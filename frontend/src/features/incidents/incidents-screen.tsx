@@ -152,7 +152,7 @@ function columns(zones: ZoneState[], canAct: boolean, act: ReturnType<typeof use
 }
 
 function zoneName(i: Incident, zones: ZoneState[]): string {
-  return zones.find((z) => z.zone_key === i.subject_id)?.name ?? t("today.problems.unknownZone");
+  return zones.find((z) => z.zone_key === i.subject_id)?.name ?? i.subject_name ?? t("today.problems.unknownZone");
 }
 
 

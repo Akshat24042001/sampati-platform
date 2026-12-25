@@ -2782,6 +2782,17 @@
             "title": "Subject Id",
             "type": "string"
           },
+          "subject_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Name"
+          },
           "threshold": {
             "title": "Threshold",
             "type": "number"
@@ -2995,6 +3006,9 @@
               "not_moving",
               "safety_kit",
               "camera",
+              "vehicle",
+              "animal",
+              "near_vehicle",
               "other"
             ],
             "title": "Kind",

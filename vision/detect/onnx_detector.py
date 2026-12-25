@@ -14,7 +14,7 @@ import numpy as np
 import onnxruntime as ort  # type: ignore[import-untyped,unused-ignore]
 from numpy.typing import NDArray
 
-from contracts.vision import Box, Detection
+from contracts.vision import Box, Detection, Thing, ThingKind
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +22,18 @@ _HASH_CHUNK = 1 << 20
 _DEFAULT_PROVIDERS = ("CUDAExecutionProvider", "CPUExecutionProvider")
 _DEFAULT_MIN_CONFIDENCE = 0.5
 _DEFAULT_MIN_HEIGHT_FRACTION = 0.03
+# Output column = COCO category id (the same numbering that puts "person" at 1).
+THING_CLASSES: dict[int, tuple[ThingKind, str]] = {
+    3: ("vehicle", "car"),
+    4: ("vehicle", "motorcycle"),
+    6: ("vehicle", "bus"),
+    8: ("vehicle", "truck"),
+    17: ("animal", "cat"),
+    18: ("animal", "dog"),
+    19: ("animal", "horse"),
+    20: ("animal", "sheep"),
+    21: ("animal", "cow"),
+}
 
 
 class ModelFileError(Exception):
@@ -56,6 +68,31 @@ def postprocess(
             Detection(box=Box(x1=x1, y1=y1, x2=x2, y2=y2), confidence=min(1.0, float(scores[index])))
         )
     found.sort(key=lambda d: d.confidence, reverse=True)
+    return found
+
+
+def postprocess_things(
+    boxes: NDArray[np.float32],
+    logits: NDArray[np.float32],
+    min_confidence: float,
+    min_height_fraction: float,
+) -> list[Thing]:
+    """Vehicles and animals. One box is one thing: its best class wins, so a truck is not also a car."""
+    columns = np.asarray(sorted(THING_CLASSES), dtype=np.int64)
+    scores = 1.0 / (1.0 + np.exp(-logits[:, columns].astype(np.float64)))
+    best = scores.argmax(axis=1)
+    top = scores[np.arange(len(best)), best]
+    found: list[Thing] = []
+    for index in np.flatnonzero(top >= min_confidence):
+        cx, cy, w, h = (float(v) for v in boxes[index])
+        x1, y1 = max(0.0, cx - w / 2), max(0.0, cy - h / 2)
+        x2, y2 = min(1.0, cx + w / 2), min(1.0, cy + h / 2)
+        if x2 <= x1 or y2 <= y1 or (y2 - y1) < min_height_fraction:
+            continue
+        kind, label = THING_CLASSES[int(columns[best[index]])]
+        box = Box(x1=x1, y1=y1, x2=x2, y2=y2)
+        found.append(Thing(box=box, confidence=min(1.0, float(top[index])), kind=kind, label=label))
+    found.sort(key=lambda t: t.confidence, reverse=True)
     return found
 
 
@@ -138,8 +175,18 @@ class OnnxDetector:
         normal = (scaled / np.float32(255) - self._mean) / self._std
         return np.ascontiguousarray(normal.transpose(2, 0, 1)[None], dtype=np.float32)
 
-    def detect(self, image: NDArray[np.uint8]) -> list[Detection]:
+    def _run(self, image: NDArray[np.uint8]) -> tuple[NDArray[np.float32], NDArray[np.float32]]:
         if image.ndim != 3 or image.shape[2] != 3 or image.dtype != np.uint8:
             raise ValueError("image must be H x W x 3 uint8 RGB")
         boxes, logits = self._session.run(["dets", "labels"], {self._input_name: self._preprocess(image)})
-        return postprocess(boxes[0], logits[0], self._person, self._min_conf, self._min_height)
+        return boxes[0], logits[0]
+
+    def detect(self, image: NDArray[np.uint8]) -> list[Detection]:
+        boxes, logits = self._run(image)
+        return postprocess(boxes, logits, self._person, self._min_conf, self._min_height)
+
+    def detect_things(self, image: NDArray[np.uint8]) -> tuple[list[Detection], list[Thing]]:
+        """People, and vehicles and animals, from one run of the model."""
+        boxes, logits = self._run(image)
+        people = postprocess(boxes, logits, self._person, self._min_conf, self._min_height)
+        return people, postprocess_things(boxes, logits, self._min_conf, self._min_height)

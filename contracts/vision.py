@@ -70,6 +70,19 @@ class Detection(_Frozen):
     confidence: float = Field(ge=0.0, le=1.0)
 
 
+# COCO classes the person model already knows besides people. No forklift class exists in COCO.
+ThingKind = Literal["vehicle", "animal"]
+
+
+class Thing(_Frozen):
+    """A vehicle or an animal. Kept apart from people so it is never counted or tracked as one."""
+
+    box: Box
+    confidence: float = Field(ge=0.0, le=1.0)
+    kind: ThingKind
+    label: str  # car, truck, dog, cow ...
+
+
 class Track(_Frozen):
     track_id: int = Field(ge=0)
     box: Box

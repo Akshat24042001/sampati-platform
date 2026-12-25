@@ -111,7 +111,7 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
               ))}
             </Select>
             <Input aria-label={t("rules.valueLabel")} inputMode="numeric" className={NUMBER} value={form.value} onChange={(e) => set({ value: e.target.value })} />
-            <span>{t("rules.peopleFor")}</span>
+            <span>{t(`rules.countFor.${form.measure}`)}</span>
           </>
         )}
         <Input aria-label={t("rules.minutesLabel")} inputMode="decimal" className={NUMBER} value={form.duration} onChange={(e) => set({ duration: e.target.value })} />

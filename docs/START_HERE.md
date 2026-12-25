@@ -33,6 +33,8 @@ Skip what is already set up.
 
 On the Rules screen each rule shows what it is doing (watching now, alert open, paused, can't see, off).
 The switch turns a rule off without deleting it.
+In **Settings**, turn on **Camera alert** to be told when a camera stops.
+Rules can also watch for a person near a vehicle, a vehicle waiting and stray animals (new, not yet proven on site). On cameras that watch vehicles, set **Person model** to Small in Settings.
 
 ## 5. Telegram alerts (already set up on the office PC)
 1. In Telegram, message `@BotFather`, send `/newbot`, follow the steps and copy the token.

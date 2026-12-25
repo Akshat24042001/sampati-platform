@@ -52,6 +52,9 @@ MEASURE_KINDS: dict[str, AlertKind] = {
     "people_still_in_zone": "not_moving",
     "people_missing_ppe": "safety_kit",
     "camera_health": "camera",
+    "vehicles_in_zone": "vehicle",
+    "animals_in_zone": "animal",
+    "people_near_vehicle": "near_vehicle",
 }
 
 
