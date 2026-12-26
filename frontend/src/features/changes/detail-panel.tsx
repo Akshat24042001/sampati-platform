@@ -1,10 +1,12 @@
 "use client";
 
 import { Sheet } from "@/components/ui/sheet";
-import { t } from "@/lib/i18n";
+import { dateLocale, t } from "@/lib/i18n";
 import { differences, sentence, type Entry } from "./logic";
 
-export const TIME = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "medium" });
+export const TIME = {
+  format: (when: Date) => new Intl.DateTimeFormat(dateLocale(), { dateStyle: "medium", timeStyle: "medium" }).format(when),
+};
 
 /** What one change was, with the values before and after when the entry holds them. */
 export function DetailPanel({ entry, onClose }: { entry: Entry; onClose: () => void }) {

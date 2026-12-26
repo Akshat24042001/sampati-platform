@@ -16,10 +16,23 @@ For a desktop icon: right-click **Start Sampati.bat**, Send to, Desktop (create 
 3. Wait. It starts Docker Desktop if needed, then the database, then Sampati. Your browser opens by itself.
 4. Sign in. On the very first run the black window first asks you to choose a username and password.
    The password does not show while you type.
-5. Keep the black window open. Closing it stops Sampati.
+5. Keep the black window open. Closing it stops Sampati, unless you turned on section 2b.
+
+## 2b. Let Sampati start by itself (for a PC that must always watch)
+1. Double-click **Start Sampati.bat**, type `5`, and answer whether phones may open it. Type `5` again to turn it off.
+2. From then on Sampati starts when someone signs in to Windows, without a window. If all of it stops, it is
+   started again within about 5 minutes. If one part stops, only that part is started again, in seconds.
+3. What it writes goes to `local\logs\sampati.log`.
+
+For a PC nobody visits, three more things are needed. Sampati cannot do them for you:
+- **Power back on:** in the PC's BIOS, set "Restore on AC power loss" (the name differs by make) to On.
+- **Sign in by itself:** Docker Desktop needs a signed-in Windows user. Until someone signs in, nothing runs.
+  Windows can sign in by itself, but then anyone at the PC gets in. Do it only if the PC is in a locked room.
+- **No sleep:** in Windows power settings, set Sleep to Never.
 
 ## 3. To stop
-1. Click the black window and press **Ctrl + C**. If Windows asks "Terminate batch job?", type `Y`.
+1. Double-click the file again and type `6`. Or click the black window and press **Ctrl + C** (if Windows asks
+   "Terminate batch job?", type `Y`). It stays stopped until you start it, or sign in to Windows again.
 2. To free memory too: double-click the file again, type `4`, then close Docker Desktop.
 
 ## 4. First setup inside Sampati
@@ -67,6 +80,6 @@ marked as found later. It can take hours. It works with Hikvision family recorde
 | Black window shows an error | Take a photo or copy the text and share it. Do not share `local/dev.env` |
 
 ## Good to know
-- Sampati watches only while the PC is on and the black window is open.
+- Sampati watches only while the PC is on, someone is signed in to Windows, and it was started (by you or by section 2b).
 - Keep at least 20 GB free on D:. Below that, Sampati deletes its oldest saved video.
 - For a place with different cameras, see `NEW_SITE.md`.

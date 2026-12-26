@@ -105,6 +105,7 @@ def render(
     max_width: int,
     blur: bool = True,
     kit: Mapping[int, Sequence[str]] | None = None,
+    heads: Sequence[Box] = (),
 ) -> NDArray[np.uint8]:
     """A new RGB image: shrunk to `max_width`, heads blurred, zones, boxes and the top bar drawn on."""
     height, width = image.shape[:2]
@@ -115,7 +116,7 @@ def render(
     scale = max(1.0, width / REFERENCE_WIDTH)
     line = max(1, round(LINE_WIDTH * scale))
     bar = round(BAR_HEIGHT * scale)
-    boxes: list[Box] = [t.box for t in tracks]
+    boxes: list[Box] = [*(t.box for t in tracks), *heads]  # blurred; only tracks get a box drawn
     out = blur_heads(image, boxes) if blur else image.copy()
     by_zone = {c.zone_id: c for c in counts}
 
@@ -206,10 +207,11 @@ class DetectionWriter:
         counts: Sequence[ZoneCount],
         when: datetime,
         kit: Mapping[int, Sequence[str]] | None = None,
+        heads: Sequence[Box] = (),
     ) -> None:
         try:
             frame = render(
-                image, tracks, zones, counts, self.camera_name, when, self.max_width, self.blur, kit
+                image, tracks, zones, counts, self.camera_name, when, self.max_width, self.blur, kit, heads
             )
             if not write_jpeg(frame, self.path, self.quality):
                 self._locked()
@@ -233,13 +235,14 @@ class DetectionWriter:
         counts: Sequence[ZoneCount],
         when: datetime,
         kit: Mapping[int, Sequence[str]] | None = None,
+        heads: Sequence[Box] = (),
     ) -> bool:
         """Draw and write in the thread pool. False (and nothing done) while the last write still runs."""
         if self.busy:
             return False
         self.busy = True
         future = asyncio.get_running_loop().run_in_executor(
-            None, self.write, image, tracks, zones, counts, when, kit
+            None, self.write, image, tracks, zones, counts, when, kit, heads
         )
         future.add_done_callback(self._release)
         return True

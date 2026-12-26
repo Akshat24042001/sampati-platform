@@ -19,9 +19,11 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from contracts.vision import Box
 from vision.blur import blur_heads, save_jpeg
 from vision.config import ROOT_DIR
 from vision.detect.base import Detector
+from vision.detect.person_filter import look
 from vision.ppe.checker import Person, check_people
 from vision.ppe.hub import PpeHub
 from vision.ppe.items import PpeItem
@@ -84,9 +86,11 @@ def draw_result(
     people: Sequence[Person],
     results: dict[int, dict[str, bool]],
     items: Sequence[PpeItem],
+    heads: Sequence[Box] = (),
+    blur: bool = True,
 ) -> NDArray[np.uint8]:
     """Heads blurred, each person boxed and numbered, then one tick or cross line per item."""
-    out = blur_heads(image, [p.box for p in people])
+    out = blur_heads(image, [*(p.box for p in people), *heads]) if blur else image.copy()
     height, width = out.shape[:2]
     scale = max(1.0, width / REFERENCE_WIDTH)
     line = max(1, round(2 * scale))
@@ -125,13 +129,14 @@ def run_trial(
     """Worker thread: people, kit check, picture. The returned result names no one."""
     if not items:
         raise TrialError("Choose at least one item.")
-    found = person_detector.detect(image)[: hub.settings.max_people]
+    seen = look(person_detector, image)
+    found = seen.people[: hub.settings.max_people]
     people = [Person(n, d.box, ()) for n, d in enumerate(found)]
     chosen = tuple(items)
     results = check_people(hub, image, people, chosen) if people else {}
     if results is None:
         raise TrialError("The safety kit model is not available on this computer.")
-    save_jpeg(draw_result(image, people, results, chosen), out_path)
+    save_jpeg(draw_result(image, people, results, chosen, seen.heads, seen.blur), out_path)
     _prune(out_path.parent)
     return {
         "people": [

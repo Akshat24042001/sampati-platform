@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from html import escape
+from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from contracts.rules import Compare
 
-PRIORITY = {"high": "🔴 HIGH", "medium": "🟠 MEDIUM", "low": "⚪ LOW"}
+DEFAULT_LANGUAGE = "en"  # look.language
+LANG_DIR = Path(__file__).parent / "lang"
+SEVERITIES = ("high", "medium", "low")
 NAME_LIMIT = 200
 TIMES = "\u00d7"  # the multiplication sign in "x5"
 LATE_LINES = 15  # alerts named in one "while Sampati was off" message; the rest are counted
@@ -35,76 +40,92 @@ class Facts:
     found_late: bool = False
 
 
+@lru_cache
+def words(lang: str) -> dict[str, str]:
+    """The message texts of one language. An unknown language, or a missing line, reads in English."""
+    path = LANG_DIR / f"{lang}.json"
+    own = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    base = json.loads((LANG_DIR / f"{DEFAULT_LANGUAGE}.json").read_text(encoding="utf-8"))
+    return {**base, **own}
+
+
+def _marker(severity: str, lang: str) -> str:
+    return words(lang)[f"priority.{severity}"] if severity in SEVERITIES else "⚪"
+
+
 def _name(text: str) -> str:
     return escape(text[:NAME_LIMIT])
 
 
-def meaning(facts: Facts) -> str:
+def meaning(facts: Facts, lang: str = DEFAULT_LANGUAGE) -> str:
     """One plain line, in the same words as the Today screen."""
-    subject = _name(facts.subject)
+    text, subject = words(lang), _name(facts.subject)
+    counted = {"vehicles_in_zone": "vehicle", "animals_in_zone": "animal"}
+    seen = {"people_near_vehicle": "near_vehicle", "people_still_in_zone": "still"}
     if facts.measure == "camera_health":
-        return f"Camera cannot see {subject}"
-    if facts.measure == "vehicles_in_zone":
-        return f"Vehicle in {subject}\n{facts.value:g} seen."
-    if facts.measure == "animals_in_zone":
-        return f"Animal in {subject}\n{facts.value:g} seen."
-    if facts.measure == "people_near_vehicle":
-        return f"Person near a vehicle in {subject}\n{_seen(facts.value)} on foot."
-    if facts.measure == "people_still_in_zone":
-        return f"Someone has not moved in {subject}\n{_seen(facts.value)} not moving."
+        return text["camera"].format(subject=subject)
+    if facts.measure in counted:
+        return text[counted[facts.measure]].format(subject=subject, count=f"{facts.value:g}")
+    if facts.measure in seen:
+        return text[seen[facts.measure]].format(subject=subject, seen=_seen(facts.value, lang))
     if facts.measure == "people_missing_ppe":
         kit = f": {_name(', '.join(facts.items))}" if facts.items else ""
-        return f"Safety kit missing in {subject}{kit}\n{_seen(facts.value)} without the kit."
+        return text["kit"].format(subject=subject, kit=kit, seen=_seen(facts.value, lang))
     if facts.measure == "people_in_zone":
-        return _people(facts, subject)
-    return f"{subject} needs a look"
+        return _people(facts, subject, lang)
+    return text["look"].format(subject=subject)
 
 
-def _seen(count: float) -> str:
+def _seen(count: float, lang: str) -> str:
     if count <= 0:
-        return "Nobody"
-    return "1 person" if count == 1 else f"{count:g} people"
+        return words(lang)["nobody"]
+    return words(lang)["one_person"] if count == 1 else words(lang)["people"].format(count=f"{count:g}")
 
 
-def _people(facts: Facts, subject: str) -> str:
+def _people(facts: Facts, subject: str, lang: str) -> str:
     """A headline, then one line with what was seen and what the rule allows."""
     lower = facts.threshold if facts.compare == Compare.LT.value else facts.threshold + 1
     upper = facts.threshold if facts.compare == Compare.GT.value else facts.threshold - 1
     if facts.compare == Compare.EQ.value:
-        if facts.threshold == 1:
-            return f"Only one person in {subject}\n1 person seen. Nobody should work here alone."
-        return f"Exactly {facts.threshold:g} people in {subject}\n{_seen(facts.value)} seen."
-    if SOMEONE_IN.get(facts.compare) == facts.threshold:
-        return f"Someone entered {subject}\n{_seen(facts.value)} seen inside. Nobody is allowed here."
-    if NOBODY_IN.get(facts.compare) == facts.threshold:
-        return f"Nobody in {subject}\nNobody seen. At least {lower:g} should be here."
-    if facts.compare in (Compare.GT.value, Compare.GTE.value):
-        return f"Too many people in {subject}\n{_seen(facts.value)} seen. Allowed up to {upper:g}."
-    return f"Too few people in {subject}\n{_seen(facts.value)} seen. Needs at least {lower:g}."
+        name = "only_one" if facts.threshold == 1 else "exactly"
+    elif SOMEONE_IN.get(facts.compare) == facts.threshold:
+        name = "entered"
+    elif NOBODY_IN.get(facts.compare) == facts.threshold:
+        name = "empty"
+    elif facts.compare in (Compare.GT.value, Compare.GTE.value):
+        name = "too_many"
+    else:
+        name = "too_few"
+    return words(lang)[name].format(
+        subject=subject,
+        seen=_seen(facts.value, lang),
+        limit=f"{facts.threshold:g}",
+        min=f"{lower:g}",
+        max=f"{upper:g}",
+    )
 
 
-def headline(facts: Facts) -> str:
+def headline(facts: Facts, lang: str = DEFAULT_LANGUAGE) -> str:
     """The first line of `meaning`, such as "Someone entered Window side"."""
-    return meaning(facts).split("\n", 1)[0]
+    return meaning(facts, lang).split("\n", 1)[0]
 
 
-def _period(minutes: int) -> str:
+def _period(minutes: int, lang: str) -> str:
     if minutes == SECONDS_PER_MINUTE:
-        return "hour"
+        return words(lang)["period.hour"]
     if minutes % SECONDS_PER_MINUTE == 0:
-        return f"{minutes // SECONDS_PER_MINUTE} hours"
-    return f"{minutes} minutes"
+        return words(lang)["period.hours"].format(count=minutes // SECONDS_PER_MINUTE)
+    return words(lang)["period.minutes"].format(count=minutes)
 
 
-def summary_text(counts: Sequence[tuple[str, int]], minutes: int, link: str) -> str:
+def summary_text(
+    counts: Sequence[tuple[str, int]], minutes: int, link: str, lang: str = DEFAULT_LANGUAGE
+) -> str:
     """One plain message for alerts held back by the hourly limit (D45). Headlines are already escaped."""
     total = sum(n for _, n in counts)
-    noun = "alert" if total == 1 else "alerts"
     parts = ", ".join(f"{text} {TIMES}{n}" for text, n in counts)
-    return (
-        f"Held back {total} {noun} in the last {_period(minutes)}: {parts}. Open Sampati to see them.\n"
-        f"{escape(link)}"
-    )
+    line = words(lang)["held_one" if total == 1 else "held_many"]
+    return f"{line.format(total=total, period=_period(minutes, lang), parts=parts)}\n{escape(link)}"
 
 
 def _local(moment: datetime, timezone: str) -> datetime:
@@ -118,9 +139,9 @@ def local_time(moment: datetime, timezone: str) -> str:
     return _local(moment, timezone).strftime("%H:%M:%S")
 
 
-def day_time(moment: datetime, timezone: str) -> str:
+def day_time(moment: datetime, timezone: str, lang: str = DEFAULT_LANGUAGE) -> str:
     """Such as "23 Dec, 21:14"."""
-    return _local(moment, timezone).strftime("%d %b, %H:%M")
+    return _local(moment, timezone).strftime(words(lang)["day_time"])
 
 
 @dataclass(frozen=True)
@@ -133,46 +154,48 @@ class Away:
     failed_cameras: int
 
 
-def away_text(found: Sequence[Facts], away: Away, timezone: str, link: str) -> str:
+def away_text(
+    found: Sequence[Facts], away: Away, timezone: str, link: str, lang: str = DEFAULT_LANGUAGE
+) -> str:
     """One summary of what saved video showed for the time Sampati was off, high priority first."""
-    head = f"While Sampati was off ({day_time(away.start, timezone)} to {day_time(away.end, timezone)}), " + (
-        "nothing was found." if not found else f"{len(found)} thing{'s' * (len(found) > 1)} happened:"
+    text = words(lang)
+    name = "away_nothing" if not found else "away_one" if len(found) == 1 else "away_many"
+    head = text[name].format(
+        start=day_time(away.start, timezone, lang),
+        end=day_time(away.end, timezone, lang),
+        count=len(found),
     )
     order = sorted(found, key=lambda f: (f.severity != "high", f.opened_at))
     lines = [
-        f"{PRIORITY.get(f.severity, '⚪')[0]} {day_time(f.opened_at, timezone)} {headline(f)}"
+        f"{_marker(f.severity, lang)[0]} {day_time(f.opened_at, timezone, lang)} {headline(f, lang)}"
         for f in order[:LATE_LINES]
     ]
     if len(order) > LATE_LINES:
-        lines.append(f"and {len(order) - LATE_LINES} more")
+        lines.append(text["and_more"].format(count=len(order) - LATE_LINES))
     if away.no_video_seconds >= SECONDS_PER_MINUTE:
-        missing = duration(away.no_video_seconds)
-        lines.append(f"There was no saved video for up to {missing}, so that time could not be checked.")
+        lines.append(text["no_video"].format(length=duration(away.no_video_seconds, lang)))
     if away.failed_cameras:
-        lines.append(f"Cameras that could not be checked: {away.failed_cameras}.")
+        lines.append(text["failed_cameras"].format(count=away.failed_cameras))
     return "\n".join([head, *lines, escape(link)])
 
 
-def duration(seconds: float) -> str:
+def duration(seconds: float, lang: str = DEFAULT_LANGUAGE) -> str:
     total = max(0, int(seconds))
     hours, rest = divmod(total, SECONDS_PER_HOUR)
     minutes, secs = divmod(rest, SECONDS_PER_MINUTE)
-    if hours:
-        return f"{hours} h {minutes} min"
-    if minutes:
-        return f"{minutes} min {secs} s"
-    return f"{secs} s"
+    name = "hours_minutes" if hours else "minutes_seconds" if minutes else "seconds"
+    return words(lang)[name].format(hours=hours, minutes=minutes, seconds=secs)
 
 
-def opened_text(facts: Facts, timezone: str, link: str) -> str:
-    marker = PRIORITY.get(facts.severity, "⚪")
+def opened_text(facts: Facts, timezone: str, link: str, lang: str = DEFAULT_LANGUAGE) -> str:
     when = local_time(facts.opened_at, timezone)
     if facts.found_late:
-        when = f"Found later in saved video. It happened on {day_time(facts.opened_at, timezone)}."
-    return f"{marker} <b>{_name(facts.rule_name)}</b>\n{meaning(facts)}\n{when}\n{escape(link)}"
+        when = words(lang)["found_late"].format(when=day_time(facts.opened_at, timezone, lang))
+    head = f"{_marker(facts.severity, lang)} <b>{_name(facts.rule_name)}</b>"
+    return f"{head}\n{meaning(facts, lang)}\n{when}\n{escape(link)}"
 
 
-def closed_text(facts: Facts) -> str:
+def closed_text(facts: Facts, lang: str = DEFAULT_LANGUAGE) -> str:
     ended = facts.resolved_at or facts.opened_at
-    length = duration((ended - facts.opened_at).total_seconds())
-    return f"✅ Cleared: {_name(facts.rule_name)} ({length})"
+    length = duration((ended - facts.opened_at).total_seconds(), lang)
+    return words(lang)["cleared"].format(rule=_name(facts.rule_name), length=length)

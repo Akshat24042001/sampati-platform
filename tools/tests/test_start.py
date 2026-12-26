@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tools import start
+from tools import start, supervisor
 
 
 def test_no_docker_gives_a_plain_message(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -58,7 +58,9 @@ def test_a_second_start_on_the_same_port_is_told() -> None:
             start.check_new_pc(busy.getsockname()[1], False)
 
 
-def test_main_returns_1_without_starting_services(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_main_returns_1_without_starting_services(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+    monkeypatch.setattr(supervisor, "START_LOCK", tmp_path / "start.lock")
+    monkeypatch.setattr(supervisor, "STOP_FILE", tmp_path / "stop")
     monkeypatch.setattr(start, "ensure_dev_env", lambda: False)
     monkeypatch.setattr(shutil, "which", lambda _name: None)
     started: list[bool] = []
@@ -74,4 +76,15 @@ def test_main_returns_1_without_starting_services(monkeypatch: pytest.MonkeyPatc
 
 def test_missing_go2rtc_is_skipped_with_a_line(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     monkeypatch.setattr(start, "GO2RTC_EXE", tmp_path / "none.exe")
-    assert start.start_go2rtc() is None
+    assert start.has_go2rtc() is False
+
+
+def test_a_second_start_from_the_same_folder_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    monkeypatch.setattr(supervisor, "START_LOCK", tmp_path / "start.lock")
+    monkeypatch.setattr(start, "_start", lambda _args: pytest.fail("must not start"))
+    lock = supervisor.take_lock(supervisor.START_LOCK)
+    assert lock is not None
+    with lock:
+        assert start.main([]) == 1

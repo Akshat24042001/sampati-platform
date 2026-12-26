@@ -1,10 +1,10 @@
-import { t, tf, type TextKey } from "@/lib/i18n";
+import { dateLocale, t, tf, type TextKey } from "@/lib/i18n";
 import { stateLabel } from "@/features/today/format";
 import { hourSpan, oneDecimal } from "./chart-math";
 import type { AlertKind, ReportState } from "./types";
 
-const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-const SHORT_DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const DAY_FORMAT = { format: (when: Date) => new Intl.DateTimeFormat(dateLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(when) };
+const SHORT_DAY = { format: (when: Date) => new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", timeZone: "UTC" }).format(when) };
 
 /** "Thu 3 Dec" for a YYYY-MM-DD day. */
 export const dayLabel = (iso: string): string => DAY_FORMAT.format(new Date(`${iso}T00:00:00Z`));

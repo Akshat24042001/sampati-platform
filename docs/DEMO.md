@@ -26,7 +26,7 @@ tells the right person the moment something is wrong."
 
 ### 1. Live view (2 minutes)
 - **Live:** "This is every camera, checked several times a second, on this PC. Nothing goes to the cloud."
-- Point at a box around a person: "It finds people. Faces are blurred in everything it saves."
+- Point at a box around a person: "It finds people. Heads are blurred in saved pictures, unless the Owner switches that off." (Training pictures are never blurred.)
 - Tap **Video** and back to **People**: "Normal video, or what Sampati sees."
 - On the phone: switch cameras at the top. Live alerts sit under the picture.
 

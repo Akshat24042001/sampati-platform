@@ -24,11 +24,14 @@ Then, every time:
 It makes `local/dev.env` with random passwords if missing, starts the database, updates the tables,
 adds the demo camera, zone and rule, builds the screens if needed, and runs the API and the vision
 service together. The first time it asks for your Owner username and password in the same window.
-Open http://127.0.0.1:8000. Ctrl+C stops it. For a new place with other cameras see `docs/NEW_SITE.md`.
+Open http://127.0.0.1:8000. Ctrl+C stops it. A part that stops is started again by itself (D62). For a new place with other cameras see `docs/NEW_SITE.md`.
+
+Languages: buttons at the top of Settings change the screens and Telegram alerts for everyone (D61). Screen text is in `frontend/src/lang/`, alert and settings text in `backend/app/modules/*/lang/`.
 
 Local buffer: `python -m buffer.service` (also started by `tools/start.py`) copies each enabled camera from go2rtc into one-minute `.mkv` files in `local/buffer/<camera id>/`, keeps `buffer.keep_hours` and frees the oldest when disk is under `buffer.min_free_disk_gb`. Runs apart from vision.
 
-Options: `--port N`, `--build` (rebuild the screens even if nothing changed; changed screens are rebuilt by themselves), `--no-demo` (an empty site instead of the demo), `--no-vision`.
+Options: `--port N`, `--build` (rebuild the screens even if nothing changed; changed screens are rebuilt by themselves), `--no-demo` (an empty site instead of the demo), `--no-vision`. Only one copy runs per folder.
+Start with Windows: option 5 of `Start Sampati.bat` (`tools/autostart.py`, `tools/windows_tasks.py`), see `docs/START_HERE.md` 2b. `--unattended` is for that use.
 `--lan` lets phones and PCs on the same office network open Sampati (prints the address). Never forward the port on the router. Over plain http a page reload asks for login again, because the login cookie needs HTTPS (P7-01 adds it). From outside the office: see `docs/REMOTE_ACCESS.md` (Tailscale VPN, HTTPS, nothing opened to the internet). Demo script and morning checklist: `docs/DEMO.md`.
 The detection model `models/rfdetr-nano.onnx` must be present (see "Re-exporting the detection model").
 

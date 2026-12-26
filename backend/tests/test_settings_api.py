@@ -251,3 +251,16 @@ def test_lockout_limit_comes_from_the_setting(migrated_db: str) -> None:
         await env.client.delete(f"{URL}/access.lockout_attempts", params={"level": "site"}, headers=owner)
 
     run(migrated_db, scenario)
+
+
+def test_language_is_told_without_a_sign_in(migrated_db: str) -> None:
+    async def scenario(env: Env) -> None:
+        await make_world(env)
+        r = await env.client.get(f"{URL}/public/language")
+        assert (r.status_code, r.json()["data"]) == (200, {"language": "en"})
+        h = await admin_headers(env)
+        assert (await put(env, h, "look.language", {"level": "site", "value": "gu"})).status_code == 200
+        r = await env.client.get(f"{URL}/public/language")
+        assert r.json()["data"] == {"language": "gu"}
+
+    run(migrated_db, scenario)

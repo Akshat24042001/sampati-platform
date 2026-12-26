@@ -21,6 +21,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from tools import supervisor, windows_tasks  # noqa: E402
 from tools.start import COMPOSE, LOCAL_HOST, docker_ready  # noqa: E402
 
 logger = logging.getLogger("panel")
@@ -29,6 +30,7 @@ DOCKER_EXE = Path(os.environ.get("PROGRAMFILES", r"C:\Program Files")) / "Docker
 DOCKER_WAIT_SECONDS = 240.0
 OPEN_WAIT_SECONDS = 600.0
 POLL_SECONDS = 3.0
+STOP_WAIT_SECONDS = 60.0
 MENU = """
   SAMPATI
 
@@ -36,7 +38,9 @@ MENU = """
   2. Start Sampati, and let phones on the same Wi-Fi open it
   3. Make a new Owner login (if you forgot yours)
   4. Stop the database (frees memory, use after closing Sampati)
-  5. Exit
+  5. Start Sampati by itself with Windows: turn on or off
+  6. Stop Sampati
+  7. Exit
 """
 
 
@@ -99,6 +103,7 @@ def open_when_ready(port: int, stop: threading.Event) -> None:
 
 def start(lan: bool) -> None:
     logger.info("Starting. Please wait, lines will appear here.")
+    supervisor.allow_start()
     port, running = choose_port()
     if running:
         logger.info("Sampati is already running. Opening it.")
@@ -136,9 +141,36 @@ def stop_database() -> None:
         logger.info("Docker is not running, so the database is already stopped.")
         return
     if choose_port()[1]:
-        logger.info("Sampati is still running. Close it first (Ctrl+C in its window).")
+        logger.info("Sampati is still running. Stop it first (type 6).")
         return
     subprocess.run([*COMPOSE, "stop"], cwd=ROOT, check=False)
+
+
+def stop_sampati() -> None:
+    supervisor.ask_to_stop()
+    logger.info("Stopping. It stays stopped until you start it here or sign in to Windows again.")
+    deadline = time.monotonic() + STOP_WAIT_SECONDS
+    while supervisor.is_locked(supervisor.START_LOCK) and time.monotonic() < deadline:
+        time.sleep(1.0)
+    if choose_port()[1]:
+        logger.info("Sampati still answers. If its window is open, press Ctrl+C there.")
+    else:
+        logger.info("Sampati is stopped.")
+
+
+def switch_autostart() -> None:
+    if windows_tasks.is_on():
+        off = windows_tasks.turn_off()
+        logger.info("Starting with Windows is now off." if off else "Windows refused. Nothing changed.")
+        return
+    phones = input("Let phones on the same Wi-Fi open it too? (y/n): ").strip().lower() == "y"
+    arguments = f"--port {choose_port()[0]}" + (" --lan" if phones else "")
+    if not windows_tasks.turn_on(ROOT / "tools" / "autostart.py", arguments):
+        logger.error("Windows refused to add the start tasks. Nothing changed.")
+        return
+    logger.info("On. Sampati starts when someone signs in to Windows, without a window.")
+    logger.info("Windows also looks every 5 minutes and starts it again if it stopped.")
+    logger.info("Its lines go to local\\logs\\sampati.log. To stop it, type 6 here.")
 
 
 def main() -> int:
@@ -148,12 +180,14 @@ def main() -> int:
         "2": lambda: start(lan=True),
         "3": new_owner,
         "4": stop_database,
+        "5": switch_autostart,
+        "6": stop_sampati,
     }
     while True:
         logger.info(MENU)
         try:
             choice = input("Type a number and press Enter: ").strip()
-            if choice == "5":
+            if choice == "7":
                 return 0
             if choice in actions:
                 actions[choice]()

@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from contracts.rules import RuleDef
 from contracts.vision import Point, ZoneDef, read_kind
 from vision.catchup.plan import CatchupConfig
+from vision.detect.person_filter import PersonLimits
 from vision.health.checker import HealthConfig
 from vision.measures.still_watch import StillConfig
 from vision.rules.defaults import fill_limits
@@ -48,6 +49,8 @@ KEY_KIND = "zone.type"  # watch or ignore (D51); people in `ignore` areas are ne
 DEFAULT_COUNT_BY = "feet"  # zone.count_by
 DEFAULT_BODY_OVERLAP = 0.3  # zone.body_overlap
 KEY_MODEL = "detect.model"
+KEY_MIN_CONFIDENCE = "detect.min_confidence"
+KEY_MIN_HEIGHT = "detect.min_person_height"
 KEY_HEAD_BLUR = "privacy.head_blur"
 KEY_CONNECT = "camera.connect_timeout_seconds"
 KEY_READ = "camera.read_timeout_seconds"
@@ -101,6 +104,8 @@ SETTING_KEYS = (
     KEY_BODY_OVERLAP,
     KEY_KIND,
     KEY_MODEL,
+    KEY_MIN_CONFIDENCE,
+    KEY_MIN_HEIGHT,
     KEY_HEAD_BLUR,
     KEY_CONNECT,
     KEY_READ,
@@ -182,6 +187,7 @@ class CameraSetup:
     strip: StripConfig = field(default_factory=StripConfig)
     host: str | None = None  # finds the camera's channel on the recorder (D53)
     stream_path: str | None = None
+    people: PersonLimits = field(default_factory=PersonLimits)
 
 
 @dataclass(frozen=True)
@@ -219,6 +225,14 @@ def still_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> StillC
         window_seconds=float(pick_setting(settings, KEY_STILL_WINDOW, DEFAULT_STILL_WINDOW, camera_id)),
         move_limit=float(pick_setting(settings, KEY_STILL_LIMIT, DEFAULT_STILL_LIMIT, camera_id)),
         keep_lost_seconds=float(pick_setting(settings, KEY_KEEP_LOST, DEFAULT_KEEP_LOST, camera_id)),
+    )
+
+
+def person_limits(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> PersonLimits:
+    base = PersonLimits()
+    return PersonLimits(
+        min_confidence=float(pick_setting(settings, KEY_MIN_CONFIDENCE, base.min_confidence, camera_id)),
+        min_height=float(pick_setting(settings, KEY_MIN_HEIGHT, base.min_height, camera_id)),
     )
 
 
@@ -412,6 +426,7 @@ def build_setup(
             ),
             host=getattr(c, "host", None),
             stream_path=getattr(c, "sub_path", None),
+            people=person_limits(settings, c.id),
         )
         for c in cam_rows
     ]

@@ -39,6 +39,7 @@ def _d(
     )
 
 
+_LANGUAGES = ("en", "hi", "gu", "mr", "bn", "ta", "te", "kn", "ml", "pa", "or", "as")
 _STREAMS = ("sub", "main")
 _D: Kind = "draft"
 
@@ -55,6 +56,10 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("camera.reconnect_max_wait_seconds", "int", 60, "S", lo=10, hi=600),
     _d("live.stream", "enum", "sub", "SC", choices=_STREAMS),
     _d("live.pause_off_screen", "bool", True, "S"),
+    # Language of the screens and alerts (D61). `frontend/src/lib/i18n.ts` lists the same codes.
+    _d("look.language", "enum", "en", "S", choices=_LANGUAGES),
+    # Heads in saved pictures and the Detection view (D60). Off lets a person see helmets; Owner only.
+    _d("privacy.head_blur", "bool", True, "SC", perm="owner", risky=True),
     # 2. Detection
     _d(
         "detect.model",

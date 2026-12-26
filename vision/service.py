@@ -32,6 +32,7 @@ from vision.catchup.store import CatchupStore
 from vision.clock import SystemClock
 from vision.config import ROOT_DIR, VisionConfig, load_config
 from vision.detect.base import Detector
+from vision.detect.person_filter import LOWEST_CONFIDENCE, LOWEST_HEIGHT
 from vision.live_loop import go2rtc_url, run_live
 from vision.ppe.hub import PpeHub
 from vision.ppe.poller import start_ppe
@@ -52,7 +53,13 @@ DetectorFactory = Callable[[str], Detector]
 def build_detector(model: str) -> Detector:
     from vision.detect.onnx_detector import OnnxDetector
 
-    return OnnxDetector.from_manifest(ROOT_DIR / "models" / "manifest.json", model, list(PROVIDERS))  # type: ignore[arg-type]
+    return OnnxDetector.from_manifest(
+        ROOT_DIR / "models" / "manifest.json",
+        model,  # type: ignore[arg-type]
+        list(PROVIDERS),
+        min_confidence=LOWEST_CONFIDENCE,  # each camera then applies its own limits
+        min_height_fraction=LOWEST_HEIGHT,
+    )
 
 
 async def play_file(runner: CameraRunner, loop: bool) -> None:
@@ -102,6 +109,8 @@ def apply_setup(setup: Setup, runners: Sequence[CameraRunner]) -> None:
         if cam is not None:
             runner.replace_still(cam.still)
             runner.replace_strip(cam.strip)
+            runner.replace_people(cam.people)
+            runner.replace_head_blur(cam.head_blur)
 
 
 class Fleet:

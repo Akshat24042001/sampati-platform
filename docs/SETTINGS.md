@@ -208,7 +208,7 @@ Roles and what each may see and do are edited on the roles grid.
 | Key | Plain meaning | Levels | Default | Who | Kind |
 |---|---|---|---|---|---|
 | `look.logo`, `look.accent_colour` | Client branding (colour checked for contrast) | S | Sampati | A | I |
-| `look.language` | English, later Gujarati and Hindi | S, per person | English | A | I |
+| `look.language` | Language of screens and Telegram alerts (English, Hindi, Gujarati, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia and Assamese) | S | English | A | I |
 | `look.date_format`, `look.time_format` | Date and time display | S, per person | DD MMM YYYY, 24 h | A | I |
 | `look.theme` | Light or dark (control room) | S, per person | light | A | I |
 | `report.sections`, `report.schedule`, `report.recipients` | Scheduled report | S | daily, off | A | I |

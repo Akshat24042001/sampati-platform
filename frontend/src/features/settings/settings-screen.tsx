@@ -13,6 +13,7 @@ import { notify } from "@/lib/notify";
 import { useAuth } from "@/stores/auth";
 import { CameraAlert } from "./camera-alert";
 import { CameraChecks, SETTINGS_EDIT } from "./camera-checks";
+import { LANGUAGE_KEY, LanguagePicker } from "./language-picker";
 import { isChanged, isExpert, sectionGroups, type SectionId } from "./logic";
 import { SettingRow } from "./setting-row";
 import type { Setting } from "./logic";
@@ -53,7 +54,8 @@ export function SettingsScreen() {
     const timer = setTimeout(() => setSavedKey(null), SAVED_MS);
     return () => clearTimeout(timer);
   }, [savedKey]);
-  const all = list.data ?? [];
+  const language = list.data?.find((s) => s.key === LANGUAGE_KEY);
+  const all = (list.data ?? []).filter((s) => s.key !== LANGUAGE_KEY); // has its own buttons
   const groups = sectionGroups(onlyChanged ? all.filter(isChanged) : all, query);
   const renderRow = (s: Setting) => (
     <SettingRow
@@ -111,6 +113,7 @@ export function SettingsScreen() {
           </nav>
         </div>
       )}
+      {canEdit && language && <LanguagePicker value={String(language.value)} />}
       <CameraAlert />
       <CameraChecks />
       {canEdit && list.isPending && <Loading label={t("settings.loading")} className="justify-center" />}

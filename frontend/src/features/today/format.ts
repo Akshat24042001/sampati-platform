@@ -1,15 +1,15 @@
-import { t, tf, type TextKey } from "@/lib/i18n";
+import { dateLocale, t, tf, type TextKey } from "@/lib/i18n";
 import type { Incident, StateName, StatePeriod, ZoneState, ZoneStates } from "./types";
 
 const PERCENT = 100;
 
 /** Clock time as HH:MM in the viewer's time zone. */
 export function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 }
 
 export function clockSeconds(ms: number): string {
-  return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 const MS_PER_SECOND = 1000;
@@ -32,7 +32,7 @@ export function howLong(ms: number): string {
 export function clockOn(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (d.toDateString() === now.toDateString()) return clock(iso);
-  return `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${clock(iso)}`;
+  return `${d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}, ${clock(iso)}`;
 }
 
 export function stateLabel(state: StateName, restricted = false): string {

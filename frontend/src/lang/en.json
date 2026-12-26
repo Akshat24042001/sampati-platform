@@ -1,4 +1,10 @@
 {
+  "language": {
+    "title": "Language",
+    "sub": "Language of the screens and Telegram alerts, for everyone.",
+    "partial": "Some screens are still in English.",
+    "failed": "Could not change the language. Try again."
+  },
   "app": {
     "name": "Sampati",
     "loading": "Loading"
@@ -425,7 +431,7 @@
       "acknowledged": "Someone on it",
       "resolved": "Resolved"
     },
-    "pictureAlt": "Picture from the alert, heads blurred",
+    "pictureAlt": "Picture from the alert",
     "noPicture": "No picture",
     "close": "Close",
     "acknowledge": "I'm on it",
@@ -549,7 +555,8 @@
       "track": "Tracking",
       "zone": "Zones",
       "ppe": "Safety kit (Preview)",
-      "alert": "Alerts"
+      "alert": "Alerts",
+      "privacy": "Privacy"
     },
     "cancel": "Cancel",
     "onlyChanged": "Only changed",
@@ -1186,7 +1193,7 @@
     "loading": "Loading",
     "retry": "Try again",
     "test": "Test on a camera",
-    "testHelp": "Takes one picture from the camera now and checks each person for the items you tick. Heads are blurred. It takes a few seconds.",
+    "testHelp": "Takes one picture from the camera now and checks each person for the items you tick. Heads are blurred unless that is switched off in Settings. It takes a few seconds.",
     "camera": "Camera",
     "pickCamera": "Pick a camera",
     "testItems": "Items to check",

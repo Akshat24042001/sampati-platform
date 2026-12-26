@@ -1,4 +1,5 @@
 import type { components } from "@/lib/api-types";
+import { serverText } from "@/lib/i18n";
 import { useAuth } from "@/stores/auth";
 
 export const API_BASE = "/api/v1";
@@ -51,7 +52,7 @@ async function unwrap<T>(res: Response): Promise<ApiResult<T>> {
   if (res.ok && body && body.error === null && body.data !== null) {
     return { ok: true, data: body.data };
   }
-  return { ok: false, status: res.status, error: body?.error ?? res.statusText };
+  return { ok: false, status: res.status, error: serverText(body?.error ?? res.statusText) };
 }
 
 async function refreshOnce(): Promise<boolean> {

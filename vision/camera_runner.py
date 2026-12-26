@@ -22,6 +22,7 @@ from vision.catchup.store import CatchupStore
 from vision.clock import FakeClock
 from vision.debug_frame import DetectionWriter, detection_path
 from vision.detect.base import Detector
+from vision.detect.person_filter import PersonFilter, PersonLimits, look
 from vision.health.checker import HealthChecker
 from vision.measures import MeasureInput
 from vision.measures.still_watch import StillConfig, StillCounts, StillSet
@@ -65,6 +66,11 @@ def site_zone(name: str) -> tzinfo:
         return UTC
 
 
+def _to_blur(res: FrameResult) -> list[Box]:
+    """Everyone followed, and everyone the model saw, counted or not."""
+    return [*(t.box for t in res.tracks), *res.heads]
+
+
 def _key(rule_id: str, subject: str) -> tuple[str, str]:
     return str(uuid.UUID(rule_id)), str(uuid.UUID(subject))
 
@@ -90,7 +96,9 @@ class CameraRunner:
         self._site = site_id
         self._store = store
         self._media = media_dir
-        self._detector = detector
+        self._people = PersonFilter(detector, camera.people)  # the model may be shared
+        self._people.blur = camera.head_blur
+        self._detector: Detector = self._people
         # Ignore areas (D47) only remove people; they are not counted, watched or written as zones.
         counted, self._ignore = split_ignored(zones)
         zones = counted
@@ -117,7 +125,7 @@ class CameraRunner:
         self._kit = kit_wants(self.rules)
         self._things = ThingSet(self._owned, zone_smoothing)
         self._pipeline = Pipeline(
-            None, self._health, detector, self._tracker, self._counters, self._ignore, self.wants_things
+            None, self._health, self._detector, self._tracker, self._counters, self._ignore, self.wants_things
         )
         self._open: set[tuple[str, str]] = set()
         self._detection = (
@@ -185,6 +193,18 @@ class CameraRunner:
             return
         self.camera = replace(self.camera, still=config)
         self._still.set_base(config)
+
+    def replace_people(self, limits: PersonLimits) -> None:
+        """New "how sure" and "smallest person" values for this camera without a restart."""
+        self.camera = replace(self.camera, people=limits)
+        self._people.limits = limits
+
+    def replace_head_blur(self, blur: bool) -> None:
+        """Head blur switched on or off (D60). Strip frames already held keep what they had."""
+        self.camera = replace(self.camera, head_blur=blur)
+        self._people.blur = blur
+        if self._detection is not None:
+            self._detection.blur = blur
 
     def replace_strip(self, config: StripConfig) -> None:
         """New picture strip settings (A-11). Frames held for the old ones are dropped."""
@@ -284,7 +304,9 @@ class CameraRunner:
         """Detection view: hand the checked frame to the thread pool unless the last write still runs."""
         if self._detection is not None:
             kit = {} if self._ppe is None else self._ppe.labels(res.frame.meta.ts)
-            self._detection.submit(res.frame.image, res.tracks, self._zones, res.counts, datetime.now(), kit)
+            self._detection.submit(
+                res.frame.image, res.tracks, self._zones, res.counts, datetime.now(), kit, res.heads
+            )
 
     async def _apply(
         self, ts: datetime, health: CameraHealth, counts: list[ZoneCount], res: FrameResult | None
@@ -311,7 +333,7 @@ class CameraRunner:
         for end in self._engine.take_ends():
             await self._store.condition_end(*_key(end.rule_id, end.subject_id), end.ended_at, end.reason)
         if res is not None and health.healthy:
-            boxes = [t.box for t in res.tracks]
+            boxes = _to_blur(res)
             self._strip.observe(self._engine.waiting(), ts, res.frame.image, boxes, self.camera.head_blur)
         for rule_id, subject in self._engine.cleared(inp):
             key = _key(rule_id, subject)
@@ -386,7 +408,10 @@ class CameraRunner:
         )
         row = incident_row(firing, self._site, self.camera.model, explanation)
         if res is not None:
-            image, boxes = res.frame.image, [t.box for t in res.tracks]
+            image, boxes = res.frame.image, _to_blur(res)
+            if not res.health.healthy and self.camera.head_blur:
+                # A camera that cannot see counts nobody, but its picture can still show people.
+                boxes = (await asyncio.to_thread(look, self.detector, image)).heads
             snapshot = await self._save_snapshot(row["id"], firing, image, boxes)
         else:
             snapshot = await self._save_still(row["id"], firing)
@@ -409,7 +434,7 @@ class CameraRunner:
         """The frames kept over the waiting time, then the alert frame. Only from a camera that sees."""
         alert = None
         if res is not None and res.health.healthy:
-            boxes = [t.box for t in res.tracks]
+            boxes = _to_blur(res)
             alert = self._strip.alert_frame(firing.fired_at, res.frame.image, boxes, self.camera.head_blur)
         return self._strip.take(firing.rule_id, firing.subject_id, firing.condition_since, alert)
 
@@ -418,8 +443,8 @@ class CameraRunner:
         frame = None if self.still is None else await asyncio.to_thread(self.still, firing.fired_at)
         if frame is None:
             return None
-        seen = await asyncio.to_thread(self.detector.detect, frame.image)
-        return await self._save_snapshot(incident_id, firing, frame.image, [d.box for d in seen])
+        seen = await asyncio.to_thread(look, self.detector, frame.image)
+        return await self._save_snapshot(incident_id, firing, frame.image, seen.heads)
 
     async def _save_snapshot(
         self, incident_id: uuid.UUID, firing: Firing, image: NDArray[np.uint8], boxes: Sequence[Box]

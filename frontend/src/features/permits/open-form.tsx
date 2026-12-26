@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
-import { t, tf } from "@/lib/i18n";
+import { dateLocale, t, tf } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { MAX_WORK, openProblem, QUICK_HOURS, validUntil, type ValidFor } from "./logic";
@@ -110,7 +110,7 @@ export function OpenPermitForm({ zones, onDone }: { zones: ZoneChoice[]; onDone:
               onChange={(e) => setUntil(e.target.value)}
             />
           ) : null}
-          {end ? <span className="ml-1 w-full text-sm text-soft">{tf("permits.endsAt", { time: end.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}</span> : null}
+          {end ? <span className="ml-1 w-full text-sm text-soft">{tf("permits.endsAt", { time: end.toLocaleString(dateLocale(), { weekday: "short", hour: "2-digit", minute: "2-digit" }) })}</span> : null}
         </div>
         {blocked ? <p className="text-sm text-soft">{t(blocked)}</p> : null}
       </form>

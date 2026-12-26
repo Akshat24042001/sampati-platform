@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/section";
 import { Sheet } from "@/components/ui/sheet";
 import type { PpeItem } from "@/features/ppe/queries";
-import { t, tf } from "@/lib/i18n";
+import { dateLocale, t, tf } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { keyAction, markedCount, MARKS, nextUnmarked } from "./logic";
@@ -112,7 +112,7 @@ export function Marker({ collectionId, items, onClose }: { collectionId: string;
             <Info text={t("training.keysHelp")} />
           </div>
           <Picture sampleId={sample.id} />
-          <p className="text-center text-sm text-soft">{tf("training.pictureOf", { n: at + 1, total: list.length, time: new Date(sample.taken_at).toLocaleString("en-GB") })}</p>
+          <p className="text-center text-sm text-soft">{tf("training.pictureOf", { n: at + 1, total: list.length, time: new Date(sample.taken_at).toLocaleString(dateLocale()) })}</p>
           <div className="flex flex-col gap-2">
             {items.map((item, n) => (
               <MarkButtons key={item.id} sample={sample} item={item} focused={n === focus} onMark={(v) => put(item, v)} />

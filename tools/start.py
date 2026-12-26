@@ -2,8 +2,10 @@
 
 Steps: check what a new PC may lack, make local/dev.env if missing, start the database (Docker), run
 migrations, add the demo data, build the screens if they changed, ask for the first login, then run the
-API (serving the screens), go2rtc, the vision service and the local buffer together. Ctrl+C stops all.
+API (serving the screens), go2rtc, the vision service and the local buffer together. A part that stops is
+started again by itself. Ctrl+C stops all.
 Usage: .venv/Scripts/python tools/start.py [--port 8000] [--build] [--no-demo] [--no-vision]
+       [--lan] [--unattended]
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from tools import supervisor  # noqa: E402
 from tools.dev_env import DEV_ENV, ensure_dev_env  # noqa: E402
 from tools.go2rtc_config import CONFIG_PATH  # noqa: E402
 
@@ -30,7 +33,6 @@ COMPOSE = ["docker", "compose", "-f", "infra/compose.dev.yml", "--env-file", str
 DB_WAIT_SECONDS = 60.0
 DOCKER_CHECK_SECONDS = 30.0
 DB_RETRY_SECONDS = 2.0
-CHILD_STOP_SECONDS = 10.0
 DEFAULT_PORT = 8000
 LOCAL_HOST = "127.0.0.1"
 GO2RTC_EXE = ROOT / "local" / "bin" / "go2rtc.exe"
@@ -125,14 +127,18 @@ def build_screens(force: bool) -> None:
     _run([pnpm, "-C", "frontend", "build"], "Building the screens")
 
 
-def start_go2rtc() -> subprocess.Popen[bytes] | None:
-    """Write the go2rtc config and start go2rtc. Its output is dropped: it could hold camera addresses."""
+def has_go2rtc() -> bool:
     if not GO2RTC_EXE.exists():
         logger.info(
             "go2rtc is not installed (local/bin/go2rtc.exe), so CAMERAS WILL NOT BE WATCHED. "
             "Copy that file from a PC where Sampati works, or see README, Live video."
         )
-        return None
+        return False
+    return True
+
+
+def start_go2rtc() -> subprocess.Popen[bytes]:
+    """Write the go2rtc config and start go2rtc. Its output is dropped: it could hold camera addresses."""
     _run([PY, "-m", "tools.go2rtc_config"], "Writing the go2rtc config")
     return subprocess.Popen(
         [str(GO2RTC_EXE), "-config", str(CONFIG_PATH)],
@@ -174,38 +180,22 @@ def run_services(port: int, with_vision: bool, lan: bool = False) -> int:
         str(port),
         "--no-access-log",
     ]
-    children = [subprocess.Popen(api, cwd=ROOT, env=env)]
-    go2rtc = start_go2rtc()
-    if go2rtc is not None:
-        children.append(go2rtc)
+
+    def part(name: str, command: list[str]) -> supervisor.Part:
+        return supervisor.Part(name, lambda: subprocess.Popen(command, cwd=ROOT, env=env))
+
+    parts = [part("The web server", api)]
+    if has_go2rtc():
+        parts.append(supervisor.Part("Camera video (go2rtc)", start_go2rtc))
     if with_vision:
-        children.append(subprocess.Popen([PY, "-m", "vision.service"], cwd=ROOT, env=env))
-    children.append(subprocess.Popen([PY, "-m", "buffer.service"], cwd=ROOT, env=env))
+        parts.append(part("The camera watcher", [PY, "-m", "vision.service"]))
+    parts.append(part("The local recorder", [PY, "-m", "buffer.service"]))
     logger.info("Sampati is starting at http://127.0.0.1:%d  (Ctrl+C stops it)", port)
     address = lan_address() if lan else None
     if address:
         logger.info("Phones on the same network: http://%s:%d  (Windows may ask to allow it)", address, port)
-    try:
-        while all(child.poll() is None for child in children):
-            time.sleep(1.0)
-        logger.error("A part of Sampati stopped. See the lines above.")
-        return 1
-    except KeyboardInterrupt:
-        logger.info("Stopping")
-        return 0
-    finally:
-        _stop(children)
-
-
-def _stop(children: list[subprocess.Popen[bytes]]) -> None:
-    for child in children:
-        if child.poll() is None:
-            child.terminate()
-    for child in children:
-        try:
-            child.wait(timeout=CHILD_STOP_SECONDS)
-        except subprocess.TimeoutExpired:
-            child.kill()
+    supervisor.keep_running(parts)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -216,7 +206,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-demo", action="store_true", help="do not add the demo camera, zone and rule")
     parser.add_argument("--no-vision", action="store_true", help="start the screens and API only")
     parser.add_argument("--lan", action="store_true", help="also answer devices on the office network")
+    parser.add_argument("--unattended", action="store_true", help="started by Windows, nobody is watching")
     args = parser.parse_args(argv)
+    lock = supervisor.take_lock(supervisor.START_LOCK)  # held until this program ends
+    if lock is None:
+        logger.error("Sampati is already running from this folder. Stop it first.")
+        return 1
+    if not args.unattended:
+        supervisor.allow_start()
+    with lock:
+        return _start(args)
+
+
+def _start(args: argparse.Namespace) -> int:
     try:
         if ensure_dev_env():
             logger.info("Wrote missing values to local/dev.env (random passwords, never shown)")

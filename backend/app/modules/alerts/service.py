@@ -116,6 +116,10 @@ async def create_jobs(session: AsyncSession, site_id: uuid.UUID, config: Config,
         await _queue(session, site_id, incident, "closed", now)
 
 
+async def _language(session: AsyncSession) -> str:
+    return str(await settings_service.site_value(session, "look.language"))
+
+
 async def _facts(session: AsyncSession, incident: Incident) -> messages.Facts:
     rule = await rules.name_and_items(session, incident.rule_key)
     name = await zones.name_of(session, incident.subject_id) or await cameras.name_of(
@@ -125,7 +129,7 @@ async def _facts(session: AsyncSession, incident: Incident) -> messages.Facts:
     return messages.Facts(
         severity=incident.severity,
         rule_name=rule[0] if rule else incident.measure,
-        subject=name or "A zone",
+        subject=name or messages.words(await _language(session))["a_zone"],
         measure=incident.measure,
         compare=incident.compare,
         threshold=incident.threshold,
@@ -182,14 +186,15 @@ async def _send_job(
         await _finish(session, site_id, job, "held", None, now)
         return True
     facts = await _facts(session, incident)
+    lang = await _language(session)
     if job.kind == "opened":
         timezone = await repository.site_timezone(session, site_id) or DEFAULT_TIMEZONE
         text, photo = (
-            messages.opened_text(facts, timezone, _link(incident.id)),
+            messages.opened_text(facts, timezone, _link(incident.id), lang),
             await _photo(session, incident.id),
         )
     else:
-        text, photo = messages.closed_text(facts), None
+        text, photo = messages.closed_text(facts, lang), None
     job.attempts += 1
     result = await client.send(text, photo)
     if result.ok:
@@ -217,9 +222,11 @@ async def send_summary(
     for job in held:
         incident = await repository.incident(session, job.incident_id)
         if incident is not None:
-            counts[messages.headline(await _facts(session, incident))] += 1
+            counts[messages.headline(await _facts(session, incident), await _language(session))] += 1
     minutes = int(config.summary_every.total_seconds()) // messages.SECONDS_PER_MINUTE
-    result = await client.send(messages.summary_text(counts.most_common(), minutes, _link()), None)
+    result = await client.send(
+        messages.summary_text(counts.most_common(), minutes, _link(), await _language(session)), None
+    )
     if not result.ok:
         logger.warning("telegram summary not sent: %s", result.error)
         return
@@ -253,7 +260,8 @@ async def _tell_late(
     if found or late.worth_telling(jobs):
         timezone = await repository.site_timezone(session, site_id) or DEFAULT_TIMEZONE
         facts = [await _facts(session, i) for i in found]
-        result = await client.send(messages.away_text(facts, late.away(jobs), timezone, _link()), None)
+        lang = await _language(session)
+        result = await client.send(messages.away_text(facts, late.away(jobs), timezone, _link(), lang), None)
         if not result.ok:
             logger.warning("late summary not sent: %s", result.error)
             return

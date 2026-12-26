@@ -34,3 +34,7 @@ class SettingSet(BaseModel):
     target_id: uuid.UUID | None = None
     value: Any
     reason: str | None = Field(default=None, max_length=500)
+
+
+class LanguageOut(BaseModel):
+    language: str

@@ -189,4 +189,7 @@ class OnnxDetector:
         """People, and vehicles and animals, from one run of the model."""
         boxes, logits = self._run(image)
         people = postprocess(boxes, logits, self._person, self._min_conf, self._min_height)
-        return people, postprocess_things(boxes, logits, self._min_conf, self._min_height)
+        # Vehicles and animals keep their own floor: the person settings lower only the person one (D59).
+        confidence = max(self._min_conf, _DEFAULT_MIN_CONFIDENCE)
+        height = max(self._min_height, _DEFAULT_MIN_HEIGHT_FRACTION)
+        return people, postprocess_things(boxes, logits, confidence, height)

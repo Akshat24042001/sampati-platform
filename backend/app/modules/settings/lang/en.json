@@ -1,4 +1,6 @@
 {
+  "look.language": {"label": "Language", "help": "The language of the screens and Telegram alerts, for everyone on this site. Some languages cover only the everyday screens. Default is English."},
+  "privacy.head_blur": {"label": "Blur heads in pictures", "help": "Hides the head of each person in alert pictures, picture strips, the Detection view and the safety kit test picture. The safety kit check works either way. Turn it off only if people must see helmets in the pictures, and tell the people being filmed. Pictures already saved do not change. Default is on."},
   "camera.enabled": {"label": "Camera is watched", "help": "Turns watching on or off for this camera. A paused camera shows Paused, never Empty. Default is on. Pause a camera while it is being moved or repaired."},
   "camera.source": {"label": "Where the picture comes from", "help": "Read the camera directly, or take its picture through a recorder channel. Direct is simpler and is the default. Use the recorder only when the camera cannot be reached on its own."},
   "camera.detection_stream": {"label": "Stream that is checked", "help": "Which stream of the camera is checked for people. The sub stream is lighter and is enough for counting. The main stream is sharper but uses much more of the box. Default is sub."},

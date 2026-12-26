@@ -60,6 +60,7 @@ const SECTION_OF_AREA: Record<string, SectionId> = {
   alert: "alerts",
   ppe: "ppe",
   access: "privacy",
+  privacy: "privacy",
   live: "system",
 };
 

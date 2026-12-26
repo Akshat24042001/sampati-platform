@@ -479,3 +479,37 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - A driver (90% inside the vehicle box, feet above its lower quarter) is not "near" it; motorcycles cannot endanger. Smoothed like people counts; only a zone's first camera counts; Unknown is never 0. Catch-up looks closely where a vehicle or animal shows if a rule needs it.
 - Proposed limit of proof: class numbers match the rfdetr class list; first check on 6 stock photos: cows and dog 3/3; trucks weak (Nano missed a painted truck Small found at 0.52; both missed a loaded flatbed, scores about 0.3). Threshold left unchanged: two photos are too few to tune on. Not verified on site cameras.
 - The camera alert moved from Rules to Settings as one switch, with no delete (changes D57).
+
+## D59. "How sure" and "smallest person" reach the detector (2026-12-25)
+
+- Why: `detect.min_confidence` and `detect.min_person_height` were on the Settings screen but nothing read them. The model used its own 0.5 and 0.03.
+- The shared model now reports people down to the lowest allowed values (0.10, 0.01). Each camera filters with its own (camera value, then site, then default), and a change applies on the next config poll.
+- Live behaviour changes on a site that never set them: 0.5 to 0.40 and 0.03 to 0.04, the values the screen already states. A new track still needs the tracker's own 0.7, so the lower value mostly helps keep people already followed.
+- Vehicles and animals keep 0.5 and 0.03.
+- Zone values of `detect.min_confidence` are still not applied by vision.
+- The limits decide who is counted, never who is blurred. Alert pictures, picture strips, the Detection view and the safety kit test blur everyone the model saw with at least 0.40 (or the camera's value if lower), at any height. Training pictures stay unblurred (D48).
+
+## D60. Head blur switch, and camera fault pictures (2026-12-25)
+
+- The safety kit check reads the camera frame in memory, before any blur, so blur never affects it. Blur does hide the helmet from a person looking at the saved picture.
+- `privacy.head_blur` (already read by vision) is now on the Settings screen: site or camera, Owner only, a reason is needed, default on. It applies without a restart to alert pictures, strips, the Detection view and the kit test picture.
+- Camera fault alert pictures are now blurred too. The model still looks at the frame to find heads; on a dark or smeared picture it may miss a person.
+
+## D61. Languages (2026-12-25)
+
+- One language per site, `look.language` (English, Hindi, Gujarati, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia and Assamese), chosen with buttons at the top of Settings. It changes the screens and the Telegram alerts. A choice per person is not built.
+- The sign in page asks `GET /api/v1/settings/public/language`, which needs no sign in and tells only the language code. Screens ask again every minute.
+- Screen text: `frontend/src/lang/<code>.json`; a missing line reads in English. Alert text: `backend/app/modules/alerts/lang/<code>.json`. A new language is one file in each plus its code in `LANGUAGES` and the registry; `backend/tests/test_languages.py` fails if a file or a `{placeholder}` is missing. Urdu is not included because it reads right to left and the screens are not laid out for that.
+- All eleven Indian languages: menu, sign in, Today, Alerts, Live, shared words and all Telegram text. Hindi and Gujarati also: every other screen, settings names and help, dates, and the server's known error messages (`frontend/src/lang/server-<code>.json`, matched on the English text). Still English everywhere: the words drawn on Detection view pictures, field checks made by the request validator, and any server message not in that file.
+- Rule, zone and camera names are what people typed, and are not translated.
+- The translations are machine drafted. A native reader must check them before a client sees them (blueprint 238).
+
+## D62. Sampati starts and restarts by itself (B-03, 2026-12-25)
+
+- Why: after a power cut Sampati stayed off until someone started it, and one part stopping closed all of it.
+- `tools/supervisor.py`: each part (web server, go2rtc, vision, local recorder) is started again on its own after 2 s, doubling to 60 s, and back to 2 s after a steady minute. A Windows job object ends the parts when `start.py` ends, even if it is killed, so none is left running with nobody in charge. A lock file allows one copy per folder.
+- `tools/windows_tasks.py`: two tasks of the signed-in user, no administrator rights: at sign-in, and a look every 5 minutes. No time limit (Windows' default ends a task after 72 hours), allowed on battery, normal priority (the default is lower).
+- `tools/autostart.py`: no window, starts Docker Desktop if needed, retries after 10 s doubling to 5 minutes, log in `local/logs/sampati.log` (5 MB, 5 old files kept).
+- Stopping on purpose writes `local/stopped-by-user`. While it exists nothing starts Sampati, until it is started from the menu or Windows is signed in to again.
+- Tried on real Windows tasks in a throwaway folder with stand-in parts: start, one part killed, everything killed, stop on purpose. NOT tried: the real app through these tasks, a real sign-in, a PC restart, a power cut.
+- Limits: Docker Desktop needs a signed-in user, so a PC nobody visits also needs automatic Windows sign-in (the owner's decision) and the BIOS power setting. A part that hangs without stopping is not noticed. Nobody is told from outside when the whole PC is off.

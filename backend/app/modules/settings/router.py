@@ -16,7 +16,7 @@ from backend.app.core.setting_def import Level, SettingDef, Value
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import OWNER, SETTINGS_EDIT, SETTINGS_VIEW
 from backend.app.modules.settings import labels, service
-from backend.app.modules.settings.schemas import EmptyOut, SettingOut, SettingSet
+from backend.app.modules.settings.schemas import EmptyOut, LanguageOut, SettingOut, SettingSet
 from backend.app.modules.settings.service import Actor, Scope
 
 router = APIRouter(prefix="/settings", tags=["settings"])
@@ -30,8 +30,12 @@ def _actor(principal: Principal) -> Actor:
     return Actor(principal.user_id, principal.username, principal.role == OWNER)
 
 
-def _out(defn: SettingDef, value: Value | None, source: str) -> SettingOut:
-    text = labels.load().get(defn.key, {})
+async def _language(session: AsyncSession) -> str:
+    return str(await service.site_value(session, "look.language"))
+
+
+def _out(defn: SettingDef, value: Value | None, source: str, language: str) -> SettingOut:
+    text = labels.load(language).get(defn.key, {})
     return SettingOut(
         key=defn.key,
         label=text.get("label", defn.key),
@@ -60,7 +64,14 @@ async def list_settings(
 ) -> JSONResponse:
     site_id = await service.require_site(session)
     rows = await service.effective_all(session, site_id, Scope(camera_id, zone_id, rule_id))
-    return ok([_out(d, v, s) for d, v, s in rows])
+    language = await _language(session)
+    return ok([_out(d, v, s, language) for d, v, s in rows])
+
+
+@router.get("/public/language", response_model=Envelope[LanguageOut])
+async def site_language(session: Db) -> JSONResponse:
+    """No sign in: the sign in page is shown in the site's language too. Nothing else is told."""
+    return ok(LanguageOut(language=str(await service.site_value(session, "look.language"))))
 
 
 @router.get("/{key}", response_model=Envelope[SettingOut])
@@ -75,7 +86,7 @@ async def get_setting(
     site_id = await service.require_site(session)
     value, source = await service.effective(session, site_id, key, camera_id, zone_id, rule_id)
     defn = registry.REGISTRY[key]
-    return ok(_out(defn, value, source))
+    return ok(_out(defn, value, source, await _language(session)))
 
 
 @router.put("/{key}", response_model=Envelope[EmptyOut])

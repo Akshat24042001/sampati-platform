@@ -272,7 +272,7 @@ Status: [ ] open, [x] done. "Who" is the model that builds it. Every task ends w
 ### Phase B: alerts people can rely on
 - B-01 [ ] Escalation (P5-03 rest): if an alert of priority X is not marked "I'm on it" within N minutes, send it again to the next contact group; settings per priority. Who: Opus.
 - B-02 [ ] Offline summary (P5-03 rest): when Telegram cannot be reached, keep the messages and send one summary when it is back. Who: Sonnet.
-- B-03 [ ] Unattended restart (P5-08): Sampati starts with Windows, Docker first, reconnects cameras with growing waits; cameras start as Unknown. Who: Opus.
+- B-03 [~] Unattended restart (P5-08): Sampati starts with Windows, Docker first, reconnects cameras with growing waits; cameras start as Unknown. Built and tried with a stand-in (D62). Open: turn it on for the real app, restart the PC, then cut its power. Who: Opus.
 - B-04 [ ] Phase 3 gate unplug test (P3-07). Akshat unplugs one camera. Who: Opus.
 
 ### Phase C: new checks (Preview, never a replacement for certified systems)
@@ -306,7 +306,7 @@ Then the Later phases below (catch-up, installer, backup, security).
 - P5-06 [~] Catch-up jobs (D53): gap detection, two-pass check of the local buffer then the recorder, found-later alerts. Built, database tests pass. Real recorder measured and rehearsed, its clock corrected (R60). Open: a whole night on the real app, timer carry-over into live (R59). R56, R57, R59, R60
 - P5-07 [~] Late findings summary on Telegram and the "Found later" mark on Alerts (D53). Built, database tests pass. Open: a line on Today. R58
 - P5-09 SMS (USB GSM modem) and phone call channels. R63
-- P5-08 Unattended restart: service autostart, reconnect with growing waits, booting cameras Unknown. R61
+- P5-08 [~] Unattended restart: service autostart, reconnect with growing waits, booting cameras Unknown. See B-03, D62. R61
 - P5-05 Gate: internet off 10 minutes, nothing lost or doubled. Then cut the Sampati box's power for 30 minutes during a staged event with the recorder on: after restart the event appears as found after restart, with one summary alert and no live duplicate. Then cut all power: gap shows "Power cut", no Empty alert. R33, R56 to R61
 - PL-01 Pilot line: 5 office days, under 3 false alerts per camera per day.
 - P6-01 Reports with print, Excel, PDF, schedule.
@@ -315,7 +315,7 @@ Then the Later phases below (catch-up, installer, backup, security).
 - P6-04 Four logs screens and export.
 - P6-05 System health screen.
 - P6-06 Templates as data files. R27
-- P6-07 Gujarati and Hindi, checked by a native reader. R45
+- P6-07 [~] Gujarati and Hindi, checked by a native reader. Built, with nine more languages for everyday screens (D61). Open: the native reader check. R45
 - P6-08 Ctrl K search, setup checklist, false-alert suggestions.
 - P7-01 Installer, Caddy HTTPS, three runtime images with PyAV built on LGPL FFmpeg (D6), BIOS power-on check, UPS setup guide, no internet requests. D5, R52
 - P7-02 Backup and tested restore.

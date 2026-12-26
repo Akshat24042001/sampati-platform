@@ -4,11 +4,11 @@ import { ChevronDown, Clock, Undo2 } from "lucide-react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Badge, IconBox, Row } from "@/components/ui/section";
-import { t, tf } from "@/lib/i18n";
+import { dateLocale, t, tf } from "@/lib/i18n";
 import { confirmAction, notify } from "@/lib/notify";
 import { useRestore, useVersions } from "./queries";
 
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const DATE = { format: (when: Date) => new Intl.DateTimeFormat(dateLocale(), { dateStyle: "medium", timeStyle: "short" }).format(when) };
 
 /** Every saved change, newest first, with Go back to this. Collapsed by default. */
 export function VersionsList({ hasDraft }: { hasDraft: boolean }) {
