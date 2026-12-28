@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -20,12 +20,15 @@ from vision.blur import blur_heads
 from vision.camera_runner import CameraRunner
 from vision.detect.fake import FakeDetector
 from vision.detect.person_filter import PersonFilter, PersonLimits, look
-from vision.pipeline import FrameResult
+from vision.health.checker import HealthChecker
+from vision.pipeline import FrameResult, Pipeline
 from vision.service import apply_setup
 from vision.setup_reader import SettingRow, Setup, build_setup
 from vision.sources.base import Frame
+from vision.sources.fake import make_frame
 from vision.store import Store
 from vision.tests.test_live_loop import RecordingStore
+from vision.track.fake import FakeTracker
 
 T0 = datetime(2026, 12, 25, 9, 0, tzinfo=UTC)
 IMAGE = np.zeros((36, 64, 3), dtype=np.uint8)
@@ -124,9 +127,9 @@ def test_raised_limits_still_blur_the_people_left_out() -> None:
     strict = PersonFilter(shared, PersonLimits(min_confidence=0.8, min_height=0.3))
     seen = look(strict, IMAGE)
     assert seen.people == [SURE]
-    assert seen.heads == [SURE.box, _person(0.45, 0.5).box, SMALL.box]
-    strict.limits = PersonLimits(min_confidence=0.15)
-    assert faint.box in look(strict, IMAGE).heads
+    assert seen.heads == [SURE.box, _person(0.45, 0.5).box, SMALL.box, faint.box]
+    strict.limits = PersonLimits(min_confidence=0.95, min_height=0.5)
+    assert look(strict, IMAGE).heads == seen.heads  # raising a setting never blurs less
 
 
 def test_alert_picture_blurs_a_person_below_the_limits(tmp_path: Path) -> None:
@@ -172,3 +175,28 @@ def test_camera_fault_picture_is_blurred_and_the_switch_is_live(tmp_path: Path) 
     assert saved[0] < clear / 2
     assert saved[1] == clear
     assert not look(runner.detector, noise).blur
+
+
+def _pipeline_results(found: list[Detection]) -> list[FrameResult]:
+    detector = PersonFilter(FakeDetector([found]), PersonLimits())
+    pipe = Pipeline(None, HealthChecker("c"), detector, FakeTracker(), [])
+    return [
+        pipe.step(make_frame("c", i, T0 + timedelta(seconds=i * 0.5), value=100 + (i % 2) * 40))
+        for i in range(20)
+    ]
+
+
+def test_faint_person_is_blurred_but_never_counted_or_tracked() -> None:
+    faint = _person(0.12, 0.5)
+    last = _pipeline_results([faint])[-1]
+    assert last.health.healthy
+    assert last.tracks == []
+    assert last.heads == [faint.box]
+
+
+def test_frames_of_a_camera_that_cannot_see_still_say_where_heads_are() -> None:
+    """The Detection view shows these frames too."""
+    first = _pipeline_results([SURE])[0]
+    assert not first.health.healthy
+    assert first.tracks == []
+    assert first.heads == [SURE.box]

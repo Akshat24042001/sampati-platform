@@ -77,6 +77,8 @@ class Pipeline:
                 counter.observe(meta.camera_id, meta.ts, boxes)
         else:
             # Unknown, never zero: the zone counters drop their samples for this camera.
+            # The Detection view still shows the picture, so the heads in it are still found.
+            heads = look(self._detector, frame.image).heads
             self._tracker.reset()
             for counter in counters:
                 counter.observe(meta.camera_id, meta.ts, None)

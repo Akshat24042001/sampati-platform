@@ -81,3 +81,4 @@ P3-05 detection view for Admins (`docs/TASKS.md` Phase 3). P3-04 one-connection 
 - 2026-12-25: "Blur heads in pictures" switch on Settings (Owner only, default on); camera fault alert pictures blurred (D60).
 - 2026-12-25: Language buttons on Settings (English and 11 Indian languages) for everyday screens and Telegram alerts (D61). Hindi and Gujarati now cover all screens, settings help and server messages; the other nine cover everyday screens. Translations need a native reader. Restart and screen build needed.
 - 2026-12-25: Sampati can start with Windows and restarts a part that stops (B-03, D62). Tried with stand-in parts on real Windows tasks. Not on the real app: it was running with the older start code, so a restart is needed, then option 5 in the menu.
+- 2026-12-28: Head blur covers every person the model reports, whatever a camera's limits, and Detection view frames of a camera that cannot see (D59). Not tried on the real model or cameras. Restart needed.

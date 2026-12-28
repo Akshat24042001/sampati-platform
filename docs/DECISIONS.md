@@ -487,7 +487,7 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - Live behaviour changes on a site that never set them: 0.5 to 0.40 and 0.03 to 0.04, the values the screen already states. A new track still needs the tracker's own 0.7, so the lower value mostly helps keep people already followed.
 - Vehicles and animals keep 0.5 and 0.03.
 - Zone values of `detect.min_confidence` are still not applied by vision.
-- The limits decide who is counted, never who is blurred. Alert pictures, picture strips, the Detection view and the safety kit test blur everyone the model saw with at least 0.40 (or the camera's value if lower), at any height. Training pictures stay unblurred (D48).
+- The limits decide who is counted, never who is blurred. Alert pictures (catch-up ones too), picture strips, the Detection view and the safety kit test blur every person the model reports, down to the lowest values the settings allow (0.10 sure, 0.01 of picture height). Frames of a camera that cannot see are searched for heads too. Those people are not counted, tracked or alerted on. A wrong low guess blurs a patch with no person in it. Training pictures stay unblurred (D48).
 
 ## D60. Head blur switch, and camera fault pictures (2026-12-25)
 

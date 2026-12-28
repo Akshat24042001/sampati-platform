@@ -69,9 +69,8 @@ class PersonFilter:
     def look(self, image: NDArray[np.uint8], want_things: bool = False) -> Seen:
         limits = self.limits  # one read, so a settings change cannot split this frame
         found, things = _run(self._shared, image, want_things)
-        # Raising a setting never unblurs: at least the default sureness, at any height.
-        floor = min(limits.min_confidence, PersonLimits().min_confidence)
-        return Seen(limits.keep(found), [d.box for d in found if d.confidence >= floor], things, self.blur)
+        # Everyone the model reports is blurred, whatever the limits say (D59).
+        return Seen(limits.keep(found), [d.box for d in found], things, self.blur)
 
 
 def _run(
