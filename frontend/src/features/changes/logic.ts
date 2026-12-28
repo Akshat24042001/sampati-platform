@@ -1,8 +1,7 @@
 /** Turn audit entries into plain words, and keep anything secret off the screen. */
 
 import type { components } from "@/lib/api-types";
-import en from "@/lang/en.json";
-import { t, type TextKey } from "@/lib/i18n";
+import { known, t, type TextKey } from "@/lib/i18n";
 import { addDays, presetRange } from "@/features/reports/filters";
 
 export type Entry = components["schemas"]["AuditEntryOut"];
@@ -38,11 +37,9 @@ export function apiQuery(f: ChangeFilter, page: number): string {
   return q.toString();
 }
 
-const ACTIONS: Record<string, Record<string, string>> = en.changes.action;
-
 function didWhat(action: string): string {
   const [group = "", verb = ""] = action.split(".");
-  return ACTIONS[group]?.[verb] ?? `${t("changes.didOther")} ${action.replace(/[._]/g, " ")}`;
+  return known(`changes.action.${group}.${verb}`) ?? `${t("changes.didOther")} ${action.replace(/[._]/g, " ")}`;
 }
 
 function nameOf(entry: Entry): string | null {

@@ -3,7 +3,7 @@
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/ui/section";
-import { t, tf } from "@/lib/i18n";
+import { serverText, t, tf } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { percent } from "./logic";
 import { useApplyBest, useLatestCheck, useStartCheck, type CheckResult } from "./queries";
@@ -59,7 +59,7 @@ export function Accuracy({ enabled }: { enabled: boolean }) {
         </Button>
       }
     >
-      {latest?.status === "failed" ? <p className="text-sm text-bad">{latest.message ?? t("training.checkFailed")}</p> : null}
+      {latest?.status === "failed" ? <p className="text-sm text-bad">{latest.message ? serverText(latest.message) : t("training.checkFailed")}</p> : null}
       {result ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-soft">{tf("training.checkedOn", { n: result.pictures })}</p>

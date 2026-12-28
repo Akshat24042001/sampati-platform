@@ -103,5 +103,16 @@
   "The rule {0} points at a zone that was removed. Change or delete it.": "નિયમ {0} એવા ઝોન પર છે જે કાઢી નાખ્યો છે. તેને બદલો કે કાઢો.",
   "A {0} id must be a UUID.": "{0} id UUID હોવી જોઈએ.",
   "A camera of this zone was not found.": "આ ઝોનનો એક કેમેરા મળ્યો નહીં.",
-  "That zone is already in this version.": "તે ઝોન આ આવૃત્તિમાં પહેલેથી છે."
+  "That zone is already in this version.": "તે ઝોન આ આવૃત્તિમાં પહેલેથી છે.",
+  "This camera is not running in vision.": "આ કેમેરા હાલ તપાસમાં ચાલતો નથી.",
+  "The test waited too long. Please try again.": "ટેસ્ટને બહુ રાહ જોવી પડી. ફરી પ્રયાસ કરો.",
+  "Could not get a picture from this camera.": "આ કેમેરામાંથી ચિત્ર મળ્યું નહીં.",
+  "The camera picture could not be read.": "કેમેરાનું ચિત્ર વાંચી શકાયું નહીં.",
+  "Choose at least one item.": "ઓછામાં ઓછી એક વસ્તુ પસંદ કરો.",
+  "The safety kit model is not available on this computer.": "સેફ્ટી કિટ મોડેલ આ કમ્પ્યુટર પર ઉપલબ્ધ નથી.",
+  "Switch on at least one safety kit item first.": "પહેલા સેફ્ટી કિટની ઓછામાં ઓછી એક વસ્તુ ચાલુ કરો.",
+  "No marked picture could be read. Mark some pictures with Yes or No first.": "નિશાન કરેલું કોઈ ચિત્ર વાંચી શકાયું નહીં. પહેલા કેટલાંક ચિત્રો પર હા કે ના નું નિશાન કરો.",
+  "The check did not finish. Please try again.": "તપાસ પૂરી થઈ નહીં. ફરી પ્રયાસ કરો.",
+  "The safety kit check is not running in vision.": "સેફ્ટી કિટની તપાસ હાલ ચાલતી નથી.",
+  "The test did not finish. Please try again.": "ટેસ્ટ પૂરો થયો નહીં. ફરી પ્રયાસ કરો."
 }

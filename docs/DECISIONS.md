@@ -502,6 +502,7 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - Screen text: `frontend/src/lang/<code>.json`; a missing line reads in English. Alert text: `backend/app/modules/alerts/lang/<code>.json`. A new language is one file in each plus its code in `LANGUAGES` and the registry; `backend/tests/test_languages.py` fails if a file or a `{placeholder}` is missing. Urdu is not included because it reads right to left and the screens are not laid out for that.
 - All eleven Indian languages: menu, sign in, Today, Alerts, Live, shared words and all Telegram text. Hindi and Gujarati also: every other screen, settings names and help, dates, and the server's known error messages (`frontend/src/lang/server-<code>.json`, matched on the English text). Still English everywhere: the words drawn on Detection view pictures, field checks made by the request validator, and any server message not in that file.
 - Rule, zone and camera names are what people typed, and are not translated.
+- Screens read text with `t()`, `tf()` or, for a key built from a server value, `known()`, always inside a function. Lint refuses importing a language file elsewhere or calling these while a file loads, as both leave English on screen (2026-12-28). Failure messages that `vision` stores go through `serverText()` too, and a test fails if one is not in the Hindi and Gujarati files.
 - The translations are machine drafted. A native reader must check them before a client sees them (blueprint 238).
 
 ## D62. Sampati starts and restarts by itself (B-03, 2026-12-25)

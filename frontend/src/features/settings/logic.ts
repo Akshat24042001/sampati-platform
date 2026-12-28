@@ -1,4 +1,4 @@
-import en from "@/lang/en.json";
+import { known } from "@/lib/i18n";
 import type { components } from "@/lib/api-types";
 
 export type Setting = components["schemas"]["SettingOut"];
@@ -105,9 +105,8 @@ export const choiceKey = (key: string): string => key.replace(/\./g, "_");
 
 /** The plain words for one choice of an enum setting. Falls back to the code made readable. */
 export function choiceLabel(key: string, value: string): string {
-  const table = (en.settings.choices as Record<string, Record<string, string> | undefined>)[choiceKey(key)];
-  const known = table?.[value];
-  if (known) return known;
+  const words = known(`settings.choices.${choiceKey(key)}.${value}`);
+  if (words) return words;
   const spaced = value.replace(/_/g, " ");
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }

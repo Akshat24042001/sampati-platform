@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "@/lib/api-types";
 import { API_BASE, api, type ApiResult } from "@/lib/api";
+import { serverText } from "@/lib/i18n";
 import { useAuth } from "@/stores/auth";
 import { COUNT_BY, overlapShare, zoneBody, type CountBy, type Draft, type Point, type Zone, type ZonesReply } from "./editor";
 
@@ -43,7 +44,7 @@ export async function fetchPicture(cameraId: string): Promise<string> {
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error: string | null } | null;
-    throw new ApiFailure(body?.error ?? res.statusText);
+    throw new ApiFailure(serverText(body?.error ?? res.statusText));
   }
   return URL.createObjectURL(await res.blob());
 }

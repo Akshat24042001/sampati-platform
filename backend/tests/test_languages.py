@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from datetime import UTC, datetime, timedelta
@@ -30,6 +31,7 @@ EVERYDAY = (
     "incidents",
     "today",
     "language",
+    "aidOnly",
 )
 
 
@@ -119,6 +121,28 @@ def test_server_messages_keep_their_values() -> None:
     for code in ("hi", "gu"):
         for english, own in _load_flat_file(SCREEN / f"server-{code}.json").items():
             assert _holes(english) == _holes(own), english
+
+
+def _vision_failures() -> set[str]:
+    """What vision stores when a safety kit test or a training check fails; the screens show it."""
+    found: set[str] = set()
+    for path in [*(ROOT / "vision" / "ppe").glob("*.py"), *(ROOT / "vision" / "training").glob("*.py")]:
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            values: list[ast.expr] = []
+            if isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("TrialError", "CheckError"):
+                values = node.args
+            elif isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "").isupper():
+                values = [node.value]
+            texts = [v.value for v in values if isinstance(v, ast.Constant) and isinstance(v.value, str)]
+            found |= {text for text in texts if text.endswith(".") and " " in text}
+    return found
+
+
+@pytest.mark.parametrize("code", ["hi", "gu"])
+def test_vision_failures_are_translated(code: str) -> None:
+    failures = _vision_failures()
+    assert len(failures) >= 10
+    assert failures <= set(_load_flat_file(SCREEN / f"server-{code}.json"))
 
 
 def test_a_language_without_settings_text_reads_in_english() -> None:

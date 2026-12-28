@@ -65,6 +65,11 @@ export function t(key: TextKey): string {
   return find(pack, key) ?? find(en, key) ?? key;
 }
 
+/** Text for a key built from a server value, or null when no language has it. */
+export function known(key: string): string | null {
+  return find(LANGUAGES.find((l) => l.code === current)?.pack, key) ?? find(en, key);
+}
+
 /** Like `t`, with `{name}` placeholders filled from `vars`. */
 export function tf(key: TextKey, vars: Record<string, string | number>): string {
   return t(key).replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));

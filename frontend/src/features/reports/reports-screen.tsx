@@ -21,8 +21,8 @@ import { UptimeList } from "./uptime-list";
 import type { Insights } from "./types";
 import { useReportFilter } from "./use-report-filter";
 
-const noAlerts = <Empty icon={<ChartColumn className="size-6" aria-hidden />} title={t("reports.empty")} sub={t("reports.emptySub")} />;
-const noZones = <Empty title={t("reports.noZones")} />;
+const noAlerts = () => <Empty icon={<ChartColumn className="size-6" aria-hidden />} title={t("reports.empty")} sub={t("reports.emptySub")} />;
+const noZones = () => <Empty title={t("reports.noZones")} />;
 
 function AlertCharts({ data, filter, onChange }: { data: Insights; filter: ReportFilter; onChange: (f: ReportFilter) => void }) {
   const none = data.totals.alerts === 0;
@@ -34,19 +34,19 @@ function AlertCharts({ data, filter, onChange }: { data: Insights; filter: Repor
         className="lg:col-span-2"
         title={t("reports.perDay.title")}
         tip={t("reports.perDay.tipInfo")}
-        chart={none ? noAlerts : <DayChart days={data.per_day} onPickDay={(day) => onChange({ ...filter, from: day, to: day })} />}
+        chart={none ? noAlerts() : <DayChart days={data.per_day} onPickDay={(day) => onChange({ ...filter, from: day, to: day })} />}
         table={<NumberTable head={[t("reports.table.day"), ...SERIES.map((s) => t(s.label))]} rows={data.per_day.map((d) => [dayLabel(d.day), d.high, d.medium, d.low])} />}
       />
       <ChartCard
         title={t("reports.byType.title")}
         tip={t("reports.byType.tip")}
-        chart={none ? noAlerts : <BarList items={types} />}
+        chart={none ? noAlerts() : <BarList items={types} />}
         table={<NumberTable head={[t("reports.table.kind"), t("reports.table.alerts")]} rows={types.map((i) => [i.label, i.value])} />}
       />
       <ChartCard
         title={t("reports.byZone.title")}
         tip={t("reports.byZone.tip")}
-        chart={none ? noAlerts : <BarList items={zones} activeId={filter.zone} onPick={(zone) => onChange({ ...filter, zone: filter.zone === zone ? null : zone })} />}
+        chart={none ? noAlerts() : <BarList items={zones} activeId={filter.zone} onPick={(zone) => onChange({ ...filter, zone: filter.zone === zone ? null : zone })} />}
         table={<NumberTable head={[t("reports.table.zone"), t("reports.table.alerts")]} rows={zones.map((i) => [i.label, i.value])} />}
       />
     </>
@@ -62,13 +62,13 @@ function ZoneCharts({ data }: { data: Insights }) {
         className="lg:col-span-2"
         title={t("reports.busy.title")}
         tip={t("reports.busy.tip")}
-        chart={data.busy_hours.length === 0 ? noZones : <Heatmap zones={data.busy_hours} />}
+        chart={data.busy_hours.length === 0 ? noZones() : <Heatmap zones={data.busy_hours} />}
         table={<NumberTable head={hourHead} rows={hourRows} />}
       />
       <ChartCard
         title={t("reports.states.title")}
         tip={t("reports.states.tip")}
-        chart={data.state_time.length === 0 ? noZones : <StateChart zones={data.state_time} />}
+        chart={data.state_time.length === 0 ? noZones() : <StateChart zones={data.state_time} />}
         table={
           <NumberTable
             head={[t("reports.table.zone"), t("reports.table.state"), t("reports.table.share")]}

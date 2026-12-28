@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@/lib/api-types";
 import { API_BASE, api, type ApiResult } from "@/lib/api";
+import { serverText } from "@/lib/i18n";
 import { useAuth } from "@/stores/auth";
 
 export type Collection = components["schemas"]["CollectionOut"];
@@ -36,7 +37,7 @@ function authHeader(): Record<string, string> {
 async function errorOf(res: Response): Promise<string> {
   try {
     const body = (await res.json()) as { error?: string | null };
-    return body.error ?? res.statusText;
+    return serverText(body.error ?? res.statusText);
   } catch {
     return res.statusText;
   }

@@ -8,7 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { Badge, IconBox, Section } from "@/components/ui/section";
 import { useCameras } from "@/features/cameras/queries";
-import { t, tf } from "@/lib/i18n";
+import { serverText, t, tf } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { enabledItems } from "./form";
 import { ItemIcon } from "./icons";
@@ -130,7 +130,7 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
             {testId === null && !error ? <p role="status" className="text-soft">{t("ppe.testing")}</p> : null}
             {waiting && !timedOut ? <p role="status" className="text-soft">{t("ppe.testing")}</p> : null}
             {timedOut ? <p role="alert" className="text-bad-text">{t("ppe.testTimeout")}</p> : null}
-            {status === "failed" ? <p role="alert" className="text-bad-text">{test.data?.message ?? t("ppe.testFailed")}</p> : null}
+            {status === "failed" ? <p role="alert" className="text-bad-text">{test.data?.message ? serverText(test.data.message) : t("ppe.testFailed")}</p> : null}
             {error ? <p role="alert" className="text-bad-text">{error}</p> : null}
             {picture.data ? (
               // eslint-disable-next-line @next/next/no-img-element -- a blob address, not a file Next can optimise
