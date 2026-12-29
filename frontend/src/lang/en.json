@@ -1,8 +1,7 @@
 {
   "language": {
     "title": "Language",
-    "sub": "Language of the screens and Telegram alerts, for everyone.",
-    "partial": "Some screens are still in English.",
+    "sub": "Language of the screens and alert messages, for everyone.",
     "failed": "Could not change the language. Try again."
   },
   "app": {
@@ -47,7 +46,8 @@
     "reports": "Reports",
     "training": "Training",
     "users": "People",
-    "changes": "Change log"
+    "changes": "Change log",
+    "aivaura": "Aivaura"
   },
   "changes": {
     "title": "Change log",
@@ -86,7 +86,9 @@
       "ppe_test": "Safety kit tests",
       "training_collection": "Training collections",
       "training_sample": "Training pictures",
-      "training_check": "Training checks"
+      "training_check": "Training checks",
+      "alert_app": "Alert apps",
+      "catchup_job": "Missed time"
     },
     "action": {
       "auth": {
@@ -119,7 +121,11 @@
       "incident": {
         "acknowledge": "took on an alert",
         "mark": "marked an alert",
-        "resolve": "closed an alert"
+        "resolve": "closed an alert",
+        "create": "opened an alert",
+        "repeat": "counted an alert that happened again",
+        "condition_end": "saw an alert end",
+        "auto_resolve": "closed an alert by itself"
       },
       "permit": {
         "open": "opened a permit",
@@ -162,7 +168,8 @@
       "user": {
         "create": "added person",
         "update": "changed person",
-        "password_reset": "set a new password for"
+        "password_reset": "set a new password for",
+        "access": "changed the access of"
       },
       "version": {
         "copy_zones": "copied zones",
@@ -175,7 +182,145 @@
         "create": "added zone",
         "update": "changed zone",
         "delete": "removed zone"
+      },
+      "alert_test": {
+        "send": "sent a test message"
+      },
+      "catchup": {
+        "create": "started checking missed time",
+        "done": "finished checking missed time",
+        "failed": "could not check some missed time",
+        "told": "sent the summary of missed time"
+      },
+      "site": {
+        "create": "created the site"
+      },
+      "ai_look": {
+        "ask": "asked the AI look about"
       }
+    },
+    "fields": {
+      "at": "time",
+      "attempts": "tries",
+      "body_area": "part of the body",
+      "channel": "sent by",
+      "app": "app",
+      "sent_to": "people it was sent to",
+      "clear_after_seconds": "clear only after (seconds)",
+      "closed_at": "closed at",
+      "close_note": "closing note",
+      "compare": "compare",
+      "condition": "condition",
+      "condition_ended_at": "problem ended at",
+      "cooldown_seconds": "don't repeat for (seconds)",
+      "enabled": "switched on",
+      "error": "error",
+      "for_seconds": "for (seconds)",
+      "found_late": "found later",
+      "found": "alerts found",
+      "from": "from",
+      "to": "to",
+      "ignored": "ignored",
+      "items": "items",
+      "kind": "kind",
+      "level": "applies to",
+      "mark": "mark",
+      "max_people": "most people allowed",
+      "min_people": "fewest people needed",
+      "max_per_hour": "at most per hour",
+      "measure": "what is checked",
+      "name": "name",
+      "username": "username",
+      "note": "note",
+      "no_video_seconds": "without video (seconds)",
+      "number": "number",
+      "permit": "permit to work",
+      "polygon": "shape",
+      "privacy_confirmed": "privacy confirmed",
+      "reason": "reason",
+      "repeats": "times it happened again",
+      "role": "role",
+      "rules": "rules",
+      "zones": "zones",
+      "schedule": "when it is on",
+      "severity": "priority",
+      "source_kind": "video from",
+      "status": "status",
+      "still": "how still counts",
+      "told_at": "told at",
+      "type": "type",
+      "valid_until": "open until",
+      "value": "value",
+      "version": "version",
+      "window": "hours",
+      "days": "days",
+      "start": "start",
+      "end": "end",
+      "words": "words it looks for",
+      "work": "work",
+      "host": "address",
+      "port": "port",
+      "purpose": "purpose",
+      "mode": "mode",
+      "changed": "changed",
+      "file_path": "file",
+      "count": "count",
+      "message": "message"
+    },
+    "values": {
+      "gt": "more than",
+      "gte": "at least",
+      "lt": "fewer than",
+      "lte": "at most",
+      "eq": "exactly",
+      "telegram": "Telegram",
+      "whatsapp": "WhatsApp",
+      "opened": "new alert",
+      "closed": "cleared",
+      "site": "the whole site",
+      "zone": "one zone",
+      "camera": "one camera",
+      "rule": "one rule",
+      "camera_health": "camera can see",
+      "people_in_zone": "people in the zone",
+      "people_missing_ppe": "people without safety kit",
+      "people_still_in_zone": "people not moving",
+      "people_near_vehicle": "people near a vehicle",
+      "vehicles_in_zone": "vehicles in the zone",
+      "animals_in_zone": "animals in the zone",
+      "any": "always",
+      "always": "always",
+      "without": "only when no permit is open",
+      "with": "only while a permit is open",
+      "high": "high",
+      "medium": "medium",
+      "low": "low",
+      "file": "a video file",
+      "rtsp": "a camera",
+      "open": "open",
+      "acknowledged": "someone is on it",
+      "resolved": "closed",
+      "pending": "waiting",
+      "sent": "sent",
+      "failed": "failed",
+      "feet": "feet",
+      "hands": "hands",
+      "head": "head",
+      "torso": "body",
+      "Owner": "Owner",
+      "Admin": "Admin",
+      "Supervisor": "Supervisor",
+      "Viewer": "Viewer",
+      "Support": "Support",
+      "cleared": "the problem ended",
+      "auto": "closed by itself",
+      "unknown": "the camera could not see",
+      "refresh": "sign in renewed",
+      "wrong password": "wrong password",
+      "unknown or inactive user": "unknown or switched off user",
+      "revoked refresh token used again, all sessions ended": "an old sign in was used again, so all sign ins were ended",
+      "default items": "starting list",
+      "gave up": "gave up trying"
     }
   },
   "training": {
@@ -368,7 +513,8 @@
       "nobodyThere": "Nobody there",
       "peopleThere": "People there",
       "onePerson": "1 person",
-      "people": "{n} people"
+      "people": "{n} people",
+      "reconnecting": "Reconnecting"
     },
     "trust": {
       "title": "Can we trust today's numbers?",
@@ -459,7 +605,7 @@
     "foundLate": "Found later",
     "foundLateHelp": "Sampati was off when this happened. It was found afterwards in saved video. The time shown is when it really happened.",
     "repeats": "×{n}",
-    "repeatsHelp": "Happened {n} more times, Telegram was not sent again",
+    "repeatsHelp": "Happened {n} more times, no new message was sent",
     "search": "Search by zone or rule",
     "searchLabel": "Search all alerts by zone or rule name",
     "found": "{count} found"
@@ -531,41 +677,32 @@
       "count_partly_seen": {
         "use_other": "Use the other camera",
         "unknown": "Show Can't see"
+      },
+      "health_blocked_amount": {
+        "small": "Small, about a quarter of the view",
+        "medium": "Medium, about a third of the view",
+        "large": "Large, more than half of the view"
       }
     },
     "sections": {
+      "general": "General",
       "cameras": "Cameras",
       "counting": "Counting and zones",
       "still": "No movement",
-      "alerts": "Alerts and Telegram",
+      "alerts": "Alerts",
       "ppe": "Safety kit",
       "privacy": "Privacy and sign in",
       "system": "System"
     },
-    "areas": {
-      "access": "Sign in",
-      "buffer": "Recording buffer",
-      "camera": "Cameras",
-      "count": "Counting",
-      "detect": "Detection",
-      "detection": "Detection view",
-      "health": "Camera health",
-      "live": "Live",
-      "still": "Not moving",
-      "track": "Tracking",
-      "zone": "Zones",
-      "ppe": "Safety kit (Preview)",
-      "alert": "Alerts",
-      "privacy": "Privacy"
-    },
     "cancel": "Cancel",
     "onlyChanged": "Only changed",
-    "jumpTo": "Jump to a section",
     "cameraChecksTitle": "Checks per second, per camera",
     "count": "{count} settings",
     "reasonNeeded": "Reason needed to change",
     "unitStillWindow": "seconds watched before someone counts as not moving",
-    "unitMoveLimit": "smallest movement that counts (lower is stricter)"
+    "unitMoveLimit": "smallest movement that counts (lower is stricter)",
+    "groups": "Settings groups",
+    "results": "Results in all groups"
   },
   "errors": {
     "generic": "Something went wrong. Try again.",
@@ -682,7 +819,10 @@
       "healthy": "Healthy",
       "cantSee": "Can't see",
       "off": "Off",
-      "none": "No zone yet"
+      "none": "No zone yet",
+      "weak": "Weak connection",
+      "reconnecting": "Reconnecting",
+      "starting": "Starting"
     },
     "find": {
       "run": "Find cameras on this network",
@@ -692,7 +832,21 @@
       "noName": "Camera or recorder",
       "added": "Already added",
       "failed": "The search did not work. Try again, or type the address below."
-    }
+    },
+    "why": {
+      "no_frames": "No picture since {time}",
+      "dark": "Too dark to see since {time}",
+      "frozen": "Picture stuck since {time}",
+      "blurred": "Picture not clear since {time}",
+      "moved": "Camera turned since {time}",
+      "blocked": "View blocked since {time}"
+    },
+    "drops": "Lost the picture {count} times in {minutes} minutes",
+    "networkTitle": "Network problem at this site",
+    "networkBody": "All cameras are losing their picture together. Check the network cable or Wi-Fi of this computer first, not each camera.",
+    "newNormal": "This is the new normal view",
+    "newNormalBody": "Use this only when something was moved on purpose, such as furniture. If the view is covered by mistake, clear it instead.",
+    "newNormalDone": "Normal view of {name} will be learned again"
   },
   "live": {
     "title": "Live",
@@ -897,7 +1051,7 @@
       "animal": "Stray animal"
     },
     "templateLine": {
-      "restricted": "Alert when anyone is inside for 5 seconds.",
+      "restricted": "Alert when anyone is inside for 1 second.",
       "staffed": "Alert when nobody is there for 5 minutes.",
       "keep_clear": "People may pass but not stand. Alert when someone stays 2 minutes.",
       "no_lone": "Alert when one person is there alone for 2 minutes.",
@@ -951,7 +1105,7 @@
     "minutesUnit": "min",
     "secondsUnit": "s",
     "badLimits": "Check the advanced boxes: don't repeat up to 1440 min, clear after a whole number up to 3600 s, at most a whole number of 1 or more.",
-    "severityHelp": "High: beeps in the app and is sent even when Telegram is busy.",
+    "severityHelp": "High: beeps in the app and is sent even when many alerts have already gone out.",
     "templateSure": "Replace this rule with the template?",
     "templateSureBody": "What to watch, the numbers and the priority change to the template. The zone stays.",
     "templateConfirm": "Use template",
@@ -1215,7 +1369,14 @@
     "noneYet": "No items yet",
     "noneNext": "Add the first item, for example Helmet.",
     "result": "Result",
-    "peopleFound": "{n} found"
+    "peopleFound": "{n} found",
+    "builtIn": {
+      "Helmet": "Helmet",
+      "Safety vest": "Safety vest",
+      "Goggles": "Goggles",
+      "Gloves": "Gloves",
+      "Safety shoes": "Safety shoes"
+    }
   },
   "alerts": {
     "open": "Tap to open",
@@ -1405,11 +1566,55 @@
       "Supervisor": "Watches Today and Live, and handles alerts.",
       "Viewer": "Can look at Today and Reports, and change nothing.",
       "Support": "For Sampati staff."
+    },
+    "access": {
+      "title": "What this person gets",
+      "help": "Start from what a {role} can do, and take away what is not needed.",
+      "detection": "Detection view",
+      "level": {
+        "off": "Hidden",
+        "view": "Can see",
+        "edit": "Can change"
+      },
+      "allCameras": "All cameras, also new ones",
+      "noCameras": "Choose at least one camera, or this person sees no camera.",
+      "camerasHelp": "A zone shows only when this person has every camera that watches it. Telegram and WhatsApp messages go to the whole group."
     }
   },
   "sheet": {
     "discardTitle": "Throw away your changes?",
     "discardBody": "What you typed here has not been saved.",
     "discard": "Throw away"
+  },
+  "alertApps": {
+    "title": "Where alerts are sent",
+    "sub": "Choose one or both. Every alert also shows in this app.",
+    "on": "Alerts go here",
+    "off": "Off",
+    "notReady": "Not set up yet",
+    "switch": "Send alerts to {name}",
+    "fill": "Not active at this site yet. Contact Aivaura to start it.",
+    "test": "Send a test",
+    "testing": "Sending",
+    "testSent": "Test message sent. Check your phone.",
+    "turnedOn": "Alerts now go to {name}",
+    "turnedOff": "Alerts no longer go to {name}",
+    "none": "No app is switched on. Alerts show only here."
+  },
+  "dates": {
+    "month": {
+      "1": "Jan",
+      "2": "Feb",
+      "3": "Mar",
+      "4": "Apr",
+      "5": "May",
+      "6": "Jun",
+      "7": "Jul",
+      "8": "Aug",
+      "9": "Sept",
+      "10": "Oct",
+      "11": "Nov",
+      "12": "Dec"
+    }
   }
 }

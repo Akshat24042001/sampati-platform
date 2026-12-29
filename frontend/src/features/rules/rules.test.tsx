@@ -16,11 +16,11 @@ const noop = (): void => undefined;
 const ZONES = [{ id: "z1", name: "Store" }];
 
 describe("templates", () => {
-  it("nobody allowed alerts when anyone is inside for 5 seconds, high", () => {
+  it("nobody allowed alerts when anyone is inside for 1 second, high", () => {
     const form = applyTemplate(emptyForm("z1"), "restricted", "Store");
-    expect(form).toMatchObject({ compare: "gt", value: "0", duration: "5", unit: "s", severity: "high", zoneId: "z1" });
+    expect(form).toMatchObject({ compare: "gt", value: "0", duration: "1", unit: "s", severity: "high", zoneId: "z1" });
     expect(form.name).toBe("Nobody allowed in Store");
-    expect(sentence(form, "Store")).toBe("When people in Store are more than 0 for 5 s, alert with high priority");
+    expect(sentence(form, "Store")).toBe("When people in Store are more than 0 for 1 s, alert with high priority");
   });
   it("must be staffed waits 5 minutes with fewer than 1, medium", () => {
     const body = bodyOf(applyTemplate(emptyForm("z1"), "staffed", "Store"), "Store");

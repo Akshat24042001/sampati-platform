@@ -9,17 +9,22 @@ Rules:
 - Recovery needs `recover_seconds` with nothing holding, so the state does not flap.
 - Before any frame has been seen the camera is Unknown (no_frames), never Healthy.
 - Priority when several hold: no_frames > dark > frozen > blurred > moved.
-- Blur needs a baseline (median sharpness of healthy frames); moved needs a reference edge map
+- Blur needs a baseline (median sharpness of healthy frames); moved needs a reference pattern
   (set_reference, or the average of the first healthy `moved_seconds`). No baseline, no verdict.
+- The reference then follows the healthy picture slowly, so a day turning into night is no move. A
+  knocked camera stops fitting at once, and a picture that does not fit is never learned.
 
 Known weak spots (tune on real cameras in P1-14):
-- An IR day/night switch changes brightness, sharpness and edges at once and can look like blurred
-  or moved until the baseline and reference are relearned. Restart the checker or call
-  set_reference after a planned switch.
+- An IR day/night switch changes brightness and sharpness at once and can look like blurred until the
+  baseline is relearned. "Moved" compares the picture with its light taken out (D65), so dusk and lamps
+  do not count as a move.
+- Something that covers only part of the view is not seen as moved. `blocked.py` looks for that (D70).
+- On key frames alone a still, empty room looks frozen: they are seconds apart and nearly alike. The
+  catch-up scout therefore never decides "frozen"; it asks for a close look (D65).
 - A freeze that keeps redrawing the on-screen clock is not seen as frozen (the clock pixels change).
 - The first healthy minute is trusted as the reference. If the camera was already knocked, moved
   will not fire until set_reference is given a good image.
-- A very slow drift out of focus or a slow pan can stay under the thresholds.
+- A very slow drift out of focus or a slow pan (over many minutes) can stay under the thresholds.
 """
 
 from __future__ import annotations
@@ -37,9 +42,10 @@ from vision.health.checks import (
     Grey,
     Hold,
     correlation,
-    edge_map,
+    fits_elsewhere,
     grey_thumb,
     is_repeat,
+    pattern,
     sharpness,
 )
 from vision.sources.base import Frame
@@ -48,6 +54,7 @@ log = logging.getLogger(__name__)
 
 _MIN_BASELINE_SAMPLES = 10
 _BASELINE_WINDOW = 600
+_FOLLOW = 10  # the reference follows the picture over this many times `moved_seconds`
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +69,7 @@ class HealthConfig:
     dark_seconds: float = 15.0
     blur_ratio: float = 0.35
     blur_seconds: float = 30.0
-    moved_level: float = 0.5
+    moved_level: float = 0.75  # 0 is the same view, 1 has nothing in common
     moved_seconds: float = 60.0
     recover_seconds: float = 5.0
     thumb_size: tuple[int, int] = (96, 54)
@@ -87,6 +94,7 @@ class HealthChecker:
         self._ref_sum: Grey | None = None
         self._ref_n = 0
         self._ref_start = 0.0
+        self._ref_t = 0.0  # when the reference last learned something
         self._clear_since: float | None = None
         self._current = CameraHealth(
             camera_id=camera_id, ts=datetime.fromtimestamp(0, UTC), reason=HealthReason.NO_FRAMES
@@ -98,9 +106,15 @@ class HealthChecker:
 
     def set_reference(self, image: NDArray[np.uint8]) -> None:
         """Use this image as the 'camera not moved' reference instead of learning one."""
-        self._ref = edge_map(grey_thumb(image, self._cfg.thumb_size))
+        self._ref = pattern(grey_thumb(image, self._cfg.thumb_size))
         self._ref_sum = None
         self._ref_n = 0
+        self._ref_t = 0.0
+
+    def forget_reference(self) -> None:
+        """A person said the view is right as it is now: learn "not moved" again."""
+        self._ref, self._ref_sum, self._ref_n, self._ref_t = None, None, 0, 0.0
+        self._moved.reset()
 
     def observe(self, frame: Frame) -> CameraHealth:
         ts = frame.meta.ts
@@ -112,7 +126,12 @@ class HealthChecker:
         return self._evaluate(ts)
 
     def assume(self, ts: datetime, reason: HealthReason | None) -> CameraHealth:
-        """Catch-up: another checker already judged this moment. Take its answer as the current state."""
+        """Catch-up: another checker already judged this moment. Take its answer as the current state.
+
+        This checker saw nothing of that time, so nothing it was timing before still holds."""
+        for hold in (self._dark, self._frozen, self._blur, self._moved):
+            hold.reset()
+        self._prev = None
         self._last_t = ts.timestamp()
         self._clear_since = None
         self._current = CameraHealth(camera_id=self._id, ts=ts, reason=reason)
@@ -133,23 +152,34 @@ class HealthChecker:
         frozen_now = self._prev is not None and is_repeat(self._prev, grey, c.frozen_level, c.frozen_max_diff)
         self._frozen.update(frozen_now, t, start=self._prev_t)
         sharp = sharpness(grey)
-        edges = edge_map(grey)
+        view = pattern(grey)
         baseline = self._baseline()
         blur_now = baseline is not None and not dark_now and sharp < c.blur_ratio * baseline
         self._blur.update(blur_now, t)
-        moved_now = self._ref is not None and not dark_now and correlation(edges, self._ref) < c.moved_level
+        moved_now = not dark_now and self._is_moved(view)
         self._moved.update(moved_now, t)
         if not (dark_now or frozen_now or blur_now or moved_now) and self._raw(t) is None:
             self._sharps.append(sharp)
-            self._learn_reference(edges, t)
+            self._learn_reference(view, t)
 
-    def _learn_reference(self, edges: Grey, t: float) -> None:
+    def _is_moved(self, view: Grey) -> bool:
+        if self._ref is None:
+            return False
+        return 1.0 - correlation(view, self._ref) > self._cfg.moved_level or fits_elsewhere(view, self._ref)
+
+    def _learn_reference(self, view: Grey, t: float) -> None:
         if self._ref is not None:
+            if self._ref_t == 0.0:  # given by set_reference: follow from here on
+                self._ref_t = t
+            share = min(1.0, max(0.0, t - self._ref_t) / (_FOLLOW * self._cfg.moved_seconds))
+            self._ref_t = t
+            self._ref = np.asarray(self._ref + share * (view - self._ref), dtype=np.float32)
             return
+        self._ref_t = t
         if self._ref_sum is None:
-            self._ref_sum, self._ref_n, self._ref_start = edges.copy(), 1, t
+            self._ref_sum, self._ref_n, self._ref_start = view.copy(), 1, t
         else:
-            self._ref_sum += edges
+            self._ref_sum += view
             self._ref_n += 1
         if t - self._ref_start >= self._cfg.moved_seconds:
             self._ref = np.asarray(self._ref_sum / self._ref_n, dtype=np.float32)

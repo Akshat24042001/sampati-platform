@@ -1,15 +1,15 @@
-import { dateLocale, t, tf, type TextKey } from "@/lib/i18n";
+import { formatWhen, t, tf, type TextKey } from "@/lib/i18n";
 import type { Incident, StateName, StatePeriod, ZoneState, ZoneStates } from "./types";
 
 const PERCENT = 100;
 
 /** Clock time as HH:MM in the viewer's time zone. */
 export function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+  return formatWhen(new Date(iso), { hour: "2-digit", minute: "2-digit" });
 }
 
 export function clockSeconds(ms: number): string {
-  return new Date(ms).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return formatWhen(new Date(ms), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 const MS_PER_SECOND = 1000;
@@ -32,7 +32,7 @@ export function howLong(ms: number): string {
 export function clockOn(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   if (d.toDateString() === now.toDateString()) return clock(iso);
-  return `${d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}, ${clock(iso)}`;
+  return `${formatWhen(d, { day: "numeric", month: "short" })}, ${clock(iso)}`;
 }
 
 export function stateLabel(state: StateName, restricted = false): string {
@@ -62,7 +62,8 @@ export function plainStateLabel(state: StateName): string {
  * A restricted zone allows nobody: Clear when empty, an alarm when someone is inside.
  * Can't see and Off always keep their own words.
  */
-export function zoneStateLabel(zone: Pick<ZoneState, "state" | "min_people" | "max_people"> & { count?: number | null }): string {
+export function zoneStateLabel(zone: Pick<ZoneState, "state" | "min_people" | "max_people"> & { count?: number | null; reconnecting?: boolean }): string {
+  if (zone.state === "unknown" && zone.reconnecting) return t("today.state.reconnecting");
   if (!hasLimits(zone) && zone.state !== "unknown" && zone.state !== "off") return countText(zone.count);
   return stateLabel(zone.state, zone.max_people === 0);
 }

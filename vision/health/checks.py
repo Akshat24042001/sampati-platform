@@ -10,6 +10,10 @@ from numpy.typing import NDArray
 
 Grey = NDArray[np.float32]
 
+PATTERN_BLUR = 2.0  # thumbnail cells; 2 told light from movement better than 3 or 5 (D65)
+PATTERN_FLOOR = 2.0  # grey levels: keeps noise on plain walls from counting as detail
+SHIFT_CELLS = 6  # how far a shift is looked for, about 6 % of the picture's width
+
 _LUMA = np.array([0.299, 0.587, 0.114], dtype=np.float32)
 
 
@@ -59,11 +63,12 @@ def sharpness(grey: Grey) -> float:
     return float(lap.var())
 
 
-def edge_map(grey: Grey) -> Grey:
-    """Gradient magnitude (sum of absolute row and column steps), one cell smaller each way."""
-    gx = np.abs(np.diff(grey, axis=1))[:-1, :]
-    gy = np.abs(np.diff(grey, axis=0))[:, :-1]
-    return np.asarray(gx + gy, dtype=np.float32)
+def pattern(grey: Grey) -> Grey:
+    """The picture with its light taken out: each cell against its close surroundings, in units of the local
+    contrast. Dusk, lamps and night vision change the light and keep this; a turned camera changes it."""
+    mean = cv2.GaussianBlur(grey, (0, 0), PATTERN_BLUR)
+    spread = np.sqrt(np.maximum(cv2.GaussianBlur(grey * grey, (0, 0), PATTERN_BLUR) - mean * mean, 0.0))
+    return np.asarray((grey - mean) / (spread + PATTERN_FLOOR), dtype=np.float32)
 
 
 def correlation(a: Grey, b: Grey) -> float:
@@ -79,6 +84,16 @@ def correlation(a: Grey, b: Grey) -> float:
     return float((da * db).sum() / (na * nb))
 
 
+def fits_elsewhere(view: Grey, ref: Grey) -> bool:
+    """True when the view lies better over the reference after a shift than in place: the camera was turned
+    a little. Another light lowers the fit everywhere, but it stays best in place."""
+    n = SHIFT_CELLS
+    fit = cv2.matchTemplate(ref, view[n:-n, n:-n], cv2.TM_CCOEFF_NORMED)
+    in_place = float(fit[n, n])
+    fit[n - 1 : n + 2, n - 1 : n + 2] = -1.0  # one cell is within the wobble of a mount
+    return float(fit.max()) > in_place
+
+
 class Hold:
     """Tracks how long a condition has held without a break. Times are plain seconds."""
 
@@ -92,6 +107,9 @@ class Hold:
             self._since = None
         elif self._since is None:
             self._since = t if start is None else start
+
+    def reset(self) -> None:
+        self._since = None
 
     def held(self, now: float) -> bool:
         return self._since is not None and now - self._since >= self._seconds

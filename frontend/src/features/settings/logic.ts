@@ -4,6 +4,7 @@ import type { components } from "@/lib/api-types";
 export type Setting = components["schemas"]["SettingOut"];
 export const SITE_LEVEL = "site";
 export const OWNER = "Owner";
+export const PROVIDER = "Provider"; // Aivaura's own login
 export const OWNER_ONLY = "owner";
 
 export interface Group {
@@ -25,7 +26,7 @@ export function groupSettings(all: Setting[]): Group[] {
 /** Changed means a person set it at site level (or a stronger level), not the built-in default. */
 export const isChanged = (s: Setting): boolean => s.source !== "default";
 export const canReset = (s: Setting): boolean => s.source === SITE_LEVEL;
-export const locked = (s: Setting, role: string | undefined): boolean => s.permission === OWNER_ONLY && role !== OWNER;
+export const locked = (s: Setting, role: string | undefined): boolean => s.permission === OWNER_ONLY && role !== OWNER && role !== PROVIDER;
 
 /** Turn what was typed into the value to send, or null when it is not valid for this setting. */
 export function parseValue(s: Setting, text: string): number | string | boolean | null {
@@ -46,6 +47,17 @@ export const needsReason = (s: Setting, reason: string): boolean => s.risky && r
 /** Screen sections, in the order they are shown. Each setting area belongs to one. */
 export const SECTION_ORDER = ["cameras", "counting", "still", "alerts", "ppe", "privacy", "system"] as const;
 export type SectionId = (typeof SECTION_ORDER)[number];
+/** The tabs of the Settings screen. General has the language; the rest are the sections. */
+export const TABS = ["general", ...SECTION_ORDER] as const;
+export type TabId = (typeof TABS)[number];
+export const tabOf = (asked: string | null): TabId => TABS.find((tab) => tab === asked) ?? "general";
+
+/** Tabs with something in them for this person. Technical people see every tab. */
+export function tabsWith(all: Setting[], technical: boolean): TabId[] {
+  if (technical) return [...TABS];
+  const used = new Set<TabId>(["general", "alerts", ...sectionGroups(all).map((g) => g.section)]);
+  return TABS.filter((tab) => used.has(tab));
+}
 
 const SECTION_OF_AREA: Record<string, SectionId> = {
   camera: "cameras",
@@ -58,9 +70,12 @@ const SECTION_OF_AREA: Record<string, SectionId> = {
   zone: "counting",
   still: "still",
   alert: "alerts",
+  rules: "alerts",
+  incident: "alerts",
   ppe: "ppe",
   access: "privacy",
   privacy: "privacy",
+  permits: "alerts",
   live: "system",
 };
 

@@ -27,8 +27,17 @@ class CameraOut(BaseModel):
     privacy_confirmed_at: datetime | None = None
 
     @classmethod
-    def of(cls, camera: object) -> CameraOut:
+    def of(cls, camera: object, *, technical: bool = True) -> CameraOut:
+        """Without `technical` the address and login name are left out, not only hidden on the screen."""
         out = cls.model_validate(camera)
+        if not technical:
+            return cls(
+                id=out.id,
+                name=out.name,
+                source_kind=out.source_kind,
+                enabled=out.enabled,
+                privacy_confirmed_at=out.privacy_confirmed_at,
+            )
         out.has_password = getattr(camera, "password_enc", None) is not None
         return out
 

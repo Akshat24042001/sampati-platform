@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { sentence, type Entry } from "@/features/changes/logic";
 import { choiceLabel } from "@/features/settings/logic";
-import { dateLocale, serverText, setLanguagePack } from "./i18n";
+import { LANGUAGES, formatWhen, serverText, setLanguagePack } from "./i18n";
 
 afterEach(() => setLanguagePack("en"));
 
@@ -23,9 +23,15 @@ describe("server messages and dates", () => {
     expect(serverText("name: Field required")).toBe("name: Field required");
   });
 
-  it("uses ordinary digits for dates", () => {
-    setLanguagePack("mr");
-    expect(dateLocale()).toBe("mr-IN-u-nu-latn");
+  it("writes dates in the language, also where the browser has no names for it", () => {
+    const when = new Date("2026-12-28T00:00:00Z");
+    const day = { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" } as const;
+    const shown = (["en", "mr", "or", "as", "pa"] as const).map((code) => {
+      setLanguagePack(code);
+      return formatWhen(when, day);
+    });
+    expect(shown[0]).toBe("Mon 28 Dec");
+    for (const text of shown.slice(1)) expect(text).toMatch(/^[^A-Za-z]+ 28 [^A-Za-z]+$/);
   });
 });
 
@@ -41,6 +47,13 @@ describe("text looked up by a server value", () => {
 
   it("reads in English when the language has no such line", () => {
     setLanguagePack("ta");
+    expect(sentence(entry)).not.toContain("renewed");
+    // Every language is complete now, so take one line out to see the fallback.
+    const lines: Partial<Record<string, string>> | undefined = LANGUAGES.find((l) => l.code === "ta")?.pack.changes.action.auth;
+    const own = lines?.session_create;
+    if (!lines || !own) throw new Error("the Tamil line is missing");
+    delete lines.session_create;
     expect(sentence(entry)).toBe("asha renewed a sign in");
+    lines.session_create = own;
   });
 });

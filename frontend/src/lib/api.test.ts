@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, login } from "@/lib/api";
 import { useAuth } from "@/stores/auth";
 
-const USER = { id: "u1", username: "asha", role: "owner", permissions: [] };
+const USER = { id: "u1", username: "asha", role: "owner", permissions: [], features: {}, technical: true };
 const HTTP_OK = 200;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_BAD_REQUEST = 400;

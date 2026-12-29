@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 from pathlib import Path
+
+import numpy as np
 
 from contracts.rules import RuleDef
 from vision.catchup.plan import Piece, Span, join_small_holes, make_pieces
 from vision.catchup.scan import Scanner
 from vision.catchup.store import CatchupStore
-from vision.catchup.tests.fakes import CAMERA, ZONE, MarkDetector, ScriptVideo, at, make_runner, rule
+from vision.catchup.tests.fakes import CAMERA, ROOM, ZONE, MarkDetector, ScriptVideo, at, make_runner, rule
+from vision.sources.base import Frame
 
 HOUR = 3600.0
 
@@ -121,3 +124,43 @@ def test_the_timer_runs_on_where_two_files_meet(tmp_path: Path) -> None:
         store = scan(OverlappingFiles(shift), [rule("lt", 1, 300)], 1200, tmp_path)
         assert [f.row["opened_at"] <= at(312) for f in store._found] == [True], shift
         assert [s for _, s in states(store)] == ["unknown", "empty"], shift
+
+
+class StillRoom(ScriptVideo):
+    """An empty, still room as the recorder gives it back (measured 26 December 2026, 14:46): key frames
+    differ by only about 0.3 grey levels. At the live rate the picture jumps a little at each key frame.
+    From `stuck` on the same picture comes again and again: a camera that really froze."""
+
+    def __init__(self, end: float, stuck: float | None = None) -> None:
+        super().__init__([(0, end)])
+        self._stuck = stuck
+
+    def frames(self, camera_id: uuid.UUID, span: Span, rate: float | None) -> Iterator[Frame]:
+        for frame in super().frames(camera_id, span, rate):
+            seconds = (frame.meta.ts - at(0)).total_seconds()
+            stuck = self._stuck is not None and seconds >= self._stuck
+            seed = 0 if stuck else int(seconds * 10) + 1
+            image = ROOM + np.random.default_rng(seed).normal(0, 0.6, ROOM.shape)
+            if rate is not None and not stuck and int(seconds) % 8 < 4:
+                image += 1
+            image[0, 0, 0] = 0
+            yield Frame(frame.meta, image.round().astype(np.uint8))
+
+
+def camera_rule() -> RuleDef:
+    return rule("lt", 1, 60, measure="camera_health", zone_ids=[], camera_ids=[str(CAMERA)])
+
+
+def test_a_still_room_is_not_a_stopped_camera(tmp_path: Path) -> None:
+    store = scan(StillRoom(1200), [camera_rule()], 1200, tmp_path)
+    assert store._found == []
+    assert "frozen" not in {h[1][1] for h in store._health}
+    assert [s for _, s in states(store)][-1] == "empty"
+
+
+def test_a_really_frozen_camera_still_gives_one_alert(tmp_path: Path) -> None:
+    store = scan(StillRoom(1200, stuck=600), [camera_rule()], 1200, tmp_path)
+    (found,) = store._found
+    # 30 s of the same picture to call it frozen, then the rule's 60 s.
+    assert at(690) <= found.row["opened_at"] <= at(700)
+    assert [s for ts, s in states(store) if ts <= at(900)][-1] == "unknown"

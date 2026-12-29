@@ -1,19 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { History } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/ui/loading";
 import { Empty } from "@/components/ui/section";
+import { useSettings } from "@/features/settings/queries";
 import { usePeople } from "@/features/users/queries";
 import { t, tf } from "@/lib/i18n";
 import { DetailPanel, TIME } from "./detail-panel";
 import { FilterBar } from "./filter-bar";
-import { defaultFilter, PAGE_SIZE, sentence, type ChangeFilter, type Entry } from "./logic";
+import { defaultFilter, PAGE_SIZE, sentence, type ChangeFilter, type Entry, type SettingNames } from "./logic";
 import { useChanges } from "./queries";
 
-export function ChangeList({ entries, onOpen }: { entries: Entry[]; onOpen: (entry: Entry) => void }) {
+export function ChangeList({ entries, settings, onOpen }: { entries: Entry[]; settings?: SettingNames; onOpen: (entry: Entry) => void }) {
   if (entries.length === 0) {
     return <Empty icon={<History className="size-6" aria-hidden />} title={t("changes.empty")} sub={t("changes.emptySub")} />;
   }
@@ -22,7 +23,7 @@ export function ChangeList({ entries, onOpen }: { entries: Entry[]; onOpen: (ent
       {entries.map((entry) => (
         <li key={entry.id} className="border-t border-line first:border-t-0">
           <button type="button" onClick={() => onOpen(entry)} className="block min-h-11 w-full cursor-pointer px-4 py-3 text-left hover:bg-paper sm:px-5">
-            <span className="block break-words text-sm font-semibold">{sentence(entry)}</span>
+            <span className="block break-words text-sm font-semibold">{sentence(entry, settings)}</span>
             <span className="block text-xs text-soft">{TIME.format(new Date(entry.created_at))}</span>
           </button>
         </li>
@@ -51,6 +52,8 @@ export function ChangesScreen() {
   const [open, setOpen] = useState<Entry | null>(null);
   const changes = useChanges(filter, page);
   const people = usePeople();
+  const list = useSettings().data;
+  const settings = useMemo(() => new Map((list ?? []).map((s) => [s.key, s.label])), [list]);
 
   function change(next: ChangeFilter): void {
     setFilter(next);
@@ -71,12 +74,12 @@ export function ChangesScreen() {
           <Loading label={t("changes.loading")} className="justify-center py-10" />
         ) : (
           <>
-            <ChangeList entries={changes.data.items} onOpen={setOpen} />
+            <ChangeList entries={changes.data.items} settings={settings} onOpen={setOpen} />
             <Pager page={page} total={changes.data.total} onPage={setPage} />
           </>
         )}
       </section>
-      {open && <DetailPanel entry={open} onClose={() => setOpen(null)} />}
+      {open && <DetailPanel entry={open} settings={settings} onClose={() => setOpen(null)} />}
     </>
   );
 }

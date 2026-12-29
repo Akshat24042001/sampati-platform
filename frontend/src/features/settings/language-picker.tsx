@@ -9,10 +9,8 @@ import { notify } from "@/lib/notify";
 import { useChangeSetting } from "./queries";
 
 export const LANGUAGE_KEY = "look.language";
-/** Languages that cover the setup screens too. The others cover the everyday screens. */
-const FULL = ["en", "hi", "gu"];
 
-/** One click changes the screens and the Telegram alerts for everyone on this site. */
+/** One click changes the screens and the alert messages for everyone on this site. */
 export function LanguagePicker({ value }: { value: string }) {
   const change = useChangeSetting();
   const client = useQueryClient();
@@ -22,7 +20,7 @@ export function LanguagePicker({ value }: { value: string }) {
       onError: () => notify(t("language.failed"), "error"),
     });
   return (
-    <div className="mb-4">
+    <div>
       <Section title={t("language.title")}>
         <p className="mb-3 text-sm text-soft">{t("language.sub")}</p>
         <div role="group" aria-label={t("language.title")} className="flex flex-wrap gap-2">
@@ -32,7 +30,6 @@ export function LanguagePicker({ value }: { value: string }) {
             </Button>
           ))}
         </div>
-        {!FULL.includes(value) && <p className="mt-3 text-sm text-soft">{t("language.partial")}</p>}
       </Section>
     </div>
   );

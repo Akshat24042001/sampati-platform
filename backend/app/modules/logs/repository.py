@@ -4,12 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.paging import PageParams
 from backend.app.modules.logs.models import AuditLog
 from backend.app.modules.logs.schemas import AuditFilter
+
+PROVIDER_PREFIX = "provider."
+SETTING_ENTITY = "setting"
 
 
 async def add(session: AsyncSession, entry: AuditLog) -> AuditLog:
@@ -30,6 +33,13 @@ def _conditions(wanted: AuditFilter) -> list[ColumnElement[bool]]:
         found.append(AuditLog.created_at >= wanted.date_from)
     if wanted.date_to:
         found.append(AuditLog.created_at < wanted.date_to)
+    if wanted.provider_only:
+        found.append(AuditLog.action.startswith(PROVIDER_PREFIX))
+    if wanted.client_settings is not None:
+        found.append(~AuditLog.action.startswith(PROVIDER_PREFIX))
+        found.append(
+            or_(AuditLog.entity_type != SETTING_ENTITY, AuditLog.entity_id.in_(wanted.client_settings))
+        )
     return found
 
 

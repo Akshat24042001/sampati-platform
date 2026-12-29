@@ -13,6 +13,7 @@ For a first-time user on a network Sampati has never seen. Decisions behind it: 
 3. Open Cameras, Add a camera, then "Find cameras on this network". Pick one, type its name and login, leave the stream paths empty, and test. You must see the right picture before you save.
 4. Draw a zone, add a rule, publish, then stand in the zone and check the alert.
 5. For missed time: put the recorder's address and login in `local/dev.env` (`SAMPATI_RECORDER_HOST`, `_USER`, `_PASSWORD`), run `.venv/Scripts/python -m tools.recorder_speed`, then restart Sampati.
+6. Make your own page and choose the client's features: `docs/START_HERE.md` section 9.
 
 On the same PC as before: delete or switch off the old place's cameras, and change or empty the three recorder lines.
 

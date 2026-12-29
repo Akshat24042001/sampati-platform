@@ -1,7 +1,9 @@
 /** Turn audit entries into plain words, and keep anything secret off the screen. */
 
 import type { components } from "@/lib/api-types";
-import { known, t, type TextKey } from "@/lib/i18n";
+import { DAY_TIME, formatWhen, known, LANGUAGES, serverText, t, type TextKey } from "@/lib/i18n";
+import { itemName } from "@/features/ppe/names";
+import { choiceLabel } from "@/features/settings/logic";
 import { addDays, presetRange } from "@/features/reports/filters";
 
 export type Entry = components["schemas"]["AuditEntryOut"];
@@ -9,7 +11,7 @@ export type Entry = components["schemas"]["AuditEntryOut"];
 /** The kinds of thing that can be picked in the "type" filter. */
 export const TYPES = [
   "rule", "zone", "camera", "config_version", "setting", "user", "session", "incident", "alert_job",
-  "permit", "ppe_item", "ppe_test", "training_collection", "training_sample", "training_check",
+  "alert_app", "catchup_job", "permit", "ppe_item", "ppe_test", "training_collection", "training_sample", "training_check",
 ] as const;
 
 export interface ChangeFilter {
@@ -42,29 +44,32 @@ function didWhat(action: string): string {
   return known(`changes.action.${group}.${verb}`) ?? `${t("changes.didOther")} ${action.replace(/[._]/g, " ")}`;
 }
 
-function nameOf(entry: Entry): string | null {
+/** Setting names by key, from the server in the screen language. */
+export type SettingNames = ReadonlyMap<string, string>;
+const NO_NAMES: SettingNames = new Map();
+
+function nameOf(entry: Entry, settings: SettingNames): string | null {
   for (const values of [entry.new_value, entry.old_value]) {
     const name = values?.name ?? values?.username;
-    if (typeof name === "string" && name) return name;
+    if (typeof name === "string" && name) return entry.entity_type === "ppe_item" ? itemName(name) : name;
   }
-  return entry.entity_type === "setting" ? entry.entity_id : null;
+  return entry.entity_type === "setting" ? (settings.get(entry.entity_id ?? "") ?? entry.entity_id) : null;
 }
 
-export function who(entry: Entry): string {
-  return entry.actor_label.startsWith("system:") ? t("changes.system") : entry.actor_label;
-}
+/** A person by username, and Sampati itself by its name in the screen language. */
+export const actorName = (label: string): string => (label.startsWith("system:") ? t("changes.system") : label);
 
 /** For example: asha changed rule 'Working needs at least 2 people'. */
-export function sentence(entry: Entry): string {
-  const name = nameOf(entry);
-  return `${who(entry)} ${didWhat(entry.action)}${name ? ` '${name}'` : ""}`;
+export function sentence(entry: Entry, settings: SettingNames = NO_NAMES): string {
+  const name = nameOf(entry, settings);
+  return `${actorName(entry.actor_label)} ${didWhat(entry.action)}${name ? ` '${name}'` : ""}`;
 }
 
 export const typeLabel = (type: string): string => t(`changes.type.${type}` as TextKey);
 
 const SECRET_KEY = /pass|secret|token|url|credential|hash|authorization|api_?key|idempotency/i;
 /** Internal ids mean nothing to a reader. */
-const ID_KEY = /(^|_)ids?$/i;
+const ID_KEY = /(^|_)(ids?|key)$|^(snapshot|strip|actions)$/i;
 /** Any address with a login in it, and any camera stream address. */
 const SECRET_TEXT = /rtsps?:\/\/|:\/\/[^/\s]*@/i;
 
@@ -72,18 +77,29 @@ type Flat = Map<string, string>;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-function text(value: unknown): string {
+const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
+const fieldName = (key: string): string => known(`changes.fields.${key}`) ?? key.replace(/_/g, " ");
+/** A fixed word the server stores, in the screen language. Null for anything a person typed. */
+export const storedWord = (value: string): string | null => known(`changes.values.${value}`);
+/** Fields people type into. Their text is never translated, even when it matches a stored word. */
+const TYPED = new Set(["name", "username", "note", "close_note", "work", "words"]);
+
+function text(key: string, value: unknown): string {
   if (value === null || value === undefined || value === "") return t("changes.none");
   if (typeof value === "boolean") return t(value ? "changes.yes" : "changes.no");
   const out = String(value);
-  return SECRET_TEXT.test(out) ? t("changes.hidden") : out;
+  if (SECRET_TEXT.test(out)) return t("changes.hidden");
+  if (typeof value !== "string" || TYPED.has(key)) return out;
+  if (STAMP.test(out)) return formatWhen(new Date(out), DAY_TIME);
+  return storedWord(out) ?? serverText(out);
 }
 
 function listText(key: string, list: unknown[]): string {
   if (list.length === 0) return t("changes.none");
   if (key === "polygon") return `${list.length} ${t("changes.points")}`;
+  if (key === "days") return list.map((day) => known(`rules.window.day.${String(day)}`) ?? String(day)).join(", ");
   return list
-    .map((item) => (isRecord(item) ? [...flatten(item)].map(([k, v]) => `${k}: ${v}`).join(", ") : text(item)))
+    .map((item) => (isRecord(item) ? [...flatten(item)].map(([k, v]) => `${k}: ${v}`).join(", ") : text(key, item)))
     .join("; ");
 }
 
@@ -91,24 +107,34 @@ function listText(key: string, list: unknown[]): string {
 function flatten(values: Record<string, unknown>, prefix = "", out: Flat = new Map()): Flat {
   for (const [key, value] of Object.entries(values)) {
     if (SECRET_KEY.test(key) || ID_KEY.test(key)) continue;
-    const label = `${prefix}${key.replace(/_/g, " ")}`;
+    const label = `${prefix}${fieldName(key)}`;
     if (isRecord(value)) flatten(value, `${label} `, out);
-    else out.set(label, Array.isArray(value) ? listText(key, value) : text(value));
+    else out.set(label, Array.isArray(value) ? listText(key, value) : text(key, value));
   }
   return out;
 }
 
 export interface Difference {
+  /** The field, in the screen language. */
   key: string;
   /** null when the entry has only one side. */
   before: string | null;
   after: string;
 }
 
+/** A setting's own choice, like a language or a camera stream, is worded as on the Settings screen. */
+function wordedValue(entry: Entry, values: Record<string, unknown> | null): Record<string, unknown> | null {
+  const value = values?.value;
+  if (entry.entity_type !== "setting" || typeof value !== "string") return values;
+  const language = LANGUAGES.find((l) => l.code === value)?.name;
+  return { ...values, value: language ?? choiceLabel(entry.entity_id ?? "", value) };
+}
+
 /** With both sides only what changed is listed; with one side, everything on it. */
 export function differences(entry: Entry): Difference[] {
-  const old = entry.old_value ? flatten(entry.old_value) : null;
-  const next = entry.new_value ? flatten(entry.new_value) : null;
+  const [before, after] = [wordedValue(entry, entry.old_value), wordedValue(entry, entry.new_value)];
+  const old = before ? flatten(before) : null;
+  const next = after ? flatten(after) : null;
   if (old && next) {
     const none = t("changes.none");
     return [...new Set([...old.keys(), ...next.keys()])]

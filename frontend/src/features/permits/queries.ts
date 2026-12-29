@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResult } from "@/lib/api";
 import type { Permit, PermitIn } from "./logic";
 
-export const MANAGE_PERMISSION = "zones.manage";
+export const MANAGE_PERMISSION = "permits.manage";
 const PERMITS_KEY = ["permits"] as const;
 /** Time left is shown in minutes, so a look every 30 s keeps it fresh and catches expiry. */
 const REFRESH_MS = 30_000;

@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { canReset, groupSettings, matchesQuery, sectionGroups, sectionOf, isChanged, locked, needsReason, parseValue, type Setting } from "./logic";
+import { AlertAppRow, sends, type AlertApp } from "./alert-apps";
+import { canReset, groupSettings, matchesQuery, sectionGroups, sectionOf, isChanged, locked, needsReason, parseValue, TABS, tabOf, type Setting } from "./logic";
 import { SettingRow } from "./setting-row";
+import { SettingsTabs } from "./settings-tabs";
 
 const noop = (): void => undefined;
 const setting = (over: Partial<Setting> = {}): Setting =>
@@ -100,5 +102,43 @@ describe("checking what was typed", () => {
     const e = setting({ type: "enum", choices: ["sub", "main"] });
     expect(parseValue(e, "main")).toBe("main");
     expect(parseValue(e, "other")).toBeNull();
+  });
+});
+
+describe("settings tabs", () => {
+  it("opens General when the address asks for nothing or for a tab that is not there", () => {
+    expect([tabOf(null), tabOf("nope"), tabOf("alerts")]).toEqual(["general", "general", "alerts"]);
+  });
+
+  it("marks only the open tab, and none while searching", () => {
+    const html = renderToStaticMarkup(<SettingsTabs tabs={[...TABS]} active="alerts" onPick={() => undefined} />);
+    expect(html.match(/role="tab"/g)).toHaveLength(TABS.length);
+    expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+    const searching = renderToStaticMarkup(<SettingsTabs tabs={[...TABS]} active={null} onPick={() => undefined} />);
+    expect(searching).not.toContain('aria-selected="true"');
+    expect(searching.match(/tabindex="0"/g)).toHaveLength(1);
+  });
+});
+
+describe("alert apps", () => {
+  const draw = (app: AlertApp) =>
+    renderToStaticMarkup(<AlertAppRow app={app} busy={false} testing={false} onSwitch={() => undefined} onTest={() => undefined} />);
+
+  it("locks an app until its details are filled in, and says who to contact", () => {
+    const html = draw({ app: "whatsapp", enabled: true, ready: false });
+    expect(html).toContain("Not set up yet");
+    expect(html).toContain("Contact Aivaura");
+    expect(html).not.toMatch(/SAMPATI_|dev\.env/);
+    expect(html).toContain('disabled=""');
+    expect(html).toContain('aria-checked="false"');
+    expect(html).not.toContain("Send a test");
+  });
+
+  it("can be switched and tested once it is ready", () => {
+    const html = draw({ app: "whatsapp", enabled: true, ready: true });
+    expect(html).toContain('aria-checked="true"');
+    expect(html).toContain("Send a test");
+    expect(html).not.toContain('disabled=""');
+    expect(sends({ app: "telegram", enabled: false, ready: true })).toBe(false);
   });
 });

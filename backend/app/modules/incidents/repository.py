@@ -21,6 +21,8 @@ class IncidentFilter:
     subject_id: uuid.UUID | None = None
     date_from: datetime | None = None
     date_to: datetime | None = None
+    # Zones and cameras this person may see (D69). None means all.
+    subjects: frozenset[uuid.UUID] | None = None
     # Search (zone or rule name): the zones and rules whose name matched. None means no search.
     matched: tuple[frozenset[uuid.UUID], frozenset[uuid.UUID]] | None = None
 
@@ -32,6 +34,8 @@ class IncidentFilter:
             found.append(Incident.severity == self.severity)
         if self.subject_id:
             found.append(Incident.subject_id == self.subject_id)
+        if self.subjects is not None:
+            found.append(Incident.subject_id.in_(self.subjects))
         if self.date_from:
             found.append(Incident.opened_at >= self.date_from)
         if self.date_to:

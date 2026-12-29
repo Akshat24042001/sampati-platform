@@ -58,7 +58,10 @@ def _local(now: datetime, timezone: str) -> datetime:
         return now.astimezone(ZoneInfo(DEFAULT_TIMEZONE))
 
 
-async def rule_states(session: AsyncSession, *, now: datetime | None = None) -> list[RuleStateOut]:
+async def rule_states(
+    session: AsyncSession, subjects: frozenset[uuid.UUID] | None = None, *, now: datetime | None = None
+) -> list[RuleStateOut]:
+    """`subjects` are the zones and cameras this person may see. None means all."""
     site_id = await settings_service.require_site(session)
     now = now or utcnow()
     version = await versions.latest_published(session, site_id)
@@ -76,8 +79,10 @@ async def rule_states(session: AsyncSession, *, now: datetime | None = None) -> 
         seen_zones=seen_zones,
         seen_cameras={str(c) for c in cameras},
     )
-    rows = await versions.list_rules(session, version.id)
+    allowed = None if subjects is None else {str(s) for s in subjects}
+    found = [(r.rule_key, versions.parse_rule(r)) for r in await versions.list_rules(session, version.id)]
     return [
-        RuleStateOut(rule_key=r.rule_key, state=state_of(r.rule_key, versions.parse_rule(r), at))
-        for r in rows
+        RuleStateOut(rule_key=key, state=state_of(key, rule, at))
+        for key, rule in found
+        if allowed is None or allowed & {*rule.zone_ids, *rule.camera_ids}
     ]

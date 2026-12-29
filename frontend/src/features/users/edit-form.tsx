@@ -6,19 +6,25 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet } from "@/components/ui/sheet";
 import { t, tf } from "@/lib/i18n";
 import { confirmAction, notify } from "@/lib/notify";
-import { locksFor, MIN_PASSWORD, rolesFor, type Me, type Person, type Role } from "./logic";
+import { AccessFields, type Levels } from "./access-fields";
+import { limitsOrNull, locksFor, MIN_PASSWORD, rolesFor, sameLevels, sameSet, type Me, type Person, type Role } from "./logic";
 import { PasswordField } from "./password-field";
-import { useChangePerson, useResetPassword } from "./queries";
+import { useAccessChoices, useChangePerson, useResetPassword } from "./queries";
 import { RoleField } from "./role-field";
 
 export function EditPersonForm({ person, me, people, onDone }: { person: Person; me: Me; people: Person[]; onDone: () => void }) {
   const [role, setRole] = useState(person.role);
   const [active, setActive] = useState(person.is_active);
   const [password, setPassword] = useState("");
+  const [features, setFeatures] = useState<Levels>(person.features ?? {});
+  const [cameraIds, setCameraIds] = useState(person.camera_ids);
+  const choices = useAccessChoices().data;
   const change = useChangePerson();
   const reset = useResetPassword();
   const locks = locksFor(person, me, people);
-  const changed = role !== person.role || active !== person.is_active;
+  const newFeatures = !sameLevels(features, person.features ?? {});
+  const newCameras = !sameSet(cameraIds, person.camera_ids);
+  const changed = role !== person.role || active !== person.is_active || newFeatures || newCameras;
 
   async function save(): Promise<void> {
     if (!changed || change.isPending) return;
@@ -36,6 +42,8 @@ export function EditPersonForm({ person, me, people, onDone }: { person: Person;
         change: {
           role: role !== person.role ? (role as Role) : null,
           is_active: active !== person.is_active ? active : null,
+          ...(newFeatures ? { features: limitsOrNull(features) } : {}),
+          ...(newCameras ? { camera_ids: cameraIds } : {}),
         },
       },
       {
@@ -78,10 +86,13 @@ export function EditPersonForm({ person, me, people, onDone }: { person: Person;
     >
       <div className="flex flex-col gap-5">
         {locks.all ? <p className="text-sm text-soft">{t(locks.all)}</p> : null}
-        <RoleField value={role} choices={rolesFor(me)} lockedWhy={locks.role ? t(locks.role) : undefined} onChange={setRole} />
+        <RoleField value={role} choices={rolesFor(me)} lockedWhy={locks.role ? t(locks.role) : undefined} onChange={(r) => { setRole(r); setFeatures({}); setCameraIds(null); }} />
         <Checkbox checked={active} onChange={setActive} disabledReason={locks.off ? t(locks.off) : undefined}>
           {t("users.canSignIn")}
         </Checkbox>
+        {locks.all || person.id === me.id ? null : (
+          <AccessFields role={role} choices={choices} features={features} cameraIds={cameraIds} onFeatures={setFeatures} onCameras={setCameraIds} />
+        )}
         {locks.all ? null : (
           <div className="flex flex-col items-start gap-3 border-t border-line pt-4">
             <div className="w-full">

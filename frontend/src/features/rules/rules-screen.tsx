@@ -32,6 +32,7 @@ import { bodyOf, emptyForm, formOf, fullSentence, type RuleBody, type RuleForm }
 import { rulesUsingZone } from "@/features/zones/editor";
 import { zoneParams, zonesHref } from "@/features/zones/links";
 import { VersionsList } from "./versions-list";
+import { itemName } from "@/features/ppe/names";
 
 const MANAGE_PERMISSION = "rules.manage";
 
@@ -70,7 +71,7 @@ export function RulesScreen() {
   const defaults = limitDefaults(useSettings().data);
   const rules = useRules();
   const kit = usePpeItems(canManage);
-  const kitItems = enabledItems(kit.data ?? []).map((i) => ({ id: i.id, name: i.name }));
+  const kitItems = enabledItems(kit.data ?? []).map((i) => ({ id: i.id, name: itemName(i.name) }));
   const client = useQueryClient();
   const pending = usePending();
   const save = useApply(

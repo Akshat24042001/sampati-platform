@@ -4,11 +4,12 @@ import { ChevronDown, Clock, Undo2 } from "lucide-react";
 import { Info } from "@/components/info";
 import { Button } from "@/components/ui/button";
 import { Badge, IconBox, Row } from "@/components/ui/section";
-import { dateLocale, t, tf } from "@/lib/i18n";
+import { DAY_TIME, formatWhen, t, tf } from "@/lib/i18n";
 import { confirmAction, notify } from "@/lib/notify";
 import { useRestore, useVersions } from "./queries";
+import { actorName } from "@/features/changes/logic";
 
-const DATE = { format: (when: Date) => new Intl.DateTimeFormat(dateLocale(), { dateStyle: "medium", timeStyle: "short" }).format(when) };
+const DATE = { format: (when: Date) => formatWhen(when, DAY_TIME) };
 
 /** Every saved change, newest first, with Go back to this. Collapsed by default. */
 export function VersionsList({ hasDraft }: { hasDraft: boolean }) {
@@ -45,7 +46,7 @@ export function VersionsList({ hasDraft }: { hasDraft: boolean }) {
               key={v.number}
               icon={<IconBox><Clock className="size-5" aria-hidden /></IconBox>}
               title={<span>{label}</span>}
-              sub={[v.published_at ? DATE.format(new Date(v.published_at)) : "", v.published_by ?? ""].filter(Boolean).join(" · ")}
+              sub={[v.published_at ? DATE.format(new Date(v.published_at)) : "", actorName(v.published_by ?? "")].filter(Boolean).join(" · ")}
             >
               {v.in_use ? (
                 <Badge tone="ok">{t("rules.inUse")}</Badge>

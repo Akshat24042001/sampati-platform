@@ -100,5 +100,5 @@ Needs pictures from client sites with their permission, and only commercially us
 4. Phase 4: forklift first, then smoke and flame as an extra early alert beside the fire alarm.
 
 ## Website to correct
-The website describes alerts on WhatsApp and features such as smoke and flame detection. Sampati sends
-Telegram only today, the Phase 3 and 4 cases are not built, and Phase 2 is not yet proven on site.
+The website describes alerts on WhatsApp and features such as smoke and flame detection. WhatsApp
+is built (D63) but not yet tried with a real WhatsApp Business account, the Phase 3 and 4 cases are not built, and Phase 2 is not yet proven on site.

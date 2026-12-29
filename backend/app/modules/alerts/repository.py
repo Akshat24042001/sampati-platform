@@ -11,22 +11,24 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.site_models import Site
-from backend.app.modules.alerts.models import CHANNEL_TELEGRAM, AlertJob
+from backend.app.modules.alerts.models import AlertJob
 from backend.app.modules.incidents.models import Incident
 
 BATCH = 50
 
 
-def _job_exists(kind: str, *extra: ColumnElement[bool]) -> ColumnElement[bool]:
+def _job_exists(channel: str, kind: str, *extra: ColumnElement[bool]) -> ColumnElement[bool]:
     return exists().where(
         AlertJob.incident_id == Incident.id,
-        AlertJob.channel == CHANNEL_TELEGRAM,
+        AlertJob.channel == channel,
         AlertJob.kind == kind,
         *extra,
     )
 
 
-async def new_incidents(session: AsyncSession, site_id: uuid.UUID, since: datetime) -> Sequence[Incident]:
+async def new_incidents(
+    session: AsyncSession, channel: str, site_id: uuid.UUID, since: datetime
+) -> Sequence[Incident]:
     """Alerts found late in saved video are told by `late.py`, never as if they were live (D53)."""
     query = (
         select(Incident)
@@ -34,7 +36,7 @@ async def new_incidents(session: AsyncSession, site_id: uuid.UUID, since: dateti
             Incident.site_id == site_id,
             Incident.opened_at >= since,
             Incident.found_late.is_(False),
-            ~_job_exists("opened"),
+            ~_job_exists(channel, "opened"),
         )
         .order_by(Incident.opened_at)
         .limit(BATCH)
@@ -42,7 +44,9 @@ async def new_incidents(session: AsyncSession, site_id: uuid.UUID, since: dateti
     return (await session.scalars(query)).all()
 
 
-async def newly_resolved(session: AsyncSession, site_id: uuid.UUID, since: datetime) -> Sequence[Incident]:
+async def newly_resolved(
+    session: AsyncSession, channel: str, site_id: uuid.UUID, since: datetime
+) -> Sequence[Incident]:
     """Resolved incidents whose opening message went out and whose closing message is not queued."""
     query = (
         select(Incident)
@@ -50,8 +54,8 @@ async def newly_resolved(session: AsyncSession, site_id: uuid.UUID, since: datet
             Incident.site_id == site_id,
             Incident.status == "resolved",
             Incident.resolved_at >= since,
-            _job_exists("opened", AlertJob.status == "sent"),
-            ~_job_exists("closed"),
+            _job_exists(channel, "opened", AlertJob.status == "sent"),
+            ~_job_exists(channel, "closed"),
         )
         .order_by(Incident.resolved_at)
         .limit(BATCH)
@@ -60,7 +64,7 @@ async def newly_resolved(session: AsyncSession, site_id: uuid.UUID, since: datet
 
 
 async def add_job(
-    session: AsyncSession, incident_id: uuid.UUID, kind: str, next_try_at: datetime
+    session: AsyncSession, channel: str, incident_id: uuid.UUID, kind: str, next_try_at: datetime
 ) -> uuid.UUID | None:
     """Insert unless the (incident, channel, kind) job exists. None when it did."""
     stmt = (
@@ -68,7 +72,7 @@ async def add_job(
         .values(
             id=uuid.uuid4(),
             incident_id=incident_id,
-            channel=CHANNEL_TELEGRAM,
+            channel=channel,
             kind=kind,
             status="pending",
             attempts=0,
@@ -80,12 +84,10 @@ async def add_job(
     return await session.scalar(stmt)
 
 
-async def due_jobs(session: AsyncSession, now: datetime) -> Sequence[AlertJob]:
+async def due_jobs(session: AsyncSession, channel: str, now: datetime) -> Sequence[AlertJob]:
     query = (
         select(AlertJob)
-        .where(
-            AlertJob.channel == CHANNEL_TELEGRAM, AlertJob.status == "pending", AlertJob.next_try_at <= now
-        )
+        .where(AlertJob.channel == channel, AlertJob.status == "pending", AlertJob.next_try_at <= now)
         .order_by(AlertJob.created_at, AlertJob.kind.desc())
         .limit(BATCH)
     )
@@ -100,10 +102,10 @@ async def site_timezone(session: AsyncSession, site_id: uuid.UUID) -> str | None
     return await session.scalar(select(Site.timezone).where(Site.id == site_id))
 
 
-async def sent_since(session: AsyncSession, since: datetime) -> int:
+async def sent_since(session: AsyncSession, channel: str, since: datetime) -> int:
     """New-alert messages sent since `since` (D45). Cleared messages and summaries are not counted."""
     query = select(func.count()).where(
-        AlertJob.channel == CHANNEL_TELEGRAM,
+        AlertJob.channel == channel,
         AlertJob.kind == "opened",
         AlertJob.status == "sent",
         AlertJob.sent_at >= since,
@@ -111,20 +113,22 @@ async def sent_since(session: AsyncSession, since: datetime) -> int:
     return int(await session.scalar(query) or 0)
 
 
-async def held_jobs(session: AsyncSession) -> Sequence[AlertJob]:
+async def held_jobs(session: AsyncSession, channel: str) -> Sequence[AlertJob]:
     """Jobs held back by the hourly cap and not named in a summary yet, oldest first."""
     query = (
         select(AlertJob)
-        .where(AlertJob.channel == CHANNEL_TELEGRAM, AlertJob.status == "held")
+        .where(AlertJob.channel == channel, AlertJob.status == "held")
         .order_by(AlertJob.created_at)
         .limit(BATCH)
     )
     return (await session.scalars(query)).all()
 
 
-async def with_job(session: AsyncSession, incident_ids: Sequence[uuid.UUID], kind: str) -> set[uuid.UUID]:
-    """Which of these incidents already have a Telegram message of this kind, sent or waiting."""
+async def with_job(
+    session: AsyncSession, channel: str, incident_ids: Sequence[uuid.UUID], kind: str
+) -> set[uuid.UUID]:
+    """Which of these incidents already have a message of this kind on this channel, sent or waiting."""
     query = select(AlertJob.incident_id).where(
-        AlertJob.incident_id.in_(incident_ids), AlertJob.channel == CHANNEL_TELEGRAM, AlertJob.kind == kind
+        AlertJob.incident_id.in_(incident_ids), AlertJob.channel == channel, AlertJob.kind == kind
     )
     return set((await session.scalars(query)).all())

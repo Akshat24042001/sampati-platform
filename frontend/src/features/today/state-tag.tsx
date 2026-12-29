@@ -20,7 +20,7 @@ export function StateTag({ state, restricted = false, label }: { state: StateNam
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold", plain ? PLAIN : TAG[state])}>
       <span aria-hidden className="size-2 rounded-full bg-current" />
-      {plain ? label : stateLabel(state, restricted)}
+      {label ?? stateLabel(state, restricted)}
     </span>
   );
 }

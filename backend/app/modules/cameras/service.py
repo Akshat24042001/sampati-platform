@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from urllib.parse import quote
 
 from sqlalchemy.exc import IntegrityError
@@ -27,6 +28,15 @@ async def exists(session: AsyncSession, site_id: uuid.UUID, camera_id: uuid.UUID
 async def enabled_ids(session: AsyncSession, ids: list[uuid.UUID]) -> set[uuid.UUID]:
     """The cameras among `ids` that are switched on (vision watches only these)."""
     return await repository.enabled_ids(session, ids) if ids else set()
+
+
+async def list_all(session: AsyncSession, site_id: uuid.UUID) -> Sequence[Camera]:
+    return await repository.list_all(session, site_id)
+
+
+async def count(session: AsyncSession) -> int:
+    """Cameras added and not removed, on the whole PC."""
+    return await repository.count(session)
 
 
 async def removed_ids(session: AsyncSession, site_id: uuid.UUID) -> set[uuid.UUID]:

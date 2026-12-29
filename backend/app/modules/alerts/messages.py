@@ -38,6 +38,8 @@ class Facts:
     resolved_at: datetime | None = None
     items: tuple[str, ...] = ()
     found_late: bool = False
+    blocked_percent: int = 0  # how much of the camera view is covered (D70); 0 when that is not why
+    blocked_by: str | None = None  # named by the AI look, one of its known words
 
 
 @lru_cache
@@ -62,6 +64,10 @@ def meaning(facts: Facts, lang: str = DEFAULT_LANGUAGE) -> str:
     text, subject = words(lang), _name(facts.subject)
     counted = {"vehicles_in_zone": "vehicle", "animals_in_zone": "animal"}
     seen = {"people_near_vehicle": "near_vehicle", "people_still_in_zone": "still"}
+    if facts.measure == "camera_health" and facts.blocked_percent:
+        line = text["blocked"].format(subject=subject, percent=facts.blocked_percent)
+        thing = text.get(f"thing.{facts.blocked_by}")
+        return f"{line}\n{text['blocked_by'].format(thing=thing)}" if thing else line
     if facts.measure == "camera_health":
         return text["camera"].format(subject=subject)
     if facts.measure in counted:

@@ -19,6 +19,9 @@ from backend.app.core import security
 from backend.app.core.errors import AppError, ConflictError
 from backend.app.modules.access import repository
 from backend.app.modules.access.models import AuthSession, User
+from backend.app.modules.access.permissions import PROVIDER
+from backend.app.modules.access.principal import Principal
+from backend.app.modules.access.principal import build as build_principal
 from backend.app.modules.logs import service as audit
 from backend.app.modules.settings import service as settings_service
 
@@ -29,6 +32,10 @@ LOCKED_MESSAGE = "Too many wrong attempts. Try again later."
 SESSION_ENDED_MESSAGE = "Your session has ended. Please log in again."
 USER_ENTITY = "user"
 SESSION_ENTITY = "session"
+MINUTES_PER_DAY = 1440
+# Fixed on purpose: a client must not be able to stretch Aivaura's login.
+PROVIDER_TOKEN_MINUTES = 5
+PROVIDER_IDLE_MINUTES = 15
 
 
 class AuthError(AppError):
@@ -40,15 +47,6 @@ class LockedError(AppError):
 
 
 @dataclass(frozen=True)
-class Principal:
-    user_id: uuid.UUID
-    session_id: uuid.UUID
-    username: str
-    role: str
-    permissions: frozenset[str]
-
-
-@dataclass(frozen=True)
 class LoginResult:
     principal: Principal
     access_token: str
@@ -57,28 +55,32 @@ class LoginResult:
     refresh_seconds: int
 
 
-def _principal(user: User, session_id: uuid.UUID) -> Principal:
-    perms = frozenset(p.permission for p in user.role.permissions)
-    return Principal(user.id, session_id, user.username, user.role.name, perms)
+async def _lifetimes(session: AsyncSession, user: User) -> tuple[int, int]:
+    """Minutes the access token and the refresh cookie last. Aivaura's login ends soon after it is idle."""
+    if user.role.name == PROVIDER:
+        return PROVIDER_TOKEN_MINUTES, PROVIDER_IDLE_MINUTES
+    access_minutes = int(await settings_service.site_value(session, "access.token_minutes"))
+    refresh_days = int(await settings_service.site_value(session, "access.refresh_days"))
+    return access_minutes, refresh_days * MINUTES_PER_DAY
 
 
-async def _start_session(
+async def start_session(
     session: AsyncSession, user: User, source_ip: str | None, now: datetime
 ) -> LoginResult:
     token, token_hash = security.new_refresh_token()
-    access_minutes = int(await settings_service.site_value(session, "access.token_minutes"))
-    refresh_days = int(await settings_service.site_value(session, "access.refresh_days"))
+    access_minutes, refresh_minutes = await _lifetimes(session, user)
     row = await repository.add_session(
         session,
         AuthSession(
             user_id=user.id,
             refresh_hash=token_hash,
-            expires_at=now + timedelta(days=refresh_days),
+            expires_at=now + timedelta(minutes=refresh_minutes),
             source_ip=source_ip,
         ),
     )
     access = security.create_access_token(user.id, row.id, access_minutes, now)
-    return LoginResult(_principal(user, row.id), access, token, access_minutes * 60, refresh_days * 86400)
+    principal = await build_principal(session, user, row.id)
+    return LoginResult(principal, access, token, access_minutes * 60, refresh_minutes * 60)
 
 
 async def _fail_login(
@@ -103,7 +105,8 @@ async def login(
     now = now or security.utcnow()
     username = username.strip().lower()
     user = await repository.get_user_by_username(session, username)
-    if user is None or not user.is_active:
+    # Aivaura's login has its own page with a phone code. Here it answers like a name that does not exist.
+    if user is None or not user.is_active or user.role.name == PROVIDER:
         security.verify_password(security.dummy_hash(), password)
         await _fail_login(session, username, source_ip, "unknown or inactive user", user)
         raise AuthError(WRONG_LOGIN_MESSAGE)
@@ -124,7 +127,7 @@ async def login(
     user.failed_attempts = 0
     user.locked_until = None
     user.last_login_at = now
-    result = await _start_session(session, user, source_ip, now)
+    result = await start_session(session, user, source_ip, now)
     await audit.record(
         session,
         action="auth.login",
@@ -163,7 +166,7 @@ async def refresh(
     if row.expires_at <= now or user is None or not user.is_active:
         raise AuthError(SESSION_ENDED_MESSAGE)
     row.revoked_at = now
-    result = await _start_session(session, user, source_ip, now)
+    result = await start_session(session, user, source_ip, now)
     for action, session_id in (
         ("auth.session_revoke", row.id),
         ("auth.session_create", result.principal.session_id),
@@ -208,7 +211,18 @@ async def authenticate(session: AsyncSession, access_token: str) -> Principal:
     user = await repository.get_user(session, claims.user_id)
     if row is None or row.revoked_at is not None or user is None or not user.is_active:
         raise AuthError(SESSION_ENDED_MESSAGE)
-    return _principal(user, row.id)
+    return await build_principal(session, user, row.id)
+
+
+async def still_allowed(
+    session: AsyncSession, user_id: uuid.UUID, permission: str, camera_id: uuid.UUID | None = None
+) -> bool:
+    """For a stream that stays open for hours: is this person still let in? Asked again and again."""
+    user = await repository.get_user(session, user_id)
+    if user is None or not user.is_active:
+        return False
+    who = await build_principal(session, user, user_id)
+    return permission in who.permissions and (camera_id is None or who.sees(camera_id))
 
 
 def check_password(password: str) -> None:
@@ -218,7 +232,7 @@ def check_password(password: str) -> None:
 
 async def any_user(session: AsyncSession) -> bool:
     """False on a brand new install, before the first Owner is made."""
-    return bool(await repository.list_users(session))
+    return any(u.role.name != PROVIDER for u in await repository.list_users(session))
 
 
 async def create_user(

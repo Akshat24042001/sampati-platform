@@ -10,8 +10,9 @@ import { useZoneStates } from "@/features/today/queries";
 import { useAuth } from "@/stores/auth";
 import { CameraList } from "./camera-list";
 import { CameraWizard } from "./camera-wizard";
-import { cameraHealth } from "./health";
-import { useCameras, useDeleteCamera, useSwitchCamera } from "./queries";
+import { cameraHealth, healthDetail, viewChanged } from "./health";
+import { NetworkNotice } from "./network-notice";
+import { useCameras, useCameraStatus, useDeleteCamera, useNormalView, useSwitchCamera } from "./queries";
 import type { Camera } from "./types";
 
 const EDIT_PERMISSION = "cameras.edit";
@@ -22,9 +23,13 @@ type Editing = { camera: Camera | null } | null;
 export function CamerasScreen() {
   const cameras = useCameras();
   const zones = useZoneStates();
+  const live = useCameraStatus();
   const switcher = useSwitchCamera();
   const remover = useDeleteCamera();
+  const normalView = useNormalView();
   const canEdit = useAuth((s) => s.user?.permissions.includes(EDIT_PERMISSION) ?? false);
+  const canLearnView = useAuth((s) => (s.user?.permissions.includes("settings.edit") ?? false) && (s.user?.technical || (s.user?.features.blocked ?? "off") !== "off"));
+  const technical = useAuth((s) => s.user?.technical ?? false);
   const canAddZone = useAuth((s) => s.user?.permissions.includes("zones.manage") ?? false);
   const [editing, setEditing] = useState<Editing>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -77,8 +82,20 @@ export function CamerasScreen() {
     });
   }
 
+  async function askNormalView(camera: Camera): Promise<void> {
+    if (normalView.isPending) return;
+    const yes = await confirmAction({ title: camera.name, body: t("cameras.newNormalBody"), confirm: t("cameras.newNormal") });
+    if (!yes) return;
+    normalView.mutate(camera.id, {
+      onSuccess: () => notify(tf("cameras.newNormalDone", { name: camera.name }), "ok"),
+      onError: (err) => notify(err.message, "error"),
+    });
+  }
+
   const zoneList = zones.data?.zones ?? [];
-  const health = Object.fromEntries((cameras.data ?? []).map((c) => [c.id, cameraHealth(c, zoneList)]));
+  const statusOf = (id: string) => live.data?.cameras.find((s) => s.camera_id === id);
+  const health = Object.fromEntries((cameras.data ?? []).map((c) => [c.id, cameraHealth(c, statusOf(c.id), zoneList)]));
+  const details = Object.fromEntries((cameras.data ?? []).map((c) => [c.id, healthDetail(statusOf(c.id), live.data?.window_minutes ?? 0)]));
   const zoneCounts: Record<string, number> = {};
   for (const z of zoneList) if (z.camera_id) zoneCounts[z.camera_id] = (zoneCounts[z.camera_id] ?? 0) + 1;
   const status = cameras.isPending ? "loading" : cameras.isError ? "error" : "ready";
@@ -86,7 +103,7 @@ export function CamerasScreen() {
     <>
       <PageHeader
         title={t("cameras.title")}
-        sub={t("cameras.sub")}
+        sub={canEdit ? t("cameras.sub") : undefined}
         actions={
           canEdit ? (
             <Button variant="primary" onClick={() => setEditing({ camera: null })}>
@@ -97,15 +114,20 @@ export function CamerasScreen() {
         }
       />
       {editing && <CameraWizard camera={editing.camera} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />}
+      <NetworkNotice show={live.data?.network_problem ?? false} />
       <CameraList
         status={status}
         cameras={cameras.data ?? []}
         health={health}
+        details={details}
         zoneCounts={zoneCounts}
+        changedIds={(live.data?.cameras ?? []).filter(viewChanged).map((s) => s.camera_id)}
+        onNormalView={canLearnView ? (camera) => void askNormalView(camera) : undefined}
         busyId={switcher.isPending ? switcher.variables?.id : null}
         editingId={editing?.camera?.id ?? null}
         canEdit={canEdit}
         canAddZone={canAddZone}
+        technical={technical}
         confirmingId={confirmingId}
         failed={false}
         onAdd={() => setEditing({ camera: null })}

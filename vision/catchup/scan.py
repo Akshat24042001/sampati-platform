@@ -3,6 +3,7 @@
 The close look is the live runner at the live check rate, so it finds what live would have found. The
 live tracker must see a person twice in a row, so running it on key frames alone would lose people who
 walk past; the scout therefore only asks "is anyone there?" and never decides a rule by itself.
+A still, empty room also looks frozen on key frames alone, so that too is left to the close look (D65).
 Between two empty key frames the area is taken as empty. Without video everything is Unknown.
 """
 
@@ -180,7 +181,7 @@ class Scanner:
         if piece.video is None or not looks:
             await self._runner.blind(piece.span.start)
             return
-        busy = busy_spans(near, self._margin, piece.span)
+        busy = busy_spans(near, self._margin, piece.span, self._runner.camera.health.frozen_seconds)
         parts: list[tuple[datetime, Span | Look]] = [(b.start, b) for b in busy]
         parts += list(quiet_times(looks, busy, piece.span, before))
         for ts, part in sorted(parts, key=lambda p: p[0]):

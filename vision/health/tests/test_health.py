@@ -33,6 +33,16 @@ def texture(seed: int = 1) -> NDArray[np.float64]:
     return np.random.default_rng(seed).integers(0, 256, (H, W)).astype(np.float64)
 
 
+def room() -> NDArray[np.float64]:
+    """Furniture-like blocks: large edges and plain walls, as a real picture has."""
+    rng = np.random.default_rng(7)
+    out = np.full((H, W), 120.0)
+    for _ in range(40):
+        y, x, h, w = rng.integers(0, H - 8), rng.integers(0, W - 12), rng.integers(3, 14), rng.integers(3, 20)
+        out[y : y + h, x : x + w] = rng.integers(30, 220)
+    return out
+
+
 def noisy(base: NDArray[np.float64], sec: int) -> NDArray[np.float64]:
     return base + np.random.default_rng(1000 + sec).normal(0, 2, base.shape)
 
@@ -126,6 +136,40 @@ def test_moved_with_set_reference() -> None:
     shifted = np.roll(base, 5, axis=0)
     out = reason_after(chk, [noisy(shifted, s) for s in range(70)], 0)
     assert out[-1] is HealthReason.MOVED
+
+
+def lamp(base: NDArray[np.float64], strength: float) -> NDArray[np.float64]:
+    """The same view in another light: darker on one side, a bright pool on the other."""
+    across = np.linspace(1.0 - 0.6 * strength, 1.0, W)[None, :]
+    y, x = np.mgrid[0:H, 0:W]
+    pool = 90 * strength * np.exp(-((x - 70) ** 2 + (y - 35) ** 2) / 200)
+    out: NDArray[np.float64] = base * across + pool
+    return out
+
+
+def test_evening_light_is_not_a_moved_camera() -> None:
+    chk, base = warmed(room())
+    for s in range(WARM, WARM + 3600, 9):  # 50 minutes of dusk, then a lamp that stays on
+        strength = min(1.0, (s - WARM) / 3000)
+        assert chk.observe(to_frame(noisy(lamp(base, strength), s), s)).healthy, s
+
+
+def test_a_lamp_switched_on_is_not_a_moved_camera() -> None:
+    chk, base = warmed(room())
+    out = reason_after(chk, [noisy(lamp(base, 1.0), s) for s in range(90)], WARM)
+    assert set(out) == {None}
+
+
+@pytest.mark.parametrize("turn", [2, 5, 10, 30])
+def test_a_knocked_camera_is_moved_in_any_light(turn: int) -> None:
+    chk, base = warmed(room())
+    for s in range(WARM, WARM + 1800, 9):  # the reference has followed the light before the knock
+        chk.observe(to_frame(noisy(lamp(base, (s - WARM) / 1800), s), s))
+    assert chk.current.healthy
+    knocked = np.roll(lamp(base, 1.0), turn, axis=1)
+    out = reason_after(chk, [noisy(knocked, s) for s in range(300)], WARM + 1800)
+    assert out[59] is None
+    assert set(out[60:]) == {HealthReason.MOVED}  # and it is never taken as the new normal
 
 
 def test_person_passing_is_not_moved() -> None:

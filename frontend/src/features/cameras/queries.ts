@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResult } from "@/lib/api";
+import { REFETCH_MS } from "@/features/today/queries";
+import type { CamerasStatus } from "./health";
 import type { Camera, CameraCreate, CameraTest, CameraTestRequest, CameraUpdate, FoundCamera } from "./types";
 
 export const CAMERAS_KEY = ["cameras"] as const;
@@ -56,11 +58,32 @@ export function useCameras() {
   return useQuery({ queryKey: CAMERAS_KEY, queryFn: fetchCameras });
 }
 
+/** How every camera is doing now, asked again every few seconds like the Today screen. */
+export function useCameraStatus() {
+  return useQuery({
+    queryKey: [...CAMERAS_KEY, "status"],
+    queryFn: async () => need(await api<CamerasStatus>("/today/cameras")),
+    refetchInterval: REFETCH_MS,
+  });
+}
+
 export function useSwitchCamera() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (v: { id: string; on: boolean }) => switchCamera(v.id, v.on, v.on),
     onSuccess: () => client.invalidateQueries({ queryKey: CAMERAS_KEY }),
+  });
+}
+
+/** Something was moved on purpose, so the camera learns its normal view again. */
+export function useNormalView() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const result = await api<null>(`/cameras/${id}/normal-view`, { method: "POST" });
+      if (!result.ok && (result.status >= 400 || result.status === 0)) throw new ApiFailure(result.error);
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: [...CAMERAS_KEY, "status"] }),
   });
 }
 

@@ -27,6 +27,12 @@ async def camera_ids(session: AsyncSession, zone_id: uuid.UUID) -> Sequence[uuid
     return (await session.scalars(select(ZoneCamera.camera_id).where(ZoneCamera.zone_id == zone_id))).all()
 
 
+async def links(session: AsyncSession, site_id: uuid.UUID) -> Sequence[tuple[uuid.UUID, uuid.UUID]]:
+    """(zone key, camera id) over every version of the site."""
+    query = select(Zone.zone_key, ZoneCamera.camera_id).join(ZoneCamera, ZoneCamera.zone_id == Zone.id)
+    return (await session.execute(query.where(Zone.site_id == site_id).distinct())).tuples().all()
+
+
 async def key_exists(session: AsyncSession, site_id: uuid.UUID, zone_key: uuid.UUID) -> bool:
     found = await session.scalar(
         select(Zone.id).where(Zone.site_id == site_id, Zone.zone_key == zone_key).limit(1)

@@ -11,7 +11,7 @@ from backend.app.core.errors import ConflictError
 from backend.app.modules.access import users_service
 from backend.app.modules.access.models import User
 from backend.app.modules.access.permissions import ADMIN, OWNER, SUPERVISOR, VIEWER
-from backend.app.modules.access.service import Principal
+from backend.app.modules.access.principal import Principal
 from backend.app.modules.logs.models import AuditLog
 from backend.tests.appclient import PASSWORD, Env, run
 

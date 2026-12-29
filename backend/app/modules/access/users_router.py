@@ -11,15 +11,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import db_session
 from backend.app.core.responses import Envelope, ok
-from backend.app.modules.access import users_service
+from backend.app.modules.access import person_access, users_service
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.models import User
 from backend.app.modules.access.permissions import USERS_MANAGE
-from backend.app.modules.access.schemas import EmptyOut, PasswordReset, UserAdd, UserChange, UserRow
+from backend.app.modules.access.schemas import (
+    AccessChoicesOut,
+    EmptyOut,
+    PasswordReset,
+    UserAdd,
+    UserChange,
+    UserRow,
+)
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 Manage = Annotated[Principal, Depends(require_permission(USERS_MANAGE))]
+ACCESS_FIELDS = {"features", "camera_ids"}
 Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
@@ -30,6 +38,8 @@ def _row(user: User) -> UserRow:
         role=user.role.name,
         is_active=user.is_active,
         last_login_at=user.last_login_at,
+        features=user.features,
+        camera_ids=None if user.camera_ids is None else [uuid.UUID(c) for c in user.camera_ids],
     )
 
 
@@ -38,9 +48,15 @@ async def list_users(_: Manage, session: Db) -> JSONResponse:
     return ok([_row(u) for u in await users_service.list_users(session)])
 
 
+@router.get("/choices", response_model=Envelope[AccessChoicesOut])
+async def access_choices(_: Manage, session: Db) -> JSONResponse:
+    return ok(await person_access.choices(session))
+
+
 @router.post("", response_model=Envelope[UserRow], status_code=status.HTTP_201_CREATED)
 async def add_user(body: UserAdd, principal: Manage, session: Db) -> JSONResponse:
     user = await users_service.add_user(session, principal, body.username, body.password, body.role)
+    await person_access.set_access(session, principal, user, body.model_dump(include=ACCESS_FIELDS))
     return ok(_row(user), status.HTTP_201_CREATED)
 
 
@@ -49,6 +65,8 @@ async def change_user(user_id: uuid.UUID, body: UserChange, principal: Manage, s
     user = await users_service.change_user(
         session, principal, user_id, role=body.role, is_active=body.is_active
     )
+    given = body.model_dump(include=ACCESS_FIELDS & body.model_fields_set)
+    await person_access.set_access(session, principal, user, given)
     return ok(_row(user))
 
 

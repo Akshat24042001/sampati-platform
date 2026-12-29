@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { enabledItems } from "./form";
 import { ItemIcon } from "./icons";
 import { gaveUp, startTest, usePicture, useTest, type PpeItem, type PpeTest } from "./queries";
+import { itemName } from "./names";
 
 const TICK_MS = 1000;
 
@@ -111,8 +112,8 @@ export function TestPanel({ items }: { items: PpeItem[] }) {
                   on ? "border-forest bg-forest text-white" : "border-line bg-card text-ink",
                 )}
               >
-                <ItemIcon name={i.name} words={i.words} className="size-4" />
-                {i.name}
+                <ItemIcon name={itemName(i.name)} words={i.words} className="size-4" />
+                {itemName(i.name)}
               </button>
             );
           })}

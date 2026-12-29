@@ -115,13 +115,19 @@ def join_small_holes(pieces: Sequence[Piece]) -> list[Piece]:
     return out
 
 
-def busy_spans(looks: Sequence[Look], margin_seconds: float, within: Span) -> list[Span]:
-    """Around every key frame with a person, `margin_seconds` each side, joined and cut to `within`."""
-    margin = timedelta(seconds=margin_seconds)
+def busy_spans(
+    looks: Sequence[Look], margin_seconds: float, within: Span, frozen_seconds: float = 0.0
+) -> list[Span]:
+    """Around every key frame with a person, `margin_seconds` each side, joined and cut to `within`.
+
+    A key frame that looks frozen gets a close look too, long enough to time a real freeze (D65).
+    """
     out: list[Span] = []
     for look in looks:
-        if look.people == 0:
+        frozen = look.reason is HealthReason.FROZEN
+        if look.people == 0 and not frozen:
             continue
+        margin = timedelta(seconds=max(margin_seconds, frozen_seconds) if frozen else margin_seconds)
         first, last = max(look.ts - margin, within.start), min(look.ts + margin, within.end)
         if first >= last:
             continue

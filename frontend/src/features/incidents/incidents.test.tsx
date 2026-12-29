@@ -58,6 +58,14 @@ describe("incident row and detail states", () => {
     expect(html).toContain("Nobody seen. At least 1 should be here.");
     expect(html).toContain("Open");
   });
+  it("offers False alarm in the list, then says what was marked", () => {
+    const row = (over: Partial<Incident>, canAct: boolean) =>
+      renderToStaticMarkup(<IncidentRow incident={incident(over)} zones={zones} onOpen={noop} canAct={canAct} onAct={noop} />);
+    expect(row({}, true)).toMatch(/<button[^>]*>False alarm/);
+    expect(row({ mark: "false_alert" }, true)).toContain("False alarm");
+    expect(row({ mark: "false_alert" }, true)).not.toMatch(/<button[^>]*>False alarm/);
+    expect(row({}, false)).not.toContain("False alarm");
+  });
   it("shows the picture when ready, a short line while loading or when missing", () => {
     expect(detail(incident(), true)).toContain("<img");
     expect(detail(incident(), true, "loading")).toContain("Loading");

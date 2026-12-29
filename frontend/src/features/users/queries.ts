@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResult } from "@/lib/api";
-import type { NewPerson, Person, PersonChange } from "./logic";
+import type { AccessChoices, NewPerson, Person, PersonChange } from "./logic";
 
 export const USERS_PERMISSION = "users.manage";
 const USERS_KEY = ["users"] as const;
@@ -22,6 +22,9 @@ export const changePerson = async ({ id, change }: { id: string; change: PersonC
 export const resetPassword = async ({ id, password }: { id: string; password: string }): Promise<void> => {
   need(await api<Record<string, never>>(`/users/${id}/reset-password`, { method: "POST", body: { password } }));
 };
+
+const fetchChoices = async (): Promise<AccessChoices> => need(await api<AccessChoices>("/users/choices"));
+export const useAccessChoices = () => useQuery({ queryKey: [...USERS_KEY, "choices"], queryFn: fetchChoices });
 
 export const usePeople = () => useQuery({ queryKey: USERS_KEY, queryFn: fetchPeople });
 

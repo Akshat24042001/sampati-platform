@@ -48,7 +48,7 @@ async def incidents_of(
 
 
 async def next_high(
-    session: AsyncSession, site_id: uuid.UUID, now: datetime, cap: int | None
+    session: AsyncSession, channel: str, site_id: uuid.UUID, now: datetime, cap: int | None
 ) -> Sequence[Incident]:
     """High priority alerts found late and not sent yet. They do not wait for the other cameras, which can
     take hours. At most `cap` for one time away; the summary names the rest."""
@@ -61,7 +61,7 @@ async def next_high(
     if not jobs:
         return []
     high = [i for i in await incidents_of(session, site_id, jobs) if i.severity == HIGH]
-    sent = await repository.with_job(session, [i.id for i in high], "opened")
+    sent = await repository.with_job(session, channel, [i.id for i in high], "opened")
     room = len(high) if cap is None else max(0, cap - len(sent))
     return [i for i in high if i.id not in sent][:room]
 

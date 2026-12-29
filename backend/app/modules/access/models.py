@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.core.database import Base
@@ -39,6 +40,9 @@ class User(Base):
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # What the client's admin chose for this person (D69). Null means everything the site has, every camera.
+    features: Mapped[dict[str, str] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    camera_ids: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     role: Mapped[Role] = relationship(lazy="joined")
 
 

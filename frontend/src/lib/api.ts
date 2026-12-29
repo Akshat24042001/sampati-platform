@@ -96,6 +96,13 @@ export async function login(username: string, password: string): Promise<ApiResu
   return result;
 }
 
+/** Aivaura's own sign in: password and phone code. To anyone else the server answers "not found". */
+export async function providerLogin(username: string, password: string, code: string): Promise<ApiResult<TokenReply>> {
+  const result = await api<TokenReply>("/provider/login", { method: "POST", body: { username, password, code }, noRefresh: true });
+  if (result.ok) useAuth.getState().setSession(result.data.user, result.data.access_token);
+  return result;
+}
+
 export async function logout(): Promise<void> {
   await api<Record<string, never>>("/auth/logout", { method: "POST", noRefresh: true });
   useAuth.getState().clear();

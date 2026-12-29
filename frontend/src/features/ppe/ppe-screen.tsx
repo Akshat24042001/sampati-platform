@@ -17,6 +17,7 @@ import { ItemIcon } from "./icons";
 import { ItemEditor } from "./item-editor";
 import { MANAGE_PERMISSION, usePpeItems, useSaveItem, type PpeItem } from "./queries";
 import { TestPanel } from "./test-panel";
+import { itemName } from "@/features/ppe/names";
 
 export function ItemRow({ item, busy, editing = false, onEdit, onSwitch }: { item: PpeItem; busy: boolean; editing?: boolean; onEdit: () => void; onSwitch: () => void }) {
   return (
@@ -27,7 +28,7 @@ export function ItemRow({ item, busy, editing = false, onEdit, onSwitch }: { ite
         </IconBox>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 font-semibold">
-            <span className="text-[15px]">{item.name}</span>
+            <span className="text-[15px]">{itemName(item.name)}</span>
             {item.preview ? <Badge tone="warn">{t("ppe.preview")}</Badge> : null}
             {item.enabled ? null : <Badge>{t("ppe.off")}</Badge>}
           </div>
@@ -37,8 +38,8 @@ export function ItemRow({ item, busy, editing = false, onEdit, onSwitch }: { ite
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-        <Switch checked={item.enabled} disabled={busy} label={tf("ppe.switchLabel", { item: item.name })} onChange={onSwitch} />
-        <Button aria-label={tf("ppe.editLabel", { item: item.name })} onClick={onEdit}>
+        <Switch checked={item.enabled} disabled={busy} label={tf("ppe.switchLabel", { item: itemName(item.name) })} onChange={onSwitch} />
+        <Button aria-label={tf("ppe.editLabel", { item: itemName(item.name) })} onClick={onEdit}>
           <Pencil className="size-4" aria-hidden />
           <span className="ml-2">{t("ppe.edit")}</span>
         </Button>
@@ -100,7 +101,7 @@ export function PpeScreen() {
               editing={form?.id === item.id}
               onEdit={() => edit(formOfItem(item))}
               onSwitch={() => save.mutate({ id: item.id, body: { enabled: !item.enabled } }, {
-                onSuccess: () => notify(tf(item.enabled ? "common.switchedOffNamed" : "common.switchedOnNamed", { name: item.name })),
+                onSuccess: () => notify(tf(item.enabled ? "common.switchedOffNamed" : "common.switchedOnNamed", { name: itemName(item.name) })),
                 onError: () => notify(t("common.failed"), "error"),
               })}
             />
@@ -126,7 +127,7 @@ export function PpeScreen() {
           dirty={isDirty}
           error={save.error?.message ?? null}
           onChange={setForm}
-          onSave={() => save.mutate({ id: form.id, body: form.id ? { ...bodyOfItem(form), enabled: undefined } : bodyOfItem(form) }, { onSuccess: () => { notify(tf("common.savedNamed", { name: form.name })); edit(null); } })}
+          onSave={() => save.mutate({ id: form.id, body: form.id ? { ...bodyOfItem(form), enabled: undefined } : bodyOfItem(form) }, { onSuccess: () => { notify(tf("common.savedNamed", { name: itemName(form.name) })); edit(null); } })}
           onCancel={() => edit(null)}
         />
       ) : null}

@@ -4,14 +4,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { AddPersonForm } from "./add-form";
 import { EditPersonForm } from "./edit-form";
-import { addProblem, locksFor, rolesFor, type Me, type Person } from "./logic";
+import { AccessFields } from "./access-fields";
+import { addProblem, limitsOrNull, locksFor, sameLevels, sameSet, rolesFor, type Me, type Person } from "./logic";
 import { PeopleTable } from "./users-screen";
 
 // Panels are drawn through a portal into the page. There is no page here, so draw them in place.
 vi.mock("react-dom", async (original) => ({ ...(await original<typeof import("react-dom")>()), createPortal: (node: unknown) => node }));
 
 const make = (over: Partial<Person> = {}): Person => ({
-  id: "o1", username: "asha", role: "Owner", is_active: true, last_login_at: null, ...over,
+  id: "o1", username: "asha", role: "Owner", is_active: true, last_login_at: null, features: null, camera_ids: null, ...over,
 });
 const owner: Me = { id: "o1", role: "Owner" };
 const admin: Me = { id: "a1", role: "Admin" };
@@ -47,6 +48,28 @@ describe("who can change whom", () => {
     expect(addProblem(" ", "x".repeat(12))).toBe("users.needName");
     expect(addProblem("ravi", "short")).toBe("users.needPassword");
     expect(addProblem("ravi", "x".repeat(12))).toBeNull();
+  });
+});
+
+describe("access per person", () => {
+  const choices = {
+    features: { Supervisor: [{ name: "reports", levels: ["off", "view"] }, { name: "detection", levels: ["off", "view"] }] },
+    camera_roles: ["Supervisor", "Viewer"],
+    cameras: [{ id: "c1", name: "Gate" }, { id: "c2", name: "Yard" }],
+  };
+  const fields = (role: string, ids: string[] | null): string =>
+    draw(<AccessFields role={role} choices={choices} features={{ reports: "off" }} cameraIds={ids} onFeatures={noop} onCameras={noop} />);
+  it("lists only what the site and the role have", () => {
+    const html = fields("Supervisor", ["c1"]);
+    for (const text of ["Reports", "Detection", "Hidden", "Can see", "Gate", "Yard"]) expect(html).toContain(text);
+    expect(html).not.toContain("Permits");
+    expect(fields("Supervisor", null)).not.toContain("Gate");
+    expect(fields("Owner", null)).toBe("");
+  });
+  it("sends a change only when something changed", () => {
+    expect(limitsOrNull({})).toBeNull();
+    expect(sameLevels({ reports: "off" }, { reports: "view" })).toBe(false);
+    expect([sameSet(null, []), sameSet(["a", "b"], ["b", "a"]), sameSet(null, null)]).toEqual([false, true, true]);
   });
 });
 

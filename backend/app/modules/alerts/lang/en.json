@@ -35,5 +35,20 @@
   "seconds": "{seconds} s",
   "day_time": "%d %b, %H:%M",
   "found_late": "Found later in saved video. It happened on {when}.",
-  "cleared": "✅ Cleared: {rule} ({length})"
+  "cleared": "✅ Cleared: {rule} ({length})",
+  "test": "Test message from Sampati\nAlerts will arrive here.",
+  "weak": "Weak connection: {subject}\nIt lost the picture {count} times in {minutes} minutes. Please check its network cable.",
+  "network": "Network problem at this site\nAll cameras are losing their picture together. Check the network cable or Wi-Fi of this computer first, not each camera.",
+  "blocked": "Something is blocking {subject}\nAbout {percent}% of the view is covered. Please clear it.",
+  "blocked_by": "It looks like: {thing}.",
+  "thing.cloth": "cloth",
+  "thing.plastic": "plastic or tape",
+  "thing.box": "boxes or goods",
+  "thing.vehicle": "a vehicle",
+  "thing.plant": "a plant or branch",
+  "thing.person": "a person standing close",
+  "thing.web": "a spider web or insect",
+  "thing.dirt": "dust or a mark on the camera",
+  "thing.water": "water on the camera",
+  "thing.paint": "paint on the camera"
 }

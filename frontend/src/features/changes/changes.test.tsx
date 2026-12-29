@@ -28,6 +28,29 @@ describe("change log words", () => {
     expect(differences(make())).toEqual([{ key: "seconds", before: "30", after: "60" }]);
   });
 
+  it("names settings, fields and stored words in plain words", () => {
+    const entry = make({
+      action: "setting.set", entity_type: "setting", entity_id: "look.language",
+      old_value: { level: "site", value: "en" }, new_value: { level: "site", value: "kn" },
+    });
+    expect(sentence(entry, new Map([["look.language", "Language"]]))).toBe("asha changed setting 'Language'");
+    expect(sentence(entry)).toBe("asha changed setting 'look.language'");
+    expect(differences(entry)).toEqual([{ key: "value", before: "English", after: "ಕನ್ನಡ" }]);
+    const rule = make({
+      old_value: null,
+      new_value: { name: "high", for_seconds: 30, compare: "gt", snapshot: "a-b-c", window: { days: [0, 6], start: "22:00" } },
+    });
+    expect(differences(rule).map((d) => [d.key, d.after])).toEqual([
+      ["name", "high"], ["for (seconds)", "30"], ["compare", "more than"], ["hours days", "Mon, Sun"], ["hours start", "22:00"],
+    ]);
+  });
+
+  it("has words for every kind of entry the server writes", () => {
+    for (const action of ["alert_test.send", "catchup.create", "catchup.done", "catchup.failed", "catchup.told", "incident.create", "incident.repeat", "incident.auto_resolve"]) {
+      expect(sentence(make({ action }))).not.toContain("asha did");
+    }
+  });
+
   it("never shows secrets", () => {
     const entry = make({
       old_value: null,

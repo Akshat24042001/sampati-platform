@@ -18,10 +18,11 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import db_session
-from backend.app.core.errors import AppError, NotFoundError
+from backend.app.core.errors import NotFoundError
 from backend.app.core.responses import Envelope, fail, ok
+from backend.app.modules.access import reach
 from backend.app.modules.access import service as access
-from backend.app.modules.access.deps import FORBIDDEN_MESSAGE
+from backend.app.modules.access.deps import need
 from backend.app.modules.access.permissions import CAMERAS_DETECTION_VIEW
 from backend.app.modules.cameras import service as cameras
 from backend.app.modules.detection_view import service
@@ -54,8 +55,8 @@ async def _limit_for(
     if header.lower().startswith(BEARER_PREFIX):
         token = header[len(BEARER_PREFIX) :].strip()
     principal = await access.authenticate(session, token or "")
-    if CAMERAS_DETECTION_VIEW not in principal.permissions:
-        raise AppError(FORBIDDEN_MESSAGE, status.HTTP_403_FORBIDDEN)
+    need(principal, CAMERAS_DETECTION_VIEW)
+    reach.check_camera(principal, camera_id)
     site_id = await settings_service.require_site(session)
     if not await cameras.exists(session, site_id, camera_id):
         raise NotFoundError("That camera was not found.")

@@ -17,6 +17,9 @@ class AuditFilter:
     actor_user_id: uuid.UUID | None = None
     date_from: datetime | None = None
     date_to: datetime | None = None
+    # Set for a client's own people: Aivaura's changes to the plan and technical settings are left out.
+    client_settings: frozenset[str] | None = None
+    provider_only: bool = False
 
 
 class AuditEntryOut(BaseModel):

@@ -9,11 +9,12 @@ from fastapi import Depends, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import db_session
-from backend.app.core.errors import AppError
+from backend.app.core.errors import NOT_FOUND_MESSAGE, AppError, NotFoundError
 from backend.app.modules.access import service
-from backend.app.modules.access.service import AuthError, Principal
+from backend.app.modules.access.principal import Principal
+from backend.app.modules.access.service import AuthError
 
-__all__ = ["Principal", "current_principal", "require_permission"]
+__all__ = ["Principal", "current_principal", "need", "require_permission"]
 
 FORBIDDEN_MESSAGE = "You do not have permission to do this."
 BEARER_PREFIX = "bearer "
@@ -28,10 +29,18 @@ async def current_principal(
     return await service.authenticate(session, header[len(BEARER_PREFIX) :].strip())
 
 
-def require_permission(permission: str) -> Callable[[Principal], Awaitable[Principal]]:
+def need(principal: Principal, *permissions: str) -> None:
+    """Any one of these is enough. Off for the site or the person means gone, not "not allowed"."""
+    if any(name in principal.permissions for name in permissions):
+        return
+    if any(name in principal.withheld for name in permissions):
+        raise NotFoundError(NOT_FOUND_MESSAGE)
+    raise AppError(FORBIDDEN_MESSAGE, status.HTTP_403_FORBIDDEN)
+
+
+def require_permission(*permissions: str) -> Callable[[Principal], Awaitable[Principal]]:
     async def check(principal: Annotated[Principal, Depends(current_principal)]) -> Principal:
-        if permission not in principal.permissions:
-            raise AppError(FORBIDDEN_MESSAGE, status.HTTP_403_FORBIDDEN)
+        need(principal, *permissions)
         return principal
 
     return check

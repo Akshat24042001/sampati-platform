@@ -31,6 +31,8 @@ class ZoneStateOut(BaseModel):
     polygon: list[PointOut]
     camera_id: uuid.UUID | None
     state: StateName
+    # True while the state is Unknown only because the camera is in a short drop (D67).
+    reconnecting: bool = False
     # People in the zone, smoothed, as vision last saved it. Null when the state is Unknown (never 0).
     count: int | None = None
     # Null when the state is Unknown and nothing was ever recorded.
@@ -44,6 +46,28 @@ class ZoneStatesOut(BaseModel):
     day_start: datetime
     now: datetime
     zones: list[ZoneStateOut]
+
+
+CameraStatusName = Literal["healthy", "weak", "reconnecting", "cannot_see", "starting", "off"]
+
+
+class CameraStatusOut(BaseModel):
+    """One camera, in words that hold still (D67). `reason` and `since` are set while it is not seen."""
+
+    camera_id: uuid.UUID
+    name: str
+    status: CameraStatusName
+    reason: str | None = None
+    since: datetime | None = None
+    drops: int = 0
+
+
+class CamerasStatusOut(BaseModel):
+    cameras: list[CameraStatusOut]
+    # Every camera drops together: one network problem, not one problem per camera.
+    network_problem: bool
+    # `drops` counts over this many minutes.
+    window_minutes: int
 
 
 RuleStateName = Literal[

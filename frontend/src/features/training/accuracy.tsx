@@ -7,6 +7,7 @@ import { serverText, t, tf } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { percent } from "./logic";
 import { useApplyBest, useLatestCheck, useStartCheck, type CheckResult } from "./queries";
+import { itemName } from "@/features/ppe/names";
 
 const CELL = "border-b border-line px-3 py-2 text-left";
 
@@ -27,7 +28,7 @@ export function ResultTable({ result }: { result: CheckResult }) {
         <tbody>
           {result.items.map((i) => (
             <tr key={i.item_id}>
-              <td className={CELL}>{i.name}</td>
+              <td className={CELL}>{itemName(i.name)}</td>
               <td className={CELL}>{i.marked}</td>
               <td className={CELL}>{percent(i.now.right, i.marked)}%</td>
               <td className={CELL}>{i.now.missed}</td>

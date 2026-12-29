@@ -13,12 +13,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import db_session
+from backend.app.core.errors import NOT_FOUND_MESSAGE, NotFoundError
 from backend.app.core.responses import Envelope, ok
+from backend.app.modules.access import reach
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import INCIDENTS_VIEW, RULES_MANAGE
 from backend.app.modules.rules import service
 from backend.app.modules.rules.models import ConfigVersion
-from backend.app.modules.rules.schemas import RuleIn, RuleOut, RulesOut, RuleSwitch
+from backend.app.modules.rules.schemas import PPE_MEASURE, RuleIn, RuleOut, RulesOut, RuleSwitch
 from backend.app.modules.settings import service as settings_service
 from backend.app.modules.zones import service as zones
 
@@ -29,17 +31,32 @@ Manage = Annotated[Principal, Depends(require_permission(RULES_MANAGE))]
 Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
+def _shown(rows: list[RuleOut], principal: Principal, seen: reach.Subjects) -> list[RuleOut]:
+    """Without the safety kit its rules are gone. A person held to some cameras sees only those parts."""
+    if principal.features["ppe"] == "off":
+        rows = [r for r in rows if r.measure != PPE_MEASURE]
+    if seen is None:
+        return rows
+    allowed = {str(s) for s in seen}
+    for row in rows:
+        row.zone_ids = [z for z in row.zone_ids if z in allowed]
+        row.camera_ids = [c for c in row.camera_ids if c in allowed]
+    return [r for r in rows if r.zone_ids or r.camera_ids]
+
+
 @router.get("", response_model=Envelope[list[RuleOut]])
-async def list_rules(_: View, session: Db) -> JSONResponse:
+async def list_rules(principal: View, session: Db) -> JSONResponse:
     site_id = await settings_service.require_site(session)
     version = await service.latest_published(session, site_id)
     if version is None:
         return ok([])
-    return ok([service.rule_out(r) for r in await service.list_rules(session, version.id)])
+    seen = await reach.subjects(session, principal)
+    rows = [service.rule_out(r) for r in await service.list_rules(session, version.id)]
+    return ok(_shown(rows, principal, seen))
 
 
 @router.get("/edit", response_model=Envelope[RulesOut])
-async def editing_rules(_: Manage, session: Db) -> JSONResponse:
+async def editing_rules(principal: Manage, session: Db) -> JSONResponse:
     """The draft rules if there is a draft, else the published ones."""
     site_id = await settings_service.require_site(session)
     version = await service.get_draft(session, site_id) or await service.latest_published(session, site_id)
@@ -50,9 +67,14 @@ async def editing_rules(_: Manage, session: Db) -> JSONResponse:
         RulesOut(
             version=version.number,
             is_draft=version.status == "draft",
-            rules=[service.rule_out(r) for r in rows],
+            rules=_shown([service.rule_out(r) for r in rows], principal, None),
         )
     )
+
+
+def _check_kit(principal: Principal, body: RuleIn) -> None:
+    if body.measure == PPE_MEASURE and principal.features["ppe"] == "off":
+        raise NotFoundError(NOT_FOUND_MESSAGE)
 
 
 async def _draft(session: AsyncSession, principal: Principal) -> tuple[ConfigVersion, set[uuid.UUID]]:
@@ -65,6 +87,7 @@ async def _draft(session: AsyncSession, principal: Principal) -> tuple[ConfigVer
 
 @router.post("", response_model=Envelope[RuleOut], status_code=status.HTTP_201_CREATED)
 async def create_rule(body: RuleIn, principal: Manage, session: Db) -> JSONResponse:
+    _check_kit(principal, body)
     draft, zone_keys = await _draft(session, principal)
     row = await service.create_in_draft(
         session, draft, body, zone_keys, actor_label=principal.username, actor_user_id=principal.user_id
@@ -74,6 +97,7 @@ async def create_rule(body: RuleIn, principal: Manage, session: Db) -> JSONRespo
 
 @router.put("/{rule_id}", response_model=Envelope[RuleOut])
 async def update_rule(rule_id: uuid.UUID, body: RuleIn, principal: Manage, session: Db) -> JSONResponse:
+    _check_kit(principal, body)
     draft, zone_keys = await _draft(session, principal)
     row = await service.update_in_draft(
         session,

@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { t, tf } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
-import { addProblem, MAX_USERNAME, MIN_PASSWORD, rolesFor, type Me, type Role } from "./logic";
+import { AccessFields, type Levels } from "./access-fields";
+import { addProblem, limitsOrNull, MAX_USERNAME, MIN_PASSWORD, rolesFor, type Me, type Role } from "./logic";
 import { PasswordField } from "./password-field";
-import { useAddPerson } from "./queries";
+import { useAccessChoices, useAddPerson } from "./queries";
 import { RoleField } from "./role-field";
 
 const FORM_ID = "user-add-form";
@@ -18,13 +19,16 @@ export function AddPersonForm({ me, onDone }: { me: Me; onDone: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>(DEFAULT_ROLE);
+  const [features, setFeatures] = useState<Levels>({});
+  const [cameraIds, setCameraIds] = useState<string[] | null>(null);
+  const choices = useAccessChoices().data;
   const add = useAddPerson();
   const blocked = addProblem(username, password);
 
   function submit(): void {
     if (blocked !== null || add.isPending) return;
     add.mutate(
-      { username: username.trim(), password, role },
+      { username: username.trim(), password, role, features: limitsOrNull(features), camera_ids: cameraIds },
       {
         onSuccess: (person) => {
           notify(tf("users.added", { name: person.username }));
@@ -66,8 +70,9 @@ export function AddPersonForm({ me, onDone }: { me: Me; onDone: () => void }) {
           </label>
           <p className="text-sm text-soft">{t("users.nameHelp")}</p>
         </div>
-        <RoleField value={role} choices={rolesFor(me)} onChange={setRole} />
+        <RoleField value={role} choices={rolesFor(me)} onChange={(r) => { setRole(r); setFeatures({}); setCameraIds(null); }} />
         <PasswordField label={t("users.password")} value={password} onChange={setPassword} />
+        <AccessFields role={role} choices={choices} features={features} cameraIds={cameraIds} onFeatures={setFeatures} onCameras={setCameraIds} />
         {blocked ? <p className="text-sm text-soft">{tf(blocked, { count: MIN_PASSWORD })}</p> : null}
       </form>
     </Sheet>

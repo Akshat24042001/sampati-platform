@@ -173,7 +173,7 @@ async def _uptime(session: AsyncSession, f: AlertFilter, span: float) -> list[Ca
             camera_id=c, name=await cameras.name_of(session, c), healthy_share=_share(n, span) or 0.0
         )
         for c, n in healthy.items()
-        if c not in removed
+        if c not in removed and (f.subjects is None or c in f.subjects)
     ]
     return sorted(out, key=lambda c: c.healthy_share)
 
@@ -203,6 +203,7 @@ async def insights(
     *,
     zone_key: uuid.UUID | None = None,
     severity: str | None = None,
+    subjects: frozenset[uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> InsightsOut:
     site_id = await settings_service.require_site(session)
@@ -210,12 +211,13 @@ async def insights(
     now = now or utcnow()
     tz = await repository.site_timezone(session, site_id) or DEFAULT_TIMEZONE
     start, end = local_midnight(first, tz), local_midnight(last + timedelta(days=1), tz)
-    alerts = AlertFilter(site_id, start, end, zone_key, severity)
+    alerts = AlertFilter(site_id, start, end, zone_key, severity, subjects)
     length = timedelta(days=(last - first).days + 1)
-    before = AlertFilter(site_id, local_midnight(first - length, tz), start, zone_key, severity)
-    seen = AlertFilter(site_id, start, max(start, min(end, now)), zone_key)
+    before = AlertFilter(site_id, local_midnight(first - length, tz), start, zone_key, severity, subjects)
+    seen = AlertFilter(site_id, start, max(start, min(end, now)), zone_key, subjects=subjects)
     span = (seen.end - seen.start).total_seconds()
     names = await _zone_names(session, site_id, zone_key)
+    names = {k: n for k, n in names.items() if subjects is None or k in subjects}
     return InsightsOut(
         from_day=first,
         to_day=last,

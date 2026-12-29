@@ -41,7 +41,7 @@ describe("zone overlay", () => {
   it("draws the outline with the state in words", () => {
     const zone = {
       zone_key: "z1", name: "Boiler", min_people: 1, max_people: null, camera_id: "c1", state: "empty",
-      since: null, periods: [], polygon: [{ x: 0.1, y: 0.2 }, { x: 0.5, y: 0.2 }, { x: 0.5, y: 0.8 }],
+      since: null, periods: [], reconnecting: false, polygon: [{ x: 0.1, y: 0.2 }, { x: 0.5, y: 0.2 }, { x: 0.5, y: 0.8 }],
     } as ZoneState;
     const html = renderToStaticMarkup(<ZoneOverlay zones={[zone]} />);
     expect(html).toContain('points="10,20 50,20 50,80"');

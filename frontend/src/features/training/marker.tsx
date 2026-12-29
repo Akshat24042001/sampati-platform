@@ -7,11 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Empty } from "@/components/ui/section";
 import { Sheet } from "@/components/ui/sheet";
 import type { PpeItem } from "@/features/ppe/queries";
-import { dateLocale, t, tf } from "@/lib/i18n";
+import { DAY_TIME, formatWhen, t, tf } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { keyAction, markedCount, MARKS, nextUnmarked } from "./logic";
 import { usePicture, useSamples, useSetMark, type Mark, type Sample } from "./queries";
+import { itemName } from "@/features/ppe/names";
 
 const MARK_STYLE: Record<Mark, string> = {
   yes: "border-forest bg-forest text-white",
@@ -34,7 +35,7 @@ export function MarkButtons({ sample, item, focused, onMark }: { sample: Sample;
   const current = sample.labels[item.id];
   return (
     <div className={cn("flex flex-wrap items-center gap-2 rounded-control border p-2", focused ? "border-forest ring-2 ring-forest/30" : "border-line")}>
-      <span className="min-w-28 flex-1 font-semibold">{item.name}</span>
+      <span className="min-w-28 flex-1 font-semibold">{itemName(item.name)}</span>
       {MARKS.map((value, n) => (
         <button
           key={value}
@@ -112,7 +113,7 @@ export function Marker({ collectionId, items, onClose }: { collectionId: string;
             <Info text={t("training.keysHelp")} />
           </div>
           <Picture sampleId={sample.id} />
-          <p className="text-center text-sm text-soft">{tf("training.pictureOf", { n: at + 1, total: list.length, time: new Date(sample.taken_at).toLocaleString(dateLocale()) })}</p>
+          <p className="text-center text-sm text-soft">{tf("training.pictureOf", { n: at + 1, total: list.length, time: formatWhen(new Date(sample.taken_at), DAY_TIME) })}</p>
           <div className="flex flex-col gap-2">
             {items.map((item, n) => (
               <MarkButtons key={item.id} sample={sample} item={item} focused={n === focus} onMark={(v) => put(item, v)} />

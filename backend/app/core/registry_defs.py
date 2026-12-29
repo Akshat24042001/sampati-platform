@@ -54,6 +54,10 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("camera.read_timeout_seconds", "int", 10, "SC", lo=2, hi=60),
     _d("camera.reconnect_first_wait_seconds", "int", 2, "S", lo=1, hi=30),
     _d("camera.reconnect_max_wait_seconds", "int", 60, "S", lo=10, hi=600),
+    # Camera status on the screens (D67): how long a drop reads "Reconnecting", and when a line is "weak".
+    _d("camera.reconnect_grace_seconds", "int", 60, "S", lo=10, hi=600),
+    _d("camera.weak_drops", "int", 3, "S", lo=2, hi=50),
+    _d("camera.weak_minutes", "int", 30, "S", lo=5, hi=240),
     _d("live.stream", "enum", "sub", "SC", choices=_STREAMS),
     _d("live.pause_off_screen", "bool", True, "S"),
     # Language of the screens and alerts (D61). `frontend/src/lib/i18n.ts` lists the same codes.
@@ -78,7 +82,7 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("detection.max_width", "int", 960, "SC", lo=320, hi=1920),
     # 3. Following people (tracking). Defaults are the tracker's own (vision/track/bytetrack.py).
     _d("track.keep_lost_seconds", "float", 2.0, "SC", lo=0.5, hi=10, kind=_D),
-    _d("track.start_confidence", "float", 0.7, "SC", lo=0.1, hi=0.9, kind=_D),
+    _d("track.start_confidence", "float", 0.6, "SC", lo=0.1, hi=0.9, kind=_D),
     _d("track.match_overlap", "float", 0.1, "SC", lo=0.05, hi=0.9, kind=_D),
     # 4. Zones and counting
     _d("zone.type", "enum", "watch", "Z", choices=ZONE_KINDS, kind=_D),
@@ -111,10 +115,20 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("health.dark_seconds", "int", 15, "SC", lo=5, hi=600, kind=_D),
     _d("health.blur_ratio", "float", 0.35, "SC", lo=0.05, hi=0.9, kind=_D),
     _d("health.blur_seconds", "int", 30, "SC", lo=5, hi=600, kind=_D),
-    _d("health.moved_level", "float", 0.5, "SC", lo=0.1, hi=0.95, kind=_D),
+    _d("health.moved_level", "float", 0.75, "SC", lo=0.1, hi=0.95, kind=_D),
     _d("health.moved_seconds", "int", 60, "SC", lo=10, hi=1800, kind=_D),
     _d("health.recover_seconds", "int", 5, "SC", lo=1, hi=120, kind=_D),
     _d("health.alert_after_seconds", "int", 60, "SC", lo=10, hi=3600),
+    # Something in front of the camera (D70). Small is about a quarter of the view, large more than half.
+    _d("health.blocked_enabled", "bool", True, "SC"),
+    _d("health.blocked_amount", "enum", "medium", "SC", choices=("small", "medium", "large")),
+    _d("health.blocked_seconds", "int", 60, "SC", lo=20, hi=1800),
+    # The AI second look at a blocked camera (D70). Works only with a key from the provider page.
+    _d("health.ai_look_per_day", "int", 20, "S", lo=0, hi=500),
+    _d("health.ai_look_timeout_seconds", "int", 15, "S", lo=3, hi=60),
+    _d("health.rupees_per_dollar", "float", 92.5, "S", lo=1, hi=1000),
+    # Set by the "new normal view" button, as the time it was pressed. Not shown in the lists.
+    _d("health.learn_view_from", "int", 0, "C", lo=0, hi=4_000_000_000),
     # 10. Local buffer (blueprint 3.5)
     _d("buffer.enabled", "bool", True, "SC"),
     _d("buffer.keep_hours", "int", 24, "S", lo=1, hi=168),
@@ -125,8 +139,9 @@ SETTING_DEFS: tuple[SettingDef, ...] = (
     _d("recovery.max_catchup_hours", "int", 72, "S", lo=0, hi=168),
     _d("recovery.load_percent", "int", 50, "S", lo=10, hi=100),
     _d("recovery.margin_seconds", "int", 30, "S", lo=5, hi=120),
-    # 8. Alerts (Telegram, D39)
+    # 8. Alerts (Telegram D39, WhatsApp D63). The telegram_* limits below hold for both.
     _d("alert.telegram_enabled", "bool", True, "S"),
+    _d("alert.whatsapp_enabled", "bool", False, "S"),
     _d("alert.telegram_poll_seconds", "int", 5, "S", lo=2, hi=60),
     _d("alert.telegram_max_age_minutes", "int", 30, "S", lo=1, hi=1440),
     _d("alert.telegram_timeout_seconds", "int", 10, "S", lo=2, hi=60),

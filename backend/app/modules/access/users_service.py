@@ -16,8 +16,10 @@ from backend.app.core import security
 from backend.app.core.errors import AppError, ConflictError, NotFoundError
 from backend.app.modules.access import repository, service
 from backend.app.modules.access.models import User
-from backend.app.modules.access.permissions import OWNER
-from backend.app.modules.access.service import USER_ENTITY, Principal
+from backend.app.modules.access.permissions import OWNER, PROVIDER
+from backend.app.modules.access.principal import Principal
+from backend.app.modules.access.service import USER_ENTITY
+from backend.app.modules.features import service as features
 from backend.app.modules.logs import service as audit
 
 NO_USER = "That person was not found."
@@ -25,26 +27,38 @@ ONLY_OWNER = "Only an Owner can add or change an Owner."
 OWN_ROLE = "You cannot change your own role."
 OWN_OFF = "You cannot switch yourself off."
 LAST_OWNER = "There must always be one Owner."
+USER_LIMIT = "All the logins in your plan are in use. Contact Aivaura to add more."
 
 
 def _guard_owner(actor: Principal, *roles: str) -> None:
-    if OWNER in roles and actor.role != OWNER:
+    if OWNER in roles and not actor.is_owner:
         raise AppError(ONLY_OWNER, status.HTTP_403_FORBIDDEN)
 
 
 async def _get(session: AsyncSession, user_id: uuid.UUID) -> User:
     user = await repository.get_user(session, user_id)
-    if user is None:
+    if user is None or user.role.name == PROVIDER:
         raise NotFoundError(NO_USER)
     return user
 
 
 async def list_users(session: AsyncSession) -> Sequence[User]:
-    return await repository.list_users(session)
+    return [u for u in await repository.list_users(session) if u.role.name != PROVIDER]
+
+
+async def active_count(session: AsyncSession) -> int:
+    return sum(u.is_active for u in await list_users(session))
+
+
+async def _check_room(session: AsyncSession) -> None:
+    limit = (await features.current(session)).limits.users
+    if limit is not None and await active_count(session) >= limit:
+        raise ConflictError(USER_LIMIT)
 
 
 async def add_user(session: AsyncSession, actor: Principal, username: str, password: str, role: str) -> User:
     _guard_owner(actor, role)
+    await _check_room(session)
     return await service.create_user(
         session, username, password, role, actor_label=actor.username, actor_user_id=actor.user_id
     )
@@ -70,6 +84,8 @@ async def change_user(
         raise ConflictError(OWN_ROLE if new_role != old_role else OWN_OFF)
     if owners == {user.id} and (new_role != OWNER or not new_active):
         raise ConflictError(LAST_OWNER)
+    if new_active and not old_active:
+        await _check_room(session)
     if new_role != old_role:
         found = await repository.get_role_by_name(session, new_role)
         if found is None:

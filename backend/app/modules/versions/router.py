@@ -11,14 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.deps import db_session
 from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access.deps import Principal, require_permission
-from backend.app.modules.access.permissions import RULES_MANAGE
+from backend.app.modules.access.permissions import RULES_MANAGE, ZONES_MANAGE
 from backend.app.modules.settings import service as settings_service
 from backend.app.modules.versions import service
 from backend.app.modules.versions.schemas import ChangesOut, PublishIn, VersionOut, VisionVersionOut
 
 router = APIRouter(prefix="/versions", tags=["versions"])
 
-Manage = Annotated[Principal, Depends(require_permission(RULES_MANAGE))]
+Manage = Annotated[Principal, Depends(require_permission(RULES_MANAGE, ZONES_MANAGE))]
 Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 

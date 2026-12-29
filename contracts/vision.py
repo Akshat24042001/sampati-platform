@@ -159,6 +159,7 @@ class HealthReason(StrEnum):
     DARK = "dark"
     BLURRED = "blurred"
     MOVED = "moved"
+    BLOCKED = "blocked"  # something in front of the camera; zones it does not cover still count (D70)
     SYSTEM_OFF = "system_off"  # Sampati was off and no saved video was checked (D53)
 
 
@@ -168,6 +169,7 @@ class CameraHealth(_Frozen):
     camera_id: str = Field(min_length=1)
     ts: AwareTime
     reason: HealthReason | None = None
+    covered_percent: int = Field(default=0, ge=0, le=100)  # with BLOCKED: how much of the view
 
     @property
     def healthy(self) -> bool:

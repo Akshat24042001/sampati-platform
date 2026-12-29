@@ -24,6 +24,7 @@ from websockets.exceptions import WebSocketException
 from backend.app.core.deps import db_session
 from backend.app.core.errors import AppError, NotFoundError
 from backend.app.core.responses import fail
+from backend.app.modules.access import reach
 from backend.app.modules.access import service as access
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import CAMERAS_VIEW
@@ -40,24 +41,36 @@ CLOSE_POLICY = 1008  # refused: no login, no permission or no such camera
 CLOSE_UNAVAILABLE = 1013
 MAX_FRAME_BYTES = 8 * 1024 * 1024
 PICTURE_TIMEOUT_SECONDS = 5.0
+RECHECK_SECONDS = 15.0
 IMAGE_TYPE = "image/jpeg"
 NO_PICTURE = "No picture from this camera right now. Check that the camera is on and try again."
 
 
 async def _allowed(
     session: AsyncSession, websocket: WebSocket, camera_id: uuid.UUID, token: str | None
-) -> bool:
+) -> uuid.UUID | None:
+    """The person watching, or None when they may not."""
     header = websocket.headers.get("authorization", "")
     if header.lower().startswith(BEARER_PREFIX):
         token = header[len(BEARER_PREFIX) :].strip()
     try:
         principal = await access.authenticate(session, token or "")
-        if CAMERAS_VIEW not in principal.permissions:
-            return False
+        if CAMERAS_VIEW not in principal.permissions or not principal.sees(camera_id):
+            return None
         site_id = await settings_service.require_site(session)
-        return await cameras.exists(session, site_id, camera_id)
+        return principal.user_id if await cameras.exists(session, site_id, camera_id) else None
     except AppError:
-        return False
+        return None
+
+
+async def _until_not_allowed(session: AsyncSession, user_id: uuid.UUID, camera_id: uuid.UUID) -> None:
+    """Returns when the person is switched off or loses this camera, which ends the video."""
+    while True:
+        await asyncio.sleep(RECHECK_SECONDS)
+        allowed = await access.still_allowed(session, user_id, CAMERAS_VIEW, camera_id)
+        await session.close()
+        if not allowed:
+            return
 
 
 async def _browser_to_go2rtc(websocket: WebSocket, upstream: ClientConnection) -> None:
@@ -85,10 +98,10 @@ async def camera_live(
     session: Annotated[AsyncSession, Depends(db_session, scope="function")],
     token: Annotated[str | None, Query()] = None,
 ) -> None:
-    allowed = await _allowed(session, websocket, camera_id, token)
+    user_id = await _allowed(session, websocket, camera_id, token)
     # A stream can last for hours: give the database connection back before it starts.
     await session.close()
-    if not allowed:
+    if user_id is None:
         await websocket.close(code=CLOSE_POLICY)
         return
     url = f"ws://{GO2RTC_API}/api/ws?src={camera_id}"
@@ -98,6 +111,7 @@ async def camera_live(
             tasks = [
                 asyncio.create_task(_browser_to_go2rtc(websocket, upstream)),
                 asyncio.create_task(_go2rtc_to_browser(websocket, upstream)),
+                asyncio.create_task(_until_not_allowed(session, user_id, camera_id)),
             ]
             _, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for task in pending:
@@ -117,10 +131,11 @@ async def camera_live(
 )
 async def camera_picture(
     camera_id: uuid.UUID,
-    _: Annotated[Principal, Depends(require_permission(CAMERAS_VIEW))],
+    principal: Annotated[Principal, Depends(require_permission(CAMERAS_VIEW))],
     session: Annotated[AsyncSession, Depends(db_session, scope="function")],
 ) -> Response:
     """One frozen JPEG from go2rtc (`/api/frame.jpeg?src=`, from its API docs; not verified here)."""
+    reach.check_camera(principal, camera_id)
     if not await cameras.exists(session, await settings_service.require_site(session), camera_id):
         raise NotFoundError("That camera was not found.")
     await session.close()

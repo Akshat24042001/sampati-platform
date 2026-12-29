@@ -10,8 +10,9 @@ from backend.app.core.deps import db_session
 from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access import service
 from backend.app.modules.access.deps import current_principal
+from backend.app.modules.access.principal import Principal
 from backend.app.modules.access.schemas import EmptyOut, LoginIn, TokenOut, UserOut
-from backend.app.modules.access.service import LoginResult, Principal
+from backend.app.modules.access.service import LoginResult
 
 AUTH_PREFIX = "/auth"
 COOKIE_NAME = "sampati_refresh"
@@ -21,10 +22,17 @@ router = APIRouter(prefix=AUTH_PREFIX, tags=["auth"])
 
 
 def _user_out(p: Principal) -> UserOut:
-    return UserOut(id=p.user_id, username=p.username, role=p.role, permissions=sorted(p.permissions))
+    return UserOut(
+        id=p.user_id,
+        username=p.username,
+        role=p.role,
+        permissions=sorted(p.permissions),
+        features=dict(p.features),
+        technical=p.technical,
+    )
 
 
-def _token_reply(result: LoginResult) -> JSONResponse:
+def token_reply(result: LoginResult) -> JSONResponse:
     body = TokenOut(
         access_token=result.access_token,
         expires_in=result.access_seconds,
@@ -52,7 +60,7 @@ async def login(
     body: LoginIn, request: Request, session: Annotated[AsyncSession, Depends(db_session, scope="function")]
 ) -> JSONResponse:
     result = await service.login(session, body.username, body.password, _ip(request))
-    return _token_reply(result)
+    return token_reply(result)
 
 
 @router.post("/refresh", response_model=Envelope[TokenOut])
@@ -60,7 +68,7 @@ async def refresh(
     request: Request, session: Annotated[AsyncSession, Depends(db_session, scope="function")]
 ) -> JSONResponse:
     result = await service.refresh(session, request.cookies.get(COOKIE_NAME), _ip(request))
-    return _token_reply(result)
+    return token_reply(result)
 
 
 @router.post("/logout", response_model=Envelope[EmptyOut])

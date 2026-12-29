@@ -405,7 +405,7 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - A zone has no limits of its own: new zones save min 0 and max none, the API no longer takes or returns min, max, purpose or people (it takes and returns `ignored`), and vision builds every zone with no limits before its people rules set them (`contracts.rules.zone_limits`, used by vision's `apply_rule_limits` and by Today). A zone without rules can never be Short or Over: screens show its count ("3 people") or "Watching" in a neutral colour.
 - Undo still puts `zone.type` back from the version rows (`zones.purpose`, now read as watch or ignore). See changes shows `ignored` instead of min and max.
 - On the picture every area is drawn in one neutral colour (`forest`); an area with a rule "more than 0 people" gets the red outline; ignored areas are hatched grey. After a new watched area is saved, one quiet notice offers "Add a rule for this zone".
-- Rule starting points: Nobody allowed (more than 0 for 5 s, high), Must be staffed (fewer than 1 for 5 min, medium), Keep clear (more than 0 for 2 min, medium), No working alone (exactly 1 for 2 min, high), Too many people (more than N, the number is asked for), No movement, Safety kit.
+- Rule starting points: Nobody allowed (more than 0 for 5 s, high; 1 s since D71), Must be staffed (fewer than 1 for 5 min, medium), Keep clear (more than 0 for 2 min, medium), No working alone (exactly 1 for 2 min, high), Too many people (more than N, the number is asked for), No movement, Safety kit.
 - Removed as dead code: the purpose cards, "Also alert me", purpose limits, `GET /zones/{key}/typical` and the setting `zone.typical_min_known_share`.
 - Zones on 23 December 2026 whose old purpose had no matching people rule: Working (staffed, 2 to 5 people) and Office floor (staffed, at least 1). Both only have a "No movement" rule; the owner can add "Must be staffed" or "Too many people" rules for them.
 
@@ -500,7 +500,7 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - One language per site, `look.language` (English, Hindi, Gujarati, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia and Assamese), chosen with buttons at the top of Settings. It changes the screens and the Telegram alerts. A choice per person is not built.
 - The sign in page asks `GET /api/v1/settings/public/language`, which needs no sign in and tells only the language code. Screens ask again every minute.
 - Screen text: `frontend/src/lang/<code>.json`; a missing line reads in English. Alert text: `backend/app/modules/alerts/lang/<code>.json`. A new language is one file in each plus its code in `LANGUAGES` and the registry; `backend/tests/test_languages.py` fails if a file or a `{placeholder}` is missing. Urdu is not included because it reads right to left and the screens are not laid out for that.
-- All eleven Indian languages: menu, sign in, Today, Alerts, Live, shared words and all Telegram text. Hindi and Gujarati also: every other screen, settings names and help, dates, and the server's known error messages (`frontend/src/lang/server-<code>.json`, matched on the English text). Still English everywhere: the words drawn on Detection view pictures, field checks made by the request validator, and any server message not in that file.
+- Every language covers every screen since D64. Still English everywhere: the words drawn on Detection view pictures, field checks made by the request validator, and any server message not in `frontend/src/lang/server-<code>.json` (matched on the English text).
 - Rule, zone and camera names are what people typed, and are not translated.
 - Screens read text with `t()`, `tf()` or, for a key built from a server value, `known()`, always inside a function. Lint refuses importing a language file elsewhere or calling these while a file loads, as both leave English on screen (2026-12-28). Failure messages that `vision` stores go through `serverText()` too, and a test fails if one is not in the Hindi and Gujarati files.
 - The translations are machine drafted. A native reader must check them before a client sees them (blueprint 238).
@@ -514,3 +514,81 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - Stopping on purpose writes `local/stopped-by-user`. While it exists nothing starts Sampati, until it is started from the menu or Windows is signed in to again.
 - Tried on real Windows tasks in a throwaway folder with stand-in parts: start, one part killed, everything killed, stop on purpose. NOT tried: the real app through these tasks, a real sign-in, a PC restart, a power cut.
 - Limits: Docker Desktop needs a signed-in user, so a PC nobody visits also needs automatic Windows sign-in (the owner's decision) and the BIOS power setting. A part that hangs without stopping is not noticed. Nobody is told from outside when the whole PC is off.
+
+## D63. WhatsApp alerts beside Telegram (P5-02, 2026-12-28)
+
+- Official WhatsApp Business Cloud API only (`graph.facebook.com`, v27.0, checked in Meta's changelog on 28 December 2026). An alert starts the conversation, so Meta accepts it only as an approved template: an image header and a body with two values (headline; details, time and link on one line). The template text is in START_HERE section 5.
+- Locked until ready: with the token, the phone number id or a properly written number missing, the switch is disabled, the server refuses to turn it on, and the worker sends nothing even if it was on before. Numbers must have + and the country code; one bad number locks the app, so an alert cannot go to a stranger.
+- `alert.telegram_enabled` and `alert.whatsapp_enabled` are separate switches: one, both or none. The other `alert.telegram_*` limits hold for both; the keys keep their old names so saved values stay.
+- Each WhatsApp number is its own channel (`alert_jobs.channel` = `whatsapp:` and 8 hex digits of a hash), with its own retries and hourly limit. Phone numbers are not stored in jobs or the change log. A failing channel does not hold up the others.
+- Turning an app on never sends alerts from before that moment.
+- The catch-up summary counts as told when at least one channel took it. A channel that was down then does not get it again.
+- `GET /api/v1/alert-apps` tells which lines are missing by name only; `POST /api/v1/alert-apps/{app}/test` sends a test and returns the app's reason, without the token or number.
+- Limits: Meta answering "accepted" is not proof of delivery. Delivery failures come by webhook, which would need a door open to the internet, so Sampati does not see them. Not tried with a real account yet.
+
+## D64. Every screen in every language, the name too, and Settings tabs (2026-12-28)
+
+- All eleven Indian languages now have every line of the screens, settings, alerts and server messages. `backend/tests/test_languages.py` fails if a line, a placeholder or the script is wrong, so a new English line needs all twelve.
+- The name is written in each script (सम्पाति, સંપાતિ, ಸಂಪಾತಿ and so on), as the vulture of the Ramayana is spelled in that language, not as the word for wealth. The logo mark and file names stay the same.
+- The Changes log words field names, setting names and stored values. Names and notes that people typed stay as typed. The five safety kit items every site starts with show a translated name; the stored name and the model's search words stay English.
+- Dates use month and day names from the language files, because browsers have none for Odia and Assamese.
+- Settings shows one tab at a time (`/settings?tab=alerts`). Search and "Only changed" look through all tabs.
+
+## D65. Camera alerts only when the camera really cannot see (2026-12-28)
+
+- Found: all five "Camera stopped" alerts sent so far (three on 25 December, two on 28 December) came from cameras that were sending good video. None was a lost stream, a restart or a duplicate; the shorter stream drops never reached the rule's 60 s.
+- "Frozen" (two alerts, Office floor, 26 December 14:47 and 15:30, sent two days later by the catch-up): the scout looks only at key frames, 4 s apart. In a still, empty room these differ by about 0.3 grey levels, under the 0.5 limit, so the room looked frozen. All 197 "frozen" spells on record were in catch-up, none live. Now the scout never decides this: a key frame that looks frozen gets a close look at the live rate, which decides. Cost: still, empty hours take longer to check.
+- "Moved" (three alerts, Street side 18:18, Meeting room 19:24 and 20:11): the view was compared by its edges with the first healthy minute after the start, so evening light and lamps looked like a turned camera. The zones stayed Can't see for hours, live too. Now each thumbnail cell is compared with its close surroundings, which takes the light out; the camera counts as moved when that has little in common with the reference, or fits it better after a shift. The reference follows healthy pictures over ten times `health.moved_seconds`; a picture that does not fit is never learned.
+- Measured on recorder pictures of 24 and 25 December, all five cameras: from an afternoon picture straight to 28 evening and night pictures the old check said moved 12 times, the new one never. The same pictures shifted 3 % count as moved.
+- `health.moved_level` is now how much the view differs (default 0.75, was a likeness of 0.5), so its help text, which said the opposite of what the code did, is right. No site had changed it.
+- Limits: something covering part of the view, such as the glass door in front of Office floor on 24 December 17:04, was caught by the old check and mostly is not by the new one. A slow turn over many minutes is not seen. Not tried on a camera that really froze or was really turned, only on made-up pictures.
+
+## D66. Nothing technical on a client's screen (2026-12-28)
+
+- The list of API addresses (`/docs`, `/openapi.json`) is closed. `tools/export_openapi.py` still writes the file for us.
+- No screen or API reply names a file, a folder, a setup line or a command. Where only we can help, it says "Contact Aivaura." `backend/tests/test_plain_words.py` checks every message in every language.
+
+## D67. Camera status that holds still (2026-12-28)
+
+- Why it jumped: this PC reaches the cameras over a USB Wi-Fi adapter, so all five dropped for 10 to 30 s again and again. The cure is a network cable.
+- On the screens a drop reads "Reconnecting" for `camera.reconnect_grace_seconds` (60). `camera.weak_drops` (3) drops within `camera.weak_minutes` (30) read "Weak connection" until the camera has been steady that long. "Can't see" is for a drop that lasts or a wrong picture. When every camera drops, one notice says it is the network.
+- Counts are not touched: a zone whose camera is not seen is Unknown at once, never Empty.
+
+## D68. Aivaura's own login, and a signed list of features (2026-12-28)
+
+- `/aivaura/` is in no menu of the client. Its API answers "Not found." to everybody else. Sign in takes a password and a 6 digit code from a phone app; one recovery code works once.
+- The feature list is signed (Ed25519). The private key is made from the provider password (Argon2id) each time and never stored, so saving a change asks for the password. A list that was edited, copied from another site or replaced by an older one is not accepted. With no good list the site keeps the core only: cameras, zones, rules and alerts go on.
+- The API checks every feature, not only the menu, and vision reads the same signed list for the safety kit and blocked cameras.
+- Telegram, WhatsApp and Claude details can be entered on that page. They are stored encrypted and win over the lines in `local/dev.env`. Only the last 4 characters are ever shown.
+- After the end date, reports and editing close. Alerts go on, because a safety product must not go quiet over a bill.
+- A site without a provider login works as before, with everything on.
+- Limit: this PC is in the client's hands. Somebody with full control of it and its database could put in a key of their own. Only running on our own hardware would stop that.
+
+## D69. Access for each person (2026-12-28)
+
+- The client's admin starts from a role and takes features and cameras away. Nobody can be given more than their role or the site has.
+- Pictures, live video, reports, alerts and message links all follow the camera limit.
+- Limit: a Telegram group or a WhatsApp number gets every alert. Messages cannot be limited per person.
+
+## D70. Something in front of a camera, and the AI second look (2026-12-28)
+
+- Runs on this PC, no charge. Each camera learns its normal view, day and night apart, in 60 s. The picture is compared in 16 by 9 tiles, and only solid patches of at least 3 by 3 tiles count, so people and light do not add up. Amounts: small 22 %, medium 35 %, large 50 %, for `health.blocked_seconds` (60).
+- Zones behind the blocker are Unknown, never Empty. The other zones still count.
+- "This is the new normal view" on Cameras teaches a camera again after things were moved on purpose. A smaller lasting change is taken over after 30 minutes.
+- Measured on 341 saved alert pictures: ordinary change 0 % in the middle, 15 % or less in 95 of 100, 36 % at worst; a drawn 45 % blocker never read under 35 %. NOT tried: a real object in front of a camera.
+- Limits: less than about a quarter of the view is not told apart from ordinary change. A blocker with only plain wall behind it is not seen. A view already blocked at the first start is learned as normal.
+- **AI second look** (`backend/app/modules/ai_look/`, table `ai_looks`): the only outside AI in Sampati. It asks Claude (`claude-haiku-5-5`) what the thing is, and adds "It looks like: cloth." to the alert. It asks only when the PC already found a blocker, Aivaura gave the feature, a key was entered and `health.ai_look_per_day` (20) is not used up. One question per alert, one picture, heads already blurred.
+- It never stops or closes an alert. No answer within `health.ai_look_timeout_seconds` (15) and the alert goes without the line. The answer must be one word from a fixed list, so writing in the picture cannot put words into an alert.
+- About Rs 0.03 a question at December 2026 prices. The provider page shows the questions and cost of the last 30 days. Tests use a stand-in: NOT tried with a real key.
+- New package `anthropic` 2.25.0 (Apache-2.0), the official one.
+
+## D71. Alerts about people being there are quick, and the tracking settings work (2026-12-28)
+
+- Found by playing public CCTV clips with hand-made labels (CAVIAR) through the real `CameraRunner`: with a "Nobody allowed" rule and no waiting time, somebody who stayed 3 to 5 seconds raised an alert in 1 of 17 cases, 5 to 10 seconds in 7 of 14, and the middle delay was 5.8 s.
+- Why: the zone count was a middle value over 3 s and was then held for another 4 s (`count.state_hold_seconds`, meant only to stop the screens flickering); a new person had to score 0.7 although Settings says 0.40; and the tracker wanted two overlapping boxes in a row, which somebody running never gives at 2 checks a second. `track.start_confidence`, `track.match_overlap` and `zone.min_checks_per_second` were on Settings but nothing read them.
+- Now: rules with "more than" or "at least" also look at the newest count, a middle value over 1.5 s without the hold (`ZoneCounter.fresh`). Rules about too few people, and the screens, still use the held count, so a short miss does not raise "nobody here". Unknown stays Unknown.
+- Now: a person who scores `track.start_confidence` (default 0.6, was 0.7) counts from the first check. One wrong picture is still ignored, because the counts are middle values.
+- 0.6 was picked over 0.5 and 0.7 on the same clips: people counted 79.7% (0.5: 81.6%, 0.7: 77.1%, before 67.3%), counts with nobody there 25 of 662 (0.5: 53 of 711, 0.7: 15 of 631, before 12 of 548). So a few more wrong counts than before are the price of the people found.
+- Measured after: 15 of 18 and 10 of 12, middle delay about 1 s, 1 false alert in 97. Numbers and method: `docs/benchmarks/2026-12-28-proof-test.md`.
+- The wait inside the rule comes on top. The "Nobody allowed" starting point now waits 1 s instead of 5 s (Akshat, 29 December 2026): on the same clips it caught 51 of 80 people who stayed 1 second or longer, with no false alert in 81; with 5 s it caught 14 of 86. Rules already saved keep their own time.
+- 1.5 s is a constant (`FRESH_SECONDS`), not a setting: at 2 checks a second it is the shortest window that can still outvote one wrong picture.

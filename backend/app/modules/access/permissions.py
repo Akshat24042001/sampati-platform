@@ -15,6 +15,8 @@ CAMERAS_EDIT = "cameras.edit"
 CAMERAS_DETECTION_VIEW = "cameras.detection_view"
 ZONES_MANAGE = "zones.manage"
 RULES_MANAGE = "rules.manage"
+PERMITS_VIEW = "permits.view"
+PERMITS_MANAGE = "permits.manage"
 PPE_MANAGE = "ppe.manage"
 TRAINING_MANAGE = "training.manage"
 SHIFTS_MANAGE = "shifts.manage"
@@ -25,6 +27,8 @@ USERS_MANAGE = "users.manage"
 ROLES_MANAGE = "roles.manage"
 AUDIT_VIEW = "audit.view"
 SUPPORT_ACCESS = "support.access"
+# Only Aivaura's own role has this one, so it is not in ALL_PERMISSIONS (what an Owner has).
+PROVIDER_MANAGE = "provider.manage"
 
 ALL_PERMISSIONS = frozenset(
     {
@@ -41,6 +45,8 @@ ALL_PERMISSIONS = frozenset(
         CAMERAS_DETECTION_VIEW,
         ZONES_MANAGE,
         RULES_MANAGE,
+        PERMITS_VIEW,
+        PERMITS_MANAGE,
         PPE_MANAGE,
         TRAINING_MANAGE,
         SHIFTS_MANAGE,
@@ -59,3 +65,4 @@ ADMIN = "Admin"
 SUPERVISOR = "Supervisor"
 VIEWER = "Viewer"
 SUPPORT = "Support"
+PROVIDER = "Provider"

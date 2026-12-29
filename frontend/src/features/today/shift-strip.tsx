@@ -135,7 +135,7 @@ export function ShiftStrip({ status, data, onRetry }: Props) {
           <div key={zone.zone_key} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-1.5 sm:grid-cols-[150px_1fr_92px]">
             <strong className="truncate">{zone.name}</strong>
             <div className="order-last col-span-2 sm:order-none sm:col-span-1"><Bar zone={zone} data={data} /></div>
-            <StateTag state={zone.state} restricted={zone.max_people === 0} label={hasLimits(zone) ? undefined : zoneStateLabel(zone)} />
+            <StateTag state={zone.state} restricted={zone.max_people === 0} label={hasLimits(zone) && !zone.reconnecting ? undefined : zoneStateLabel(zone)} />
           </div>
         ))}
       </div>

@@ -4,26 +4,15 @@ from __future__ import annotations
 
 import logging
 import ssl
-from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 
+from backend.app.modules.alerts.sending import ERROR_LIMIT, HTTP_OK, SendResult
+
 logger = logging.getLogger(__name__)
 
 API_BASE = "https://api.telegram.org"
-ERROR_LIMIT = 200
-HTTP_OK = 200
-HTTP_TOO_MANY = 429
-SERVER_ERROR_MIN = 500
-
-
-@dataclass(frozen=True)
-class SendResult:
-    ok: bool
-    error: str | None = None
-    network: bool = False  # nothing reached Telegram: stop this round and try later
-    status: int = 0
 
 
 class TelegramClient:
@@ -77,11 +66,7 @@ class TelegramClient:
                 if data:
                     files = {"photo": (photo.name, data, "image/jpeg")}
                     result = await self._call(http, "sendPhoto", data={**base, "caption": text}, files=files)
-                    if result.ok or result.network or self._retryable(result):
+                    if result.ok or result.network or result.retryable:
                         return result
                     logger.warning("telegram refused the photo, sending the text only")
             return await self._call(http, "sendMessage", json={**base, "text": text})
-
-    @staticmethod
-    def _retryable(result: SendResult) -> bool:
-        return result.status == HTTP_TOO_MANY or result.status >= SERVER_ERROR_MIN

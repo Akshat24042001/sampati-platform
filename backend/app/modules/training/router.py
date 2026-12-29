@@ -16,7 +16,7 @@ from backend.app.core.deps import db_session
 from backend.app.core.errors import AppError
 from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access.deps import Principal, require_permission
-from backend.app.modules.access.permissions import OWNER, TRAINING_MANAGE
+from backend.app.modules.access.permissions import TRAINING_MANAGE
 from backend.app.modules.settings import service as settings_service
 from backend.app.modules.settings.service import Actor
 from backend.app.modules.training import export, marking, service
@@ -150,7 +150,7 @@ async def latest_check(_: Owner, session: Db) -> JSONResponse:
 
 @router.post("/checks/{check_id}/apply", response_model=Envelope[AppliedOut])
 async def apply_best(check_id: uuid.UUID, owner: Owner, session: Db) -> JSONResponse:
-    actor = Actor(owner.user_id, owner.username, owner.role == OWNER)
+    actor = Actor(owner.user_id, owner.username, owner.is_owner)
     level = await marking.apply_best(session, await _site(session), check_id, actor)
     return ok(AppliedOut(level=level))
 

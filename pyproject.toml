@@ -35,6 +35,7 @@ backend = [
     "argon2-cffi==25.1.0",
     "PyJWT==2.15.1",
     "websockets==17.4",
+    "anthropic==2.25.0",
 ]
 vision = [
     "sqlalchemy[asyncio]==2.1.10",

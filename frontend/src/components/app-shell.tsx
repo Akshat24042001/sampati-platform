@@ -11,6 +11,7 @@ import {
   GraduationCap,
   HardHat,
   History,
+  KeyRound,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -26,6 +27,7 @@ import { Brand } from "@/components/brand";
 import { ConfirmBox, Notices } from "@/components/notices";
 import { CameraSync } from "@/features/versions/camera-sync";
 import { AlertToasts, useOpenCount } from "@/features/alerts/alert-toasts";
+import { useIdleSignOut } from "@/features/provider/use-idle-sign-out";
 import { useLive } from "@/features/today/queries";
 import { logout } from "@/lib/api";
 import { t, type TextKey } from "@/lib/i18n";
@@ -44,16 +46,17 @@ const NAV: NavItem[] = [
   { href: "/", label: "nav.today", icon: LayoutDashboard },
   { href: "/live/", label: "nav.live", icon: MonitorPlay },
   { href: "/incidents/", label: "nav.incidents", icon: Bell },
-  { href: "/reports/", label: "nav.reports", icon: ChartColumn },
+  { href: "/reports/", label: "nav.reports", icon: ChartColumn, permission: "reports.view" },
   { href: "/cameras/", label: "nav.cameras", icon: Camera },
   { href: "/zones/", label: "nav.zones", icon: Shapes },
   { href: "/rules/", label: "nav.rules", icon: ListChecks },
-  { href: "/permits/", label: "nav.permits", icon: FileCheck },
-  { href: "/ppe/", label: "nav.ppe", icon: HardHat },
+  { href: "/permits/", label: "nav.permits", icon: FileCheck, permission: "permits.view" },
+  { href: "/ppe/", label: "nav.ppe", icon: HardHat, permission: "ppe.manage" },
   { href: "/training/", label: "nav.training", icon: GraduationCap, permission: "training.manage" },
   { href: "/users/", label: "nav.users", icon: Users, permission: "users.manage" },
   { href: "/changes/", label: "nav.changes", icon: History, permission: "audit.view" },
-  { href: "/settings/", label: "nav.settings", icon: Settings },
+  { href: "/settings/", label: "nav.settings", icon: Settings, permission: "settings.view" },
+  { href: "/aivaura/", label: "nav.aivaura", icon: KeyRound, permission: "provider.manage" },
 ];
 
 const TABS = NAV.slice(0, 3);
@@ -89,6 +92,7 @@ function Shell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const open = useOpenCount();
   useLive();
+  useIdleSignOut();
   const permissions = useAuth((s) => s.user?.permissions);
   const shown = (item: NavItem): boolean => !item.permission || (permissions ?? []).includes(item.permission);
 

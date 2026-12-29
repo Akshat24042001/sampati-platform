@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { isLanguage, setLanguagePack, type Language } from "@/lib/i18n";
+import { isLanguage, setLanguagePack, t, type Language } from "@/lib/i18n";
 
 export const LANGUAGE_QUERY = ["language"] as const;
 const STORED = "sampati.language";
@@ -37,5 +37,11 @@ export function LanguageGate({ children }: { children: ReactNode }) {
     document.documentElement.lang = language;
     if (site.data) window.localStorage.setItem(STORED, site.data);
   }, [language, site.data]);
-  return <Fragment key={language}>{children}</Fragment>;
+  return (
+    <Fragment key={language}>
+      {/* The browser tab. React moves it into the page head. */}
+      <title>{t("app.name")}</title>
+      {children}
+    </Fragment>
+  );
 }

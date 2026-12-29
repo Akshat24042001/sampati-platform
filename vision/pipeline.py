@@ -10,9 +10,10 @@ from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from contracts.vision import Box, CameraHealth, HealthReason, Thing, Track, ZoneCount, ZoneDef
+from contracts.vision import Box, CameraHealth, Detection, HealthReason, Thing, Track, ZoneCount, ZoneDef
 from vision.detect.base import Detector
 from vision.detect.person_filter import look
+from vision.health.blocked import BlockedWatch
 from vision.health.checker import HealthChecker
 from vision.sources.base import Frame, VideoSource
 from vision.track.base import Tracker
@@ -20,6 +21,9 @@ from vision.zones.counter import ZoneCounter, drop_ignored_tracks
 from vision.zones.geometry import person_in_zone
 
 log = logging.getLogger(__name__)
+
+# What a blocker can look like to the other checks. No picture, or no light, is said as it is.
+MISTAKEN = (None, HealthReason.FROZEN, HealthReason.BLURRED, HealthReason.MOVED)
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +48,9 @@ class Pipeline:
         zone_counters: Sequence[ZoneCounter],
         ignore: Sequence[ZoneDef] = (),
         wants_things: Callable[[], bool] = lambda: False,
+        blocked: BlockedWatch | None = None,
     ) -> None:
+        self._blocked = blocked
         self._wants_things = wants_things
         self._source = source
         self._health = health
@@ -56,6 +62,24 @@ class Pipeline:
     def replace_counters(self, zone_counters: Sequence[ZoneCounter], ignore: Sequence[ZoneDef] = ()) -> None:
         """New zones from a newly published version. One list swap, so a running step sees old or new."""
         self._counters, self._ignore = list(zone_counters), list(ignore)
+
+    def replace_tracker(self, tracker: Tracker) -> None:
+        """New following settings for this camera."""
+        self._tracker = tracker
+
+    def _with_blocked(self, health: CameraHealth) -> CameraHealth:
+        """Names a blocker instead of the odd things it looks like (frozen, blurred, turned)."""
+        watch = self._blocked
+        if watch is None or not watch.blocked or health.reason not in MISTAKEN:
+            return health
+        if watch.turned:
+            return health.model_copy(update={"reason": HealthReason.MOVED})
+        return health.model_copy(update={"reason": HealthReason.BLOCKED, "covered_percent": watch.percent})
+
+    def _hidden(self, counter: ZoneCounter) -> bool:
+        return self._blocked is not None and (
+            self._blocked.turned or self._blocked.hides(counter.zone.polygon)
+        )
 
     def step(self, frame: Frame) -> FrameResult:
         meta = frame.meta
@@ -73,19 +97,33 @@ class Pipeline:
                 self._tracker.update(detections, meta.width, meta.height), self._ignore
             )
             boxes = [t.box for t in tracks]
+            self._watch(frame, seen.people, learn=True)
             for counter in counters:
-                counter.observe(meta.camera_id, meta.ts, boxes)
+                counter.observe(meta.camera_id, meta.ts, None if self._hidden(counter) else boxes)
         else:
             # Unknown, never zero: the zone counters drop their samples for this camera.
             # The Detection view still shows the picture, so the heads in it are still found.
-            heads = look(self._detector, frame.image).heads
+            unsure = look(self._detector, frame.image)
+            heads = unsure.heads
+            self._watch(frame, unsure.people, learn=False)
             self._tracker.reset()
             for counter in counters:
                 counter.observe(meta.camera_id, meta.ts, None)
         counts = [counter.snapshot(meta.ts) for counter in counters]
         return FrameResult(
-            frame=frame, health=health, tracks=tracks, counts=counts, things=things, heads=heads
+            frame=frame,
+            health=self._with_blocked(health),
+            tracks=tracks,
+            counts=counts,
+            things=things,
+            heads=heads,
         )
+
+    def _watch(self, frame: Frame, people: Sequence[Detection], *, learn: bool) -> None:
+        if self._blocked is not None:
+            self._blocked.observe(
+                frame.image, frame.meta.ts.timestamp(), [d.box for d in people], learn=learn
+            )
 
     def stalled(self, now: datetime) -> tuple[CameraHealth, list[ZoneCount]]:
         """No frame arrived: health from the clock alone, zones Unknown once their samples are old.
@@ -98,15 +136,16 @@ class Pipeline:
             self._tracker.reset()
             for counter in counters:
                 counter.observe(health.camera_id, now, None)
-        return health, [counter.snapshot(now) for counter in counters]
+        return self._with_blocked(health), [counter.snapshot(now) for counter in counters]
 
     def quiet(self, ts: datetime, reason: HealthReason | None) -> tuple[CameraHealth, list[ZoneCount]]:
         """Catch-up: no frame is given. The scout saw nobody around ts, or could not see (`reason`)."""
         health = self._health.assume(ts, reason)
         self._tracker.reset()
         for counter in self._counters:
-            counter.observe(health.camera_id, ts, [] if health.healthy else None)
-        return health, [counter.snapshot(ts) for counter in self._counters]
+            sees = health.healthy and not self._hidden(counter)
+            counter.observe(health.camera_id, ts, [] if sees else None)
+        return self._with_blocked(health), [counter.snapshot(ts) for counter in self._counters]
 
     def run(self) -> Generator[FrameResult]:
         """Open the source, yield one result per frame until it ends, then close it."""

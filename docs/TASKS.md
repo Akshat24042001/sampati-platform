@@ -300,7 +300,7 @@ Then the Later phases below (catch-up, installer, backup, security).
 - P4-07 Capacity check before publish, using the box benchmark. R64
 - P4-06 Gate: publish and undo without restart, 50 staged events at least 95%. R5, R26
 - P5-01 Worker and jobs table. R32
-- P5-02 Telegram, email, WhatsApp Cloud API channels. R32 (Telegram done, D39; email and WhatsApp still open)
+- P5-02 Telegram, email, WhatsApp Cloud API channels. R32 (Telegram done, D39; WhatsApp built, D63, first real send still open; email still open)
 - P5-03 Escalation, hourly cap, grouping, offline summary. R32, R33 (hourly cap, repeats instead of new alerts, clear-after and one Telegram summary done, D45; escalation and the offline summary still open)
 - P5-04 Incident review screen with keyboard keys and clips. R30 (basics done: list, status filter, paging, blurred snapshot, acknowledge, resolve, marks; keys and clips still open)
 - P5-06 [~] Catch-up jobs (D53): gap detection, two-pass check of the local buffer then the recorder, found-later alerts. Built, database tests pass. Real recorder measured and rehearsed, its clock corrected (R60). Open: a whole night on the real app, timer carry-over into live (R59). R56, R57, R59, R60
@@ -315,7 +315,7 @@ Then the Later phases below (catch-up, installer, backup, security).
 - P6-04 Four logs screens and export.
 - P6-05 System health screen.
 - P6-06 Templates as data files. R27
-- P6-07 [~] Gujarati and Hindi, checked by a native reader. Built, with nine more languages for everyday screens (D61). Open: the native reader check. R45
+- P6-07 [~] Gujarati and Hindi, checked by a native reader. Built, with nine more languages, all covering every screen (D61, D64). Open: the native reader check. R45
 - P6-08 Ctrl K search, setup checklist, false-alert suggestions.
 - P7-01 Installer, Caddy HTTPS, three runtime images with PyAV built on LGPL FFmpeg (D6), BIOS power-on check, UPS setup guide, no internet requests. D5, R52
 - P7-02 Backup and tested restore.

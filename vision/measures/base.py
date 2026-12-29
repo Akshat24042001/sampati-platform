@@ -21,6 +21,8 @@ class MeasureInput:
     ts: AwareTime
     zone_counts: dict[str, ZoneCount] = field(default_factory=dict)
     camera_health: dict[str, CameraHealth] = field(default_factory=dict)
+    # zone id -> the newest count, before the hold that keeps the screens steady; None is Unknown.
+    fresh_counts: dict[str, int | None] = field(default_factory=dict)
     # zone id -> people not moving in it; missing or None is Unknown.
     still_counts: dict[str, int | None] = field(default_factory=dict)
     # rule id -> zone id -> people not moving, for rules with their own "not moving" values (D46).

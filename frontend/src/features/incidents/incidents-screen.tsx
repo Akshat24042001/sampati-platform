@@ -19,7 +19,7 @@ import type { Incident, ZoneState } from "@/features/today/types";
 import { useAuth } from "@/stores/auth";
 import { ACT_PERMISSION, available, pagesFor } from "./actions";
 import { IncidentDetail } from "./incident-detail";
-import { PAGE_SIZE, STATUSES, useAct, useIncident, useIncidentPage, useSnapshot, type Action, type Status } from "./queries";
+import { PAGE_SIZE, STATUSES, useAct, useIncident, useIncidentPage, useSnapshot, type Action, type Mark, type Status } from "./queries";
 
 const SEVERITY_TONE = { high: "bad", medium: "warn" } as const;
 const STATUS_TONE = { open: "warn", acknowledged: "muted", resolved: "ok" } as const;
@@ -56,7 +56,13 @@ interface RowProps {
   /** Quick buttons on the right. Left out when the person cannot act. */
   canAct?: boolean;
   busy?: boolean;
-  onAct?: (action: "acknowledge" | "resolve") => void;
+  onAct?: (action: "acknowledge" | "resolve" | "false_alert") => void;
+}
+
+/** One tap to say the alert was wrong, or what it was already marked as. */
+function FalseAlarm({ incident, canMark, busy, onMark }: { incident: Incident; canMark: boolean; busy: boolean; onMark: () => void }) {
+  if (incident.mark) return <Badge tone="muted">{t(`incidents.mark.${incident.mark as Mark}`)}</Badge>;
+  return canMark ? <Button disabled={busy} onClick={onMark}>{t("incidents.mark.false_alert")}</Button> : null;
 }
 
 export function IncidentRow({ incident, zones, onOpen, canAct = false, busy = false, onAct }: RowProps) {
@@ -77,6 +83,7 @@ export function IncidentRow({ incident, zones, onOpen, canAct = false, busy = fa
         <Badge tone={STATUS_TONE[incident.status as Status] ?? "muted"} dot>{t(`incidents.status.${incident.status as Status}`)}</Badge>
         {buttons.acknowledge && <Button disabled={busy} onClick={() => onAct?.("acknowledge")}>{t("incidents.acknowledge")}</Button>}
         {buttons.resolve && <Button disabled={busy} onClick={() => onAct?.("resolve")}>{t("incidents.resolve")}</Button>}
+        <FalseAlarm incident={incident} canMark={buttons.marks.length > 0} busy={busy} onMark={() => onAct?.("false_alert")} />
       </div>
     </li>
   );
@@ -144,6 +151,7 @@ function columns(zones: ZoneState[], canAct: boolean, act: ReturnType<typeof use
           <span className="flex flex-wrap justify-end gap-2" onClick={stop}>
             {b.acknowledge && <Button disabled={busy} onClick={() => run(i.id, "acknowledge")}>{savingId === i.id ? t("common.saving") : t("incidents.acknowledge")}</Button>}
             {b.resolve && <Button disabled={busy} onClick={() => run(i.id, "resolve")}>{savingId === i.id ? t("common.saving") : t("incidents.resolve")}</Button>}
+            <FalseAlarm incident={i} canMark={b.marks.length > 0} busy={busy} onMark={() => run(i.id, "false_alert")} />
           </span>
         );
       },

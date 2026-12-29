@@ -38,6 +38,9 @@ export function EnableConfirm({ onConfirm, onCancel }: { onConfirm: () => void; 
 
 const DOT: Record<Exclude<Health, "none">, string> = {
   healthy: "bg-ok",
+  weak: "bg-short",
+  reconnecting: "bg-short",
+  starting: "bg-unknown",
   cantSee: "bg-bad",
   off: "bg-unknown",
 };
@@ -53,8 +56,11 @@ export function HealthDot({ health }: { health: Health }) {
   );
 }
 
-const BADGE: Record<Health, "ok" | "bad" | "muted"> = {
+const BADGE: Record<Health, "ok" | "warn" | "bad" | "muted"> = {
   healthy: "ok",
+  weak: "warn",
+  reconnecting: "warn",
+  starting: "muted",
   cantSee: "bad",
   off: "muted",
   none: "muted",
@@ -69,18 +75,25 @@ export function HealthBadge({ health }: { health: Health }) {
   );
 }
 
-const HEALTH_ORDER: Record<Health, number> = { cantSee: 0, healthy: 1, off: 2, none: 3 };
+const HEALTH_ORDER: Record<Health, number> = { cantSee: 0, weak: 1, reconnecting: 2, starting: 3, healthy: 4, off: 5, none: 6 };
 
 interface Props {
   status: Status;
   cameras: CameraRecord[];
   /** Camera id to health. A camera missing here shows no dot. */
   health?: Record<string, Health>;
+  /** Camera id to one line on what is wrong and since when. */
+  details?: Record<string, string | null>;
+  /** Cameras whose view changed. Their row offers "This is the new normal view" when `onNormalView` is given. */
+  changedIds?: string[];
+  onNormalView?: (camera: CameraRecord) => void;
   /** Camera id to number of zones. The Zones column shows only when this is given. */
   zoneCounts?: Record<string, number>;
   canEdit: boolean;
   /** Given to people who may manage zones: each row gets "Add zone". */
   canAddZone?: boolean;
+  /** Shows how the camera is connected. Not for the client's own people. */
+  technical?: boolean;
   confirmingId: string | null;
   /** The camera whose switch is being saved. Its controls wait. */
   busyId?: string | null;
@@ -109,7 +122,13 @@ function columns(p: Props): Column<CameraRecord>[] {
           <IconBox tone={c.enabled ? "ok" : "muted"}>
             {c.enabled ? <Camera className="size-5" aria-hidden /> : <CameraOff className="size-5" aria-hidden />}
           </IconBox>
-          <span className="font-semibold">{c.name}</span>
+          <span className="flex min-w-36 flex-col">
+            <span className="font-semibold">{c.name}</span>
+            {p.details?.[c.id] && <span className="text-xs text-soft">{p.details[c.id]}</span>}
+            {p.onNormalView && p.changedIds?.includes(c.id) && (
+              <button type="button" className="min-h-8 text-left text-xs font-semibold underline" onClick={() => p.onNormalView?.(c)}>{t("cameras.newNormal")}</button>
+            )}
+          </span>
         </span>
       ),
     },
@@ -128,7 +147,7 @@ function columns(p: Props): Column<CameraRecord>[] {
       </Link>
     ) });
   }
-  cols.push({
+  if (p.technical) cols.push({
     key: "stream",
     header: t("cameras.col.stream"),
     hideOnPhone: true,

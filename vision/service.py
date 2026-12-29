@@ -110,6 +110,8 @@ def apply_setup(setup: Setup, runners: Sequence[CameraRunner]) -> None:
             runner.replace_still(cam.still)
             runner.replace_strip(cam.strip)
             runner.replace_people(cam.people)
+            runner.replace_blocked(cam.blocked)
+            runner.replace_track(cam.track)
             runner.replace_head_blur(cam.head_blur)
 
 

@@ -8,7 +8,8 @@ import { useAuth } from "@/stores/auth";
 import { greetingLine } from "./greeting";
 import { t, tf } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
-import { useCameras } from "@/features/cameras/queries";
+import { NetworkNotice } from "@/features/cameras/network-notice";
+import { useCameras, useCameraStatus } from "@/features/cameras/queries";
 import { useRulesQuery } from "@/features/live/activity-feed";
 import { ProblemsList } from "./problems-list";
 import { useAcknowledge, useProblems, useZoneStates } from "./queries";
@@ -33,6 +34,7 @@ export function TodayScreen() {
   const problems = useProblems();
   const zones = useZoneStates();
   const cameras = useCameras();
+  const live = useCameraStatus();
   const rules = useRulesQuery();
   const ack = useAcknowledge();
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -52,6 +54,7 @@ export function TodayScreen() {
       <PageHeader title={problems.isSuccess ? headline(incidents.length) : t("today.title")} sub={greetingLine(user?.username, new Date().getHours())}
         actions={<Link href="/reports/" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink underline underline-offset-4 hover:text-soft"><ChartColumn aria-hidden className="size-4" />{t("today.seeReports")}</Link>}
       />
+      <NetworkNotice show={live.data?.network_problem ?? false} />
       <StatTiles incidents={problems.data} zones={zones.data} cameras={cameras.data} updatedAt={zones.dataUpdatedAt} />
       {cameras.isSuccess && zones.isSuccess && rules.isSuccess && (
         <SetupCard steps={setupSteps(cameras.data, zones.data.zones, rules.data.length)} />

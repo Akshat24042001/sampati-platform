@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import backend.app.modules.access.models
+import backend.app.modules.ai_look.models
 import backend.app.modules.alerts.models
 import backend.app.modules.cameras.models
+import backend.app.modules.features.models
 import backend.app.modules.health.models
 import backend.app.modules.incidents.models
 import backend.app.modules.logs.models

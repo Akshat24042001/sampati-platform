@@ -1,6 +1,15 @@
 import en from "@/lang/en.json";
-import guServer from "@/lang/server-gu.json";
 import hiServer from "@/lang/server-hi.json";
+import guServer from "@/lang/server-gu.json";
+import mrServer from "@/lang/server-mr.json";
+import bnServer from "@/lang/server-bn.json";
+import taServer from "@/lang/server-ta.json";
+import teServer from "@/lang/server-te.json";
+import knServer from "@/lang/server-kn.json";
+import mlServer from "@/lang/server-ml.json";
+import paServer from "@/lang/server-pa.json";
+import orServer from "@/lang/server-or.json";
+import asServer from "@/lang/server-as.json";
 import asPack from "@/lang/as.json";
 import bnPack from "@/lang/bn.json";
 import knPack from "@/lang/kn.json";
@@ -22,8 +31,9 @@ type Paths<T> = {
 export type TextKey = Paths<Dict>;
 
 /**
- * Screen languages, each named in its own script. To add one: put `<code>.json` in `src/lang`, add it
- * here, and add the same code to `look.language` in the server settings. Missing text stays English.
+ * Screen languages, each named in its own script. To add one: put `<code>.json` and `server-<code>.json`
+ * in `src/lang`, add it here, and add the same code to `look.language` in the server settings, with its
+ * settings and alert text. Every language must have every line.
  */
 export const LANGUAGES = [
   { code: "en", name: "English", pack: en },
@@ -75,12 +85,42 @@ export function tf(key: TextKey, vars: Record<string, string | number>): string 
   return t(key).replace(/\{(\w+)\}/g, (whole, name: string) => (name in vars ? String(vars[name]) : whole));
 }
 
-/** Dates and times in the screen language, with ordinary digits. English stays day-month-year. */
-export function dateLocale(): string {
-  return current === "en" ? "en-GB" : `${current}-IN-u-nu-latn`;
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/**
+ * A date or time as day, month, year and a 24-hour clock, with ordinary digits, in the screen language.
+ * The names come from the language files: browsers have none for some languages, such as Odia and Assamese.
+ */
+export function formatWhen(when: Date, options: Intl.DateTimeFormatOptions): string {
+  if (Number.isNaN(when.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", options)
+    .formatToParts(when)
+    .map(({ type, value }) => {
+      if (type === "month") {
+        const zone = options.timeZone;
+        return known(`dates.month.${new Intl.DateTimeFormat("en-GB", { month: "numeric", timeZone: zone }).format(when)}`) ?? value;
+      }
+      return type === "weekday" ? (known(`rules.window.day.${WEEKDAYS.indexOf(value)}`) ?? value) : value;
+    })
+    .join("");
 }
 
-const SERVER_TEXT: Partial<Record<Language, Record<string, string>>> = { hi: hiServer, gu: guServer };
+/** Day, month, year, hour and minute. */
+export const DAY_TIME: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" };
+
+const SERVER_TEXT: Partial<Record<Language, Record<string, string>>> = {
+  hi: hiServer,
+  gu: guServer,
+  mr: mrServer,
+  bn: bnServer,
+  ta: taServer,
+  te: teServer,
+  kn: knServer,
+  ml: mlServer,
+  pa: paServer,
+  or: orServer,
+  as: asServer,
+};
 const HOLE = /\{\d\}/;
 
 /** The server writes its messages in English. Put a known one in the screen language; `{0}` keeps its value. */

@@ -36,7 +36,7 @@ function CameraAlertCard() {
   if (!rules.data) return null;
   const error = save.error?.message ?? flip.error?.message;
   return (
-    <div className="mb-4 flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <PendingBanner busy={save.isPending || flip.isPending} />
       {error ? <p role="alert" className="text-bad-text">{error}</p> : null}
       <CameraWatch

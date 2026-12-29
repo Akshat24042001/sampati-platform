@@ -60,8 +60,8 @@ Shown under "Advanced". Used for stay time and line crossings.
 | Key | Plain meaning | Levels | Default | Limits | Who | Kind |
 |---|---|---|---|---|---|---|
 | `track.keep_lost_seconds` | Keep a person's identity when hidden for up to | S, C | 2 | 0.5 to 10 | A | D |
-| `track.start_confidence` | How sure to start following someone | S, C | library default | 0.1 to 0.9 | A | D |
-| `track.match_overlap` | How much boxes must overlap between pictures | S, C | library default | 0.05 to 0.9 | A | D |
+| `track.start_confidence` | How sure to start following someone. Only followed people are counted (D71) | S, C | 0.6 | 0.1 to 0.9 | A | D |
+| `track.match_overlap` | How much boxes must overlap between pictures | S, C | 0.1 | 0.05 to 0.9 | A | D |
 
 ## 4. Zones and counting
 
@@ -76,7 +76,7 @@ Shown under "Advanced". Used for stay time and line crossings.
 | `zone.body_overlap` | With `body`: share of the person box that must lie inside the zone | S, C, Z | 0.3 | 0.05 to 1 | A | D |
 | `zone.colour`, `zone.name` | Display | Z | | | A | I |
 | `zone.feet_dots_kept` | Recent foot dots kept per camera (positions only) | S | 200 | 10 to 2000 | A | I |
-| `count.state_hold_seconds` | A zone changes state only after the new state lasts this long; Can't see shows at once | S, C, Z | 4 | 0 to 60 | A | D |
+| `count.state_hold_seconds` | A zone changes state only after the new state lasts this long; Can't see shows at once. Screens only: alerts about people who are there do not wait for it (D71) | S, C, Z | 4 | 0 to 60 | A | D |
 | `count.smoothing_seconds` | Count is the middle value over this time, so one missed picture changes nothing | S, C, Z | 3 | 1 to 30 | A | D |
 | `still.window_seconds` | A person counts as not moving after staying in about one spot this long (people not moving in zone). Keep it short: the rule time is added on top | S, C | 4 | 2 to 600 | A | D |
 | `still.move_limit` | How far the feet may shift and still count as not moving, as a part of the picture height | S, C | 0.05 | 0.01 to 0.3 | A | D |
@@ -100,9 +100,20 @@ Zone shapes are drawn on a picture. Shapes are stored as fractions of the pictur
 | `health.frozen_seconds` | Same picture for | S, C | 30 | 5 to 600 | A | D |
 | `health.dark_level`, `health.dark_seconds` | Too dark, for how long | S, C | 18, 15 | 0 to 255, 5 to 600 | A | D |
 | `health.blur_ratio`, `health.blur_seconds` | Picture lost its sharpness, for how long | S, C | 0.35, 30 | 0.05 to 0.9, 5 to 600 | A | D |
-| `health.moved_level`, `health.moved_seconds` | Camera view changed, for how long | S, C | 0.5, 60 | 0.1 to 0.95, 10 to 1800 | A | D |
+| `health.moved_level`, `health.moved_seconds` | Camera view changed, for how long (0 is the same view, 1 has nothing in common; light is taken out, D65) | S, C | 0.75, 60 | 0.1 to 0.95, 10 to 1800 | A | D |
 | `health.recover_seconds` | Clear for this long before trusted again | S, C | 5 | 1 to 120 | A | D |
 | `health.alert_after_seconds` | Send a camera alert after Can't see for | S, C | 60 | 10 to 3600 | A | I |
+| `health.blocked_enabled` | Tell me when something blocks a camera (D70) | S, C | on | on, off | A | I |
+| `health.blocked_amount` | How much must be blocked: small 22 %, medium 35 %, large 50 % | S, C | medium | small, medium, large | A | I |
+| `health.blocked_seconds` | Wait before saying a camera is blocked | S, C | 60 | 20 to 1800 | A | I |
+| `health.ai_look_per_day` | AI looks allowed in a day (hidden from the client) | S | 20 | 0 to 500 | A | I |
+| `health.ai_look_timeout_seconds` | Wait for the AI look (hidden from the client) | S | 15 | 3 to 60 | A | I |
+| `health.rupees_per_dollar` | Only for showing the AI cost in rupees (hidden from the client) | S | 92.5 | 1 to 1000 | A | I |
+| `camera.reconnect_grace_seconds` | A drop reads "Reconnecting" for (D67) | S | 60 | 10 to 600 | A | I |
+| `camera.weak_drops`, `camera.weak_minutes` | This many drops in this many minutes read "Weak connection" | S | 3, 30 | 2 to 50, 5 to 240 | A | I |
+
+`health.learn_view_from` is set by the "This is the new normal view" button on Cameras and is not listed on the screen.
+A client sees only the settings in `backend/app/modules/settings/client.py`. Aivaura sees all of them.
 
 Vision (P3-03) reads every `health.*` value above, `camera.connect_timeout_seconds`, `camera.read_timeout_seconds` and the two `camera.reconnect_*` waits when it starts, with camera values winning over site values. The "i" help text for each is in `backend/app/modules/settings/lang/en.json`. A live camera that sends nothing turns its zones Unknown within 15 s (3 s smoothing window, 10 s no-picture limit, 1 s checks), and the reconnect waits double from the first wait up to the longest.
 
@@ -134,19 +145,20 @@ Shifts, breaks and holidays are edited on People and shifts. A shift crossing mi
 | Key | Plain meaning | Levels | Default | Limits | Who | Kind |
 |---|---|---|---|---|---|---|
 | `alert.channels_enabled` | Screen, sound, Telegram, WhatsApp, email; later SMS, call | S | screen, sound | | A | I |
+| `alert.whatsapp_enabled` | Send every new incident to WhatsApp. Refused until the `SAMPATI_WHATSAPP_*` lines are filled in (D63) | S | off | | A | I |
 | `alert.telegram_enabled` | Send every new incident to Telegram; Cleared messages only with `alert.telegram_send_cleared` (D39) | S | on | | A | I |
 | `alert.telegram_poll_seconds` | How often new incidents are looked for | S | 5 | 2 to 60 | A | I |
 | `alert.telegram_max_age_minutes` | Older incidents are never sent; failed sends are given up at this age | S | 30 | 1 to 1440 | A | I |
-| `alert.telegram_timeout_seconds` | Wait for Telegram to answer | S | 10 | 2 to 60 | A | I |
+| `alert.telegram_timeout_seconds` | Wait for Telegram or WhatsApp to answer. This and the `alert.telegram_*` lines below and above, except `_enabled`, hold for both apps (D63) | S | 10 | 2 to 60 | A | I |
 | `alert.telegram_retry_wait_seconds` | First wait after a failed send, doubles each time | S | 10 | 2 to 600 | A | I |
 | `alert.telegram_send_cleared` | Also send a short Cleared message when an alert ends. Off: only new alerts are sent | S | off | | A | I |
-| `alert.telegram_max_per_hour` | Most Telegram alert messages in any hour; the rest are held back and named in one summary. The app still shows all (D45) | S | 10 | 1 to 200 | A | I |
+| `alert.telegram_max_per_hour` | Most alert messages in any hour, counted for Telegram and for each WhatsApp number by itself; the rest are held back and named in one summary. The app still shows all (D45) | S | 10 | 1 to 200 | A | I |
 | `alert.telegram_high_always` | High priority alerts are sent even over the hourly limit | S | on | | A | I |
 | `alert.telegram_summary_minutes` | How often one summary of held back alerts is sent, only when something was held | S | 60 | 15 to 1440 | A | I |
 | `alert.telegram_photo_wait_seconds` | Wait for the blurred picture before sending without it | S | 5 | 0 to 60 | A | I |
 | `alert.sound` | Sound on screen alerts | S | on | | A | I |
 | `alert.quiet_hours` | No messages in these hours (high severity still goes) | S, per person | none | | A | I |
-| `alert.max_per_person_hour` | Above this, group the rest into one message (per person, later; Telegram has `alert.telegram_max_per_hour`) | S | 10 | 1 to 100 | A | I |
+| `alert.max_per_person_hour` | Above this, group the rest into one message (per person, later; each app has `alert.telegram_max_per_hour`) | S | 10 | 1 to 100 | A | I |
 | `alert.retry_count`, `alert.retry_wait_seconds` | Tries before a message counts as failed | S | 5, 30 | 0 to 20, 5 to 600 | A | I |
 | `alert.offline_summary_after_minutes` | After an outage, older alerts go as one summary | S | 30 | 5 to 240 | A | I |
 | `alert.message_templates` | Message text per language | S | built in | | A | I |
@@ -208,7 +220,7 @@ Roles and what each may see and do are edited on the roles grid.
 | Key | Plain meaning | Levels | Default | Who | Kind |
 |---|---|---|---|---|---|
 | `look.logo`, `look.accent_colour` | Client branding (colour checked for contrast) | S | Sampati | A | I |
-| `look.language` | Language of screens and Telegram alerts (English, Hindi, Gujarati, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia and Assamese) | S | English | A | I |
+| `look.language` | Language of screens and alert messages (English, Hindi, Gujarati, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, Odia and Assamese) | S | English | A | I |
 | `look.date_format`, `look.time_format` | Date and time display | S, per person | DD MMM YYYY, 24 h | A | I |
 | `look.theme` | Light or dark (control room) | S, per person | light | A | I |
 | `report.sections`, `report.schedule`, `report.recipients` | Scheduled report | S | daily, off | A | I |

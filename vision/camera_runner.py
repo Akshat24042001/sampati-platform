@@ -23,6 +23,7 @@ from vision.clock import FakeClock
 from vision.debug_frame import DetectionWriter, detection_path
 from vision.detect.base import Detector
 from vision.detect.person_filter import PersonFilter, PersonLimits, look
+from vision.health.blocked import BlockedConfig, BlockedWatch
 from vision.health.checker import HealthChecker
 from vision.measures import MeasureInput
 from vision.measures.still_watch import StillConfig, StillCounts, StillSet
@@ -35,13 +36,14 @@ from vision.setup_reader import DEFAULT_TIMEZONE, CameraSetup
 from vision.sources.base import Frame, VideoSource
 from vision.store import Store, explanation_payload, incident_row
 from vision.strip import StripConfig, StripFrame, StripKeeper, save_strip
-from vision.track.bytetrack import ByteTrackTracker
+from vision.track.bytetrack import ByteTrackTracker, TrackConfig
 from vision.training.collector import Collector
 from vision.zones.counter import ZoneCounter, split_ignored
 from vision.zones.things import ThingSet
 
 log = logging.getLogger(__name__)
 
+VIEWS_DIR = "views"
 # One zone sample and one watermark save at least this often, in frame time (blueprint 6.1, R55).
 SAVE_EVERY_SECONDS = VISION_HEARTBEAT_SECONDS
 
@@ -112,7 +114,13 @@ class CameraRunner:
         )
         self._timezone = site_timezone
         self._health = HealthChecker(self._cam_id, camera.health)
-        self._tracker = ByteTrackTracker()
+        # The normal view of the camera, to notice something in front of it (D70). A catch-up only reads it.
+        self._blocked = BlockedWatch(
+            camera.blocked,
+            media_dir / VIEWS_DIR / f"{self._cam_id}.npz",
+            save=not isinstance(store, CatchupStore),
+        )
+        self._tracker = ByteTrackTracker.for_camera(camera.track, camera.checks_per_second)
         self._still = StillSet(camera.still, self.rules)
         self._strip = StripKeeper(camera.strip)
         self._hold = zone_hold or {}
@@ -125,7 +133,14 @@ class CameraRunner:
         self._kit = kit_wants(self.rules)
         self._things = ThingSet(self._owned, zone_smoothing)
         self._pipeline = Pipeline(
-            None, self._health, self._detector, self._tracker, self._counters, self._ignore, self.wants_things
+            None,
+            self._health,
+            self._detector,
+            self._tracker,
+            self._counters,
+            self._ignore,
+            self.wants_things,
+            self._blocked,
         )
         self._open: set[tuple[str, str]] = set()
         self._detection = (
@@ -194,10 +209,24 @@ class CameraRunner:
         self.camera = replace(self.camera, still=config)
         self._still.set_base(config)
 
+    def replace_blocked(self, config: BlockedConfig) -> None:
+        """New blocked camera settings, or a person said this is the new normal view (D70)."""
+        self.camera = replace(self.camera, blocked=config)
+        if self._blocked.replace_config(config):
+            self._health.forget_reference()
+
     def replace_people(self, limits: PersonLimits) -> None:
         """New "how sure" and "smallest person" values for this camera without a restart."""
         self.camera = replace(self.camera, people=limits)
         self._people.limits = limits
+
+    def replace_track(self, config: TrackConfig) -> None:
+        """New `track.*` values without a restart. People in view are followed afresh."""
+        if config == self.camera.track:
+            return
+        self.camera = replace(self.camera, track=config)
+        self._tracker = ByteTrackTracker.for_camera(config, self.camera.checks_per_second)
+        self._pipeline.replace_tracker(self._tracker)
 
     def replace_head_blur(self, blur: bool) -> None:
         """Head blur switched on or off (D60). Strip frames already held keep what they had."""
@@ -252,6 +281,7 @@ class CameraRunner:
             self._counters,
             self._ignore,
             self.wants_things,
+            self._blocked,
         )
         results = self._pipeline.run()
         try:
@@ -322,6 +352,7 @@ class CameraRunner:
             ts=ts,
             zone_counts=zone_counts,
             camera_health={self._cam_id: health},
+            fresh_counts={c.zone.zone_id: c.fresh(ts) for c in self._counters},
             still_counts=still,
             rule_still_counts=rule_still,
             kit_counts=self._kit_counts(ts, health, res),
@@ -405,6 +436,7 @@ class CameraRunner:
             checks_per_second=self.camera.checks_per_second,
             zone_count=zone_counts.get(firing.subject_id),
             camera_health={self._cam_id: reason},
+            covered_percent=health.covered_percent,
         )
         row = incident_row(firing, self._site, self.camera.model, explanation)
         if res is not None:

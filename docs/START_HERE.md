@@ -46,15 +46,38 @@ Skip what is already set up.
 
 On the Rules screen each rule shows what it is doing (watching now, alert open, paused, can't see, off).
 The switch turns a rule off without deleting it.
-In **Settings**, turn on **Camera alert** to be told when a camera stops.
-Rules can also watch for a person near a vehicle, a vehicle waiting and stray animals (new, not yet proven on site). On cameras that watch vehicles, set **Person model** to Small in Settings.
+In **Settings**, tab **Alerts**, turn on **Camera alert** to be told when a camera stops.
+Rules can also watch for a person near a vehicle, a vehicle waiting and stray animals (new, not yet proven on site). On cameras that watch vehicles, set **Person model** to Small in Settings, tab **Counting and zones**.
 
-## 5. Telegram alerts (already set up on the office PC)
+## 5. Alerts on your phone
+Settings, tab **Alerts**, has one switch each for Telegram and WhatsApp. Use one, both or none.
+An app stays locked until its lines in `local/dev.env` are filled in. **Send a test** checks it.
+
+### Telegram (already set up on the office PC)
 1. In Telegram, message `@BotFather`, send `/newbot`, follow the steps and copy the token.
 2. Send any message to your new bot.
 3. Open `https://api.telegram.org/bot<token>/getUpdates` in a browser and copy the number after `"chat":{"id":`.
 4. Put both in `local/dev.env` as `SAMPATI_TELEGRAM_BOT_TOKEN=` and `SAMPATI_TELEGRAM_CHAT_ID=`.
 5. Stop Sampati and start it again. Never share the token or this file.
+
+### WhatsApp (needs a WhatsApp Business account with Meta)
+1. In [Meta for Developers](https://developers.facebook.com/apps) make a Business app, add WhatsApp, and add the phone number that will send the alerts.
+2. In WhatsApp Manager, make a message template. Name `sampati_alert`, category **Utility**, language **English**, header **Image**, and this body:
+   ```
+   Sampati camera alert
+   {{1}}
+   {{2}}
+   You get this message because alerts are switched on for your site in Sampati.
+   ```
+   Meta asks for examples. For `{{1}}` use `HIGH Someone entered Store`, for `{{2}}` use `1 person seen, none allowed | 10:42`. Wait until it says approved.
+3. In Meta Business settings, make a **System user** and a token for it that does not expire, with the permission `whatsapp_business_messaging`. The token on the "Getting started" page stops after a day.
+4. In `local/dev.env` fill in three lines:
+   - `SAMPATI_WHATSAPP_TOKEN=` the token
+   - `SAMPATI_WHATSAPP_PHONE_NUMBER_ID=` the **Phone number ID** Meta shows, not the phone number
+   - `SAMPATI_WHATSAPP_TO=` who gets alerts, with + and country code, for example `+919812345678,+919812345679`
+5. Stop Sampati and start it again. Settings, tab **Alerts**: turn on WhatsApp and press **Send a test**.
+
+Good to know: Meta charges for each message, and Meta decides whether it counts as Utility or Marketing. Ask people before adding their number. If you gave the template another name or language, also add `SAMPATI_WHATSAPP_TEMPLATE=` and `SAMPATI_WHATSAPP_TEMPLATE_LANGUAGE=`.
 
 ## 6. Missed time (PC was off)
 The recorder's address and login go in `local/dev.env` (`SAMPATI_RECORDER_HOST`, `_USER`, `_PASSWORD`).
@@ -66,18 +89,35 @@ marked as found later. It can take hours. It works with Hikvision family recorde
 |---|---|
 | Today | See what needs attention now |
 | Live | Watch all cameras |
-| Alerts | Open an alert, press "I'm on it", resolve it |
+| Alerts | Open an alert, press "I'm on it", resolve it. "False alarm" marks a wrong one; press Resolve as well to close it |
 | Reports | See alerts over a date range |
-| Settings | Change how Sampati behaves |
+| Settings | Change how Sampati behaves. Each tab is one group; search looks through all of them |
 
 ## 8. If something goes wrong
 | What you see | What to do |
 |---|---|
 | Docker did not get ready | Open Docker Desktop, read its message, restart the PC if stuck |
+| A camera says "View blocked" | Remove what covers it. If things were moved on purpose, press "This is the new normal view" on Cameras |
+| Cameras say "Weak connection" | Connect the PC with a network cable, not Wi-Fi |
 | Cameras show no picture | PC must be on the same network as the cameras. Check camera power and Wi-Fi |
 | Forgot your password | Start the file, type `3`, make a new Owner login |
 | No Telegram messages | Check internet and the two Telegram lines in `local/dev.env` |
+| No WhatsApp messages | Settings, tab Alerts, **Send a test**: it shows Meta's reason. If the test is accepted but nothing arrives, check the number and WhatsApp Manager, as Meta reports failed delivery only there |
 | Black window shows an error | Take a photo or copy the text and share it. Do not share `local/dev.env` |
+
+## 9. Your own page (only for Aivaura)
+Here you choose which features a client gets. The client never sees it. Do this once for each client, at the PC, after Sampati has started:
+
+1. Open PowerShell in the Sampati folder and run `.venv/Scripts/python -m backend.app.modules.provider.cli create --username aivaura`.
+2. Type a password of at least 14 characters, a different one for every client. It is not shown while you type.
+3. In an authenticator app on your phone, add the key it shows. Keep the recovery code on paper or in a password manager, not on this PC.
+4. Open Sampati's address followed by `/aivaura/` and sign in with the password and the 6 digit code.
+
+- On a PC that already has cameras, every feature stays on until you change it. On a new PC the client starts with the basics only, until you choose a plan.
+- Each time you save features it asks for your password.
+- Telegram, WhatsApp and the Claude key can be typed there. Then the lines in `local/dev.env` are not needed.
+- Lost the phone or password: run the same command with `reset` in place of `create --username aivaura`, and type the recovery code.
+- Give the client an Owner or Admin login. In **People** they add their own staff and choose what each one sees.
 
 ## Good to know
 - Sampati watches only while the PC is on, someone is signed in to Windows, and it was started (by you or by section 2b).

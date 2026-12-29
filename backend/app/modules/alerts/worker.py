@@ -1,4 +1,4 @@
-"""Background task that runs the Telegram alert rounds while the API is up (D39)."""
+"""Background task that runs the alert rounds while the API is up (D39)."""
 
 from __future__ import annotations
 

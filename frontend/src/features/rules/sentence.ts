@@ -53,7 +53,8 @@ export type TemplateId = "restricted" | "staffed" | "keep_clear" | "no_lone" | "
 
 const PEOPLE = { measure: ZONE_MEASURE, unit: "min" } as const;
 export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "limits" | "items" | "window" | "permit">> = {
-  restricted: { ...PEOPLE, unit: "s", compare: "gt", value: "0", duration: "5", severity: "high" },
+  // Short, so somebody who only runs in and out is not missed (D71).
+  restricted: { ...PEOPLE, unit: "s", compare: "gt", value: "0", duration: "1", severity: "high" },
   staffed: { ...PEOPLE, compare: "lt", value: "1", duration: "5", severity: "medium" },
   // "Standing" means present this long; walking through is shorter.
   keep_clear: { ...PEOPLE, compare: "gt", value: "0", duration: "2", severity: "medium" },

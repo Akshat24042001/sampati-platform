@@ -26,7 +26,7 @@ adds the demo camera, zone and rule, builds the screens if needed, and runs the 
 service together. The first time it asks for your Owner username and password in the same window.
 Open http://127.0.0.1:8000. Ctrl+C stops it. A part that stops is started again by itself (D62). For a new place with other cameras see `docs/NEW_SITE.md`.
 
-Languages: buttons at the top of Settings change the screens and Telegram alerts for everyone (D61). Screen text is in `frontend/src/lang/`, alert and settings text in `backend/app/modules/*/lang/`.
+Languages: buttons on the first tab of Settings change every screen, the name Sampati and the alert messages for everyone (D61, D64). Screen text is in `frontend/src/lang/`, alert and settings text in `backend/app/modules/*/lang/`.
 
 Local buffer: `python -m buffer.service` (also started by `tools/start.py`) copies each enabled camera from go2rtc into one-minute `.mkv` files in `local/buffer/<camera id>/`, keeps `buffer.keep_hours` and frees the oldest when disk is under `buffer.min_free_disk_gb`. Runs apart from vision.
 
@@ -86,6 +86,14 @@ the password. Add `SAMPATI_JWT_SECRET=<long random text>` to `local/dev.env` (ne
 Telegram alerts: put `SAMPATI_TELEGRAM_BOT_TOKEN` and `SAMPATI_TELEGRAM_CHAT_ID` in `local/dev.env` (never in git);
 `SAMPATI_PUBLIC_URL` sets the base of the links in messages (default `http://127.0.0.1:8000`; `tools/start.py` uses the port it was started with, and with `--lan` this PC's network address). Cleared messages are off unless `alert.telegram_send_cleared` is on. Switch off with the
 setting `alert.telegram_enabled`. See DECISIONS D39.
+
+WhatsApp alerts (official Cloud API): fill in `SAMPATI_WHATSAPP_TOKEN`, `SAMPATI_WHATSAPP_PHONE_NUMBER_ID` and `SAMPATI_WHATSAPP_TO` in
+`local/dev.env`, restart, then switch it on in Settings, tab Alerts. It stays locked until then. Steps and the message template:
+`docs/START_HERE.md` section 5. See DECISIONS D63.
+
+Provider page (Aivaura only, D68): `.venv/Scripts/python -m backend.app.modules.provider.cli create --username NAME` (or `reset`), then
+open `/aivaura/`. Features, limits and the Telegram, WhatsApp and Claude details are set there. Steps: `docs/START_HERE.md` section 9.
+The AI second look (D70) is the only outside AI. It needs the feature and a Claude key, both set on that page.
 
 Demo data (one site, one file camera, one zone, one rule as published version 1; safe to run again):
 `.venv/Scripts/python tools/seed_demo.py`

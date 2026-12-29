@@ -10,6 +10,9 @@ from datetime import datetime, timedelta
 from contracts.vision import IGNORE_KIND, Box, Point, Track, ZoneCount, ZoneDef, ZoneState
 from vision.zones.geometry import in_any, person_in_zone
 
+# Alerts about people who are there look back this far: two of three checks at 2 a second must agree.
+FRESH_SECONDS = 1.5
+
 
 def drop_ignored(boxes: Sequence[Box], ignore_areas: Sequence[Sequence[Point]]) -> list[Box]:
     """Remove boxes whose foot point is inside any ignore polygon."""
@@ -99,6 +102,8 @@ class ZoneCounter:
         self._window = window_seconds
         self._hold = timedelta(seconds=hold_seconds)
         self._smoothers = {cam: MedianSmoother(window_seconds) for cam in zone.camera_ids}
+        fresh = min(window_seconds, FRESH_SECONDS)
+        self._fresh = {cam: MedianSmoother(fresh) for cam in zone.camera_ids}
         # Held result: a known state must last `hold_seconds` before it replaces another known state.
         self._held: tuple[int | None, ZoneState] | None = None
         self._pending: tuple[ZoneState, datetime] | None = None
@@ -123,11 +128,18 @@ class ZoneCounter:
 
     def observe(self, camera_id: str, ts: datetime, boxes: Sequence[Box] | None) -> None:
         """`boxes=None` means the camera is unhealthy at ts: it contributes unknown."""
-        smoother = self._smoothers[camera_id]
+        smoothers = (self._smoothers[camera_id], self._fresh[camera_id])
         if boxes is None:
-            smoother.clear()
-        else:
-            smoother.add(ts, raw_count(boxes, self._zone))
+            for smoother in smoothers:
+                smoother.clear()
+            return
+        count = raw_count(boxes, self._zone)
+        for smoother in smoothers:
+            smoother.add(ts, count)
+
+    def fresh(self, now: datetime) -> int | None:
+        """The newest count, for alerts about people who are there: a short middle value and no hold."""
+        return combine_cameras({cam: s.value(now) for cam, s in self._fresh.items()})[0]
 
     def snapshot(self, now: datetime) -> ZoneCount:
         per_camera = {cam: s.value(now) for cam, s in self._smoothers.items()}

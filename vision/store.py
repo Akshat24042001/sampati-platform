@@ -44,6 +44,7 @@ def explanation_payload(
     checks_per_second: float,
     zone_count: ZoneCount | None,
     camera_health: dict[str, str],
+    covered_percent: int = 0,
 ) -> dict[str, Any]:
     """Why the rule fired (blueprint 1.2 rule 2, R4): every Firing field plus what was seen."""
     return {
@@ -59,6 +60,7 @@ def explanation_payload(
             "partly_seen": zone_count.partly_seen,
         },
         "camera_health": camera_health,
+        "covered_percent": covered_percent,
         "told": [],
     }
 

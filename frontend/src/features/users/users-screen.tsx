@@ -5,14 +5,14 @@ import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/ui/data-table";
-import { dateLocale, t } from "@/lib/i18n";
+import { DAY_TIME, formatWhen, t } from "@/lib/i18n";
 import { useAuth } from "@/stores/auth";
 import { AddPersonForm } from "./add-form";
 import { EditPersonForm } from "./edit-form";
 import { roleKey, type Me, type Person } from "./logic";
 import { usePeople } from "./queries";
 
-const DATE = { format: (when: Date) => new Intl.DateTimeFormat(dateLocale(), { dateStyle: "medium", timeStyle: "short" }).format(when) };
+const DATE = { format: (when: Date) => formatWhen(when, DAY_TIME) };
 
 export function PeopleTable({ people, meId, loading, onEdit }: {
   people: Person[];

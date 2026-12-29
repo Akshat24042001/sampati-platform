@@ -25,6 +25,8 @@ SQUARE = (Point(x=0, y=0), Point(x=1, y=0), Point(x=1, y=1), Point(x=0, y=1))
 KEY_EVERY = 4.0
 PIECE = 60.0
 CLOSE_RATE = 2.0
+# Furniture-like blocks: a view to recognise, as every real camera has (D65). 36 by 64, three colours.
+ROOM = np.random.default_rng(3).integers(40, 200, (9, 16, 1)).repeat(4, 0).repeat(4, 1).repeat(3, 2)
 
 
 def at(seconds: float) -> datetime:
@@ -75,7 +77,7 @@ class ScriptVideo:
 
 def _frame(camera_id: uuid.UUID, index: int, ts: datetime, person: bool, odd: int) -> Frame:
     # The background changes a little each frame so the picture never counts as frozen.
-    image = np.full((36, 64, 3), 100 + odd * 40, dtype=np.uint8)
+    image = (ROOM + odd * 40).astype(np.uint8)
     image[0, 0, 0] = 255 if person else 0
     return Frame(FrameMeta(camera_id=str(camera_id), index=index, ts=ts, width=64, height=36), image)
 

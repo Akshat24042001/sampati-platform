@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.deps import db_session
 from backend.app.core.paging import Page, PageParams, make_page, page_params
 from backend.app.core.responses import Envelope, ok
+from backend.app.modules.access import reach
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import INCIDENTS_ACT, INCIDENTS_VIEW
 from backend.app.modules.cameras import service as cameras
@@ -45,7 +46,7 @@ def _ip(request: Request) -> str | None:
 
 @router.get("", response_model=Envelope[Page[IncidentOut]])
 async def list_incidents(
-    _: View,
+    principal: View,
     session: Db,
     params: Annotated[PageParams, Depends(page_params)],
     status: str | None = None,
@@ -56,14 +57,15 @@ async def list_incidents(
     q: Annotated[str | None, Query(max_length=MAX_QUERY)] = None,
 ) -> JSONResponse:
     """`q` finds incidents whose zone or rule name contains it, across all pages."""
-    filters = IncidentFilter(status, severity, subject_id, date_from, date_to)
+    seen = await reach.subjects(session, principal)
+    filters = IncidentFilter(status, severity, subject_id, date_from, date_to, seen)
     rows, total = await service.list_incidents(session, params, filters, q)
     return ok(make_page([await _out(session, r) for r in rows], total=total, params=params))
 
 
 @router.get("/{incident_id}", response_model=Envelope[IncidentOut])
-async def get_incident(incident_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
-    return ok(await _out(session, await service.get_incident(session, incident_id)))
+async def get_incident(incident_id: uuid.UUID, principal: View, session: Db) -> JSONResponse:
+    return ok(await _out(session, await service.get_incident(session, incident_id, principal)))
 
 
 @router.get(
@@ -71,17 +73,17 @@ async def get_incident(incident_id: uuid.UUID, _: View, session: Db) -> JSONResp
     response_model=None,
     responses={200: {"content": {IMAGE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}},
 )
-async def snapshot(incident_id: uuid.UUID, _: View, session: Db) -> Response:
+async def snapshot(incident_id: uuid.UUID, principal: View, session: Db) -> Response:
     """The blurred picture saved when the incident opened. Needs login and `incidents.view`."""
-    path = await service.snapshot_file(session, incident_id)
+    path = await service.snapshot_file(session, incident_id, principal)
     body = await asyncio.to_thread(path.read_bytes)
     return Response(body, media_type=IMAGE_TYPE, headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.get("/{incident_id}/strip", response_model=Envelope[list[StripPictureOut]])
-async def strip(incident_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
+async def strip(incident_id: uuid.UUID, principal: View, session: Db) -> JSONResponse:
     """The pictures over the waiting time, start to alert (A-11). Empty for older alerts."""
-    rows = await service.strip(session, incident_id)
+    rows = await service.strip(session, incident_id, principal)
     return ok([StripPictureOut.model_validate(r) for r in rows])
 
 
@@ -91,10 +93,10 @@ async def strip(incident_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
     responses={200: {"content": {IMAGE_TYPE: {"schema": {"type": "string", "format": "binary"}}}}},
 )
 async def strip_picture(
-    incident_id: uuid.UUID, position: Annotated[int, Path(ge=0)], _: View, session: Db
+    incident_id: uuid.UUID, position: Annotated[int, Path(ge=0)], principal: View, session: Db
 ) -> Response:
     """One blurred strip picture. Needs login and `incidents.view`."""
-    path = await service.strip_file(session, incident_id, position)
+    path = await service.strip_file(session, incident_id, position, principal)
     body = await asyncio.to_thread(path.read_bytes)
     return Response(body, media_type=IMAGE_TYPE, headers={"Cache-Control": "private, max-age=3600"})
 

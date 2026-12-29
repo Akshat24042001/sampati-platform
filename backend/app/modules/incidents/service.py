@@ -18,7 +18,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.errors import ConflictError, NotFoundError
 from backend.app.core.paging import PageParams
-from backend.app.modules.access.service import Principal
+from backend.app.modules.access import reach
+from backend.app.modules.access.principal import Principal
 from backend.app.modules.incidents import repository
 from backend.app.modules.incidents.models import Incident, IncidentMedia
 from backend.app.modules.incidents.repository import IncidentFilter
@@ -63,11 +64,19 @@ async def _matching(
     return frozenset(zone_keys), frozenset(rule_keys)
 
 
-async def get_incident(session: AsyncSession, incident_id: uuid.UUID) -> Incident:
+async def get_incident(
+    session: AsyncSession, incident_id: uuid.UUID, who: Principal | None = None
+) -> Incident:
+    """`who` is the person asking. None is Sampati itself, which sees everything."""
     incident = await repository.get(session, await _site(session), incident_id)
-    if incident is None:
+    if incident is None or not await _reaches(session, who, incident):
         raise NotFoundError(NOT_FOUND_MESSAGE)
     return incident
+
+
+async def _reaches(session: AsyncSession, who: Principal | None, incident: Incident) -> bool:
+    seen = await reach.subjects(session, who) if who else None
+    return seen is None or incident.subject_id in seen
 
 
 def media_dir() -> Path:
@@ -85,21 +94,25 @@ def _inside_media(stored: str | None) -> Path:
     return path
 
 
-async def snapshot_file(session: AsyncSession, incident_id: uuid.UUID) -> Path:
+async def snapshot_file(session: AsyncSession, incident_id: uuid.UUID, who: Principal | None = None) -> Path:
     """The blurred snapshot file. Only files inside the media folder are ever served."""
-    incident = await get_incident(session, incident_id)
+    incident = await get_incident(session, incident_id, who)
     return _inside_media(await repository.snapshot_path(session, incident.id))
 
 
-async def strip(session: AsyncSession, incident_id: uuid.UUID) -> Sequence[IncidentMedia]:
+async def strip(
+    session: AsyncSession, incident_id: uuid.UUID, who: Principal | None = None
+) -> Sequence[IncidentMedia]:
     """The picture strip of the incident (A-11), in order. Empty when it has none."""
-    incident = await get_incident(session, incident_id)
+    incident = await get_incident(session, incident_id, who)
     return await repository.strip_media(session, incident.id)
 
 
-async def strip_file(session: AsyncSession, incident_id: uuid.UUID, position: int) -> Path:
+async def strip_file(
+    session: AsyncSession, incident_id: uuid.UUID, position: int, who: Principal | None = None
+) -> Path:
     """One blurred strip picture. Only files inside the media folder are ever served."""
-    found = {m.position: m.path for m in await strip(session, incident_id)}
+    found = {m.position: m.path for m in await strip(session, incident_id, who)}
     return _inside_media(found.get(position))
 
 
@@ -129,7 +142,7 @@ async def _change(
     """Lock, check, change and audit one incident. A repeated idempotency key changes nothing."""
     site_id = await _site(session)
     incident = await repository.get(session, site_id, incident_id, lock=True)
-    if incident is None:
+    if incident is None or not await _reaches(session, principal, incident):
         raise NotFoundError(NOT_FOUND_MESSAGE)
     if idempotency_key and await audit.has_idempotency_key(
         session,

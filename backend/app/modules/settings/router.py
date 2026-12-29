@@ -14,8 +14,8 @@ from backend.app.core.deps import db_session
 from backend.app.core.responses import Envelope, ok
 from backend.app.core.setting_def import Level, SettingDef, Value
 from backend.app.modules.access.deps import Principal, require_permission
-from backend.app.modules.access.permissions import OWNER, SETTINGS_EDIT, SETTINGS_VIEW
-from backend.app.modules.settings import labels, service
+from backend.app.modules.access.permissions import SETTINGS_EDIT, SETTINGS_VIEW
+from backend.app.modules.settings import client, labels, service
 from backend.app.modules.settings.schemas import EmptyOut, LanguageOut, SettingOut, SettingSet
 from backend.app.modules.settings.service import Actor, Scope
 
@@ -27,7 +27,7 @@ Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
 def _actor(principal: Principal) -> Actor:
-    return Actor(principal.user_id, principal.username, principal.role == OWNER)
+    return Actor(principal.user_id, principal.username, principal.is_owner)
 
 
 async def _language(session: AsyncSession) -> str:
@@ -56,7 +56,7 @@ def _out(defn: SettingDef, value: Value | None, source: str, language: str) -> S
 
 @router.get("", response_model=Envelope[list[SettingOut]])
 async def list_settings(
-    _: View,
+    principal: View,
     session: Db,
     camera_id: uuid.UUID | None = None,
     zone_id: uuid.UUID | None = None,
@@ -65,7 +65,14 @@ async def list_settings(
     site_id = await service.require_site(session)
     rows = await service.effective_all(session, site_id, Scope(camera_id, zone_id, rule_id))
     language = await _language(session)
-    return ok([_out(d, v, s, language) for d, v, s in rows])
+    keys = client.keys_for(principal)
+    return ok(
+        [
+            _out(d, v, s, language)
+            for d, v, s in rows
+            if d.key not in client.BUTTON_KEYS and (keys is None or d.key in keys)
+        ]
+    )
 
 
 @router.get("/public/language", response_model=Envelope[LanguageOut])
@@ -77,12 +84,13 @@ async def site_language(session: Db) -> JSONResponse:
 @router.get("/{key}", response_model=Envelope[SettingOut])
 async def get_setting(
     key: str,
-    _: View,
+    principal: View,
     session: Db,
     camera_id: uuid.UUID | None = None,
     zone_id: uuid.UUID | None = None,
     rule_id: uuid.UUID | None = None,
 ) -> JSONResponse:
+    client.check(principal, key, for_zone=True)
     site_id = await service.require_site(session)
     value, source = await service.effective(session, site_id, key, camera_id, zone_id, rule_id)
     defn = registry.REGISTRY[key]
@@ -91,6 +99,7 @@ async def get_setting(
 
 @router.put("/{key}", response_model=Envelope[EmptyOut])
 async def put_setting(key: str, body: SettingSet, principal: Edit, session: Db) -> JSONResponse:
+    client.check(principal, key, for_zone=body.level == "zone")
     await service.set_value(
         session, _actor(principal), key, body.level, body.target_id, body.value, body.reason
     )
@@ -106,5 +115,6 @@ async def delete_setting(
     target_id: uuid.UUID | None = None,
     reason: str | None = None,
 ) -> JSONResponse:
+    client.check(principal, key, for_zone=level == "zone")
     await service.reset_value(session, _actor(principal), key, level, target_id, reason)
     return ok({})

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from contracts.rules import RuleDef
+from contracts.rules import Compare, RuleDef
 from contracts.vision import ZoneState
 from vision.measures.base import MeasureInput, register
 
@@ -17,6 +17,9 @@ class PeopleInZone:
         zc = inp.zone_counts.get(subject_id)
         if zc is None or zc.count is None or zc.state == ZoneState.UNKNOWN:
             return None
+        fresh = inp.fresh_counts.get(subject_id)
+        if rule.compare in (Compare.GT, Compare.GTE) and fresh is not None:
+            return float(max(zc.count, fresh))
         return float(zc.count)
 
 

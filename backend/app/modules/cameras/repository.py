@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.modules.cameras.models import Camera
@@ -37,6 +37,10 @@ async def list_all(session: AsyncSession, site_id: uuid.UUID) -> Sequence[Camera
             select(Camera).where(Camera.site_id == site_id, Camera.deleted_at.is_(None)).order_by(Camera.name)
         )
     ).all()
+
+
+async def count(session: AsyncSession) -> int:
+    return int(await session.scalar(select(func.count(Camera.id)).where(Camera.deleted_at.is_(None))) or 0)
 
 
 async def name_of(session: AsyncSession, camera_id: uuid.UUID) -> str | None:

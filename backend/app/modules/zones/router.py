@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.deps import db_session
 from backend.app.core.responses import Envelope, ok
+from backend.app.modules.access import reach
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import CAMERAS_VIEW, ZONES_MANAGE
 from backend.app.modules.settings import service as settings_service
@@ -31,7 +32,8 @@ async def _out(session: AsyncSession, site_id: uuid.UUID, row: Zone) -> ZoneOut:
 
 
 @router.get("", response_model=Envelope[ZonesOut])
-async def list_zones(camera_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
+async def list_zones(camera_id: uuid.UUID, principal: View, session: Db) -> JSONResponse:
+    reach.check_camera(principal, camera_id)
     site_id = await settings_service.require_site(session)
     version, zones = await service.view(session, site_id, camera_id)
     found = await service.kinds_of(session, site_id, zones)
@@ -45,7 +47,8 @@ async def list_zones(camera_id: uuid.UUID, _: View, session: Db) -> JSONResponse
 
 
 @router.get("/feet", response_model=Envelope[FeetOut])
-async def recent_feet(camera_id: uuid.UUID, _: View, session: Db) -> JSONResponse:
+async def recent_feet(camera_id: uuid.UUID, principal: View, session: Db) -> JSONResponse:
+    reach.check_camera(principal, camera_id)
     rows = await service.feet(session, await settings_service.require_site(session), camera_id)
     return ok(FeetOut(points=[Point(x=min(max(r.x, 0.0), 1.0), y=min(max(r.y, 0.0), 1.0)) for r in rows]))
 

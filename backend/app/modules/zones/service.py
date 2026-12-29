@@ -44,6 +44,16 @@ async def visible_for_version(session: AsyncSession, site_id: uuid.UUID, version
     return [row for row in rows if found[row.zone_key] != IGNORE_KIND]
 
 
+async def keys_within(
+    session: AsyncSession, site_id: uuid.UUID, allowed: frozenset[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """Zones, in any version, that only these cameras have ever watched."""
+    seen: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for zone_key, camera_id in await repository.links(session, site_id):
+        seen.setdefault(zone_key, set()).add(camera_id)
+    return frozenset(key for key, watching in seen.items() if watching <= allowed)
+
+
 async def camera_ids(session: AsyncSession, zone_id: uuid.UUID) -> Sequence[uuid.UUID]:
     return await repository.camera_ids(session, zone_id)
 

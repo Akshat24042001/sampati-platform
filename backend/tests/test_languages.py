@@ -18,21 +18,14 @@ ROOT = Path(__file__).resolve().parents[2]
 SCREEN = ROOT / "frontend" / "src" / "lang"
 LANGUAGES = registry.REGISTRY["look.language"].choices
 AT = datetime(2026, 12, 25, 9, 0, tzinfo=UTC)
-# Keys every language must have on screen; other screens fall back to English for now.
-EVERYDAY = (
-    "app",
-    "nav",
-    "login",
-    "common",
-    "errors",
-    "alerts",
-    "sheet",
-    "live",
-    "incidents",
-    "today",
-    "language",
-    "aidOnly",
-)
+OTHERS = [c for c in LANGUAGES if c != "en"]
+LETTERS = {
+    "hi": "\u0900-\u097f", "mr": "\u0900-\u097f", "bn": "\u0980-\u09ff", "as": "\u0980-\u09ff",
+    "pa": "\u0a00-\u0a7f", "gu": "\u0a80-\u0aff", "or": "\u0b00-\u0b7f", "ta": "\u0b80-\u0bff",
+    "te": "\u0c00-\u0c7f", "kn": "\u0c80-\u0cff", "ml": "\u0d00-\u0d7f",
+}  # fmt: skip
+# Product names, codes and units that stay in English letters in some languages.
+SAME_AS_ENGLISH_LIMIT = 20
 
 
 def _flat(node: dict[str, object], prefix: str = "") -> dict[str, str]:
@@ -53,16 +46,45 @@ def _load(folder: Path, code: str) -> dict[str, str]:
     return _flat(json.loads((folder / f"{code}.json").read_text(encoding="utf-8")))
 
 
-@pytest.mark.parametrize("code", [c for c in LANGUAGES if c != "en"])
-def test_screen_text_covers_the_everyday_screens(code: str) -> None:
-    english, other = _load(SCREEN, "en"), _load(SCREEN, code)
-    wanted = {k for k in english if k.split(".")[0] in EVERYDAY}
-    assert set(other) >= wanted and set(other) <= set(english)
+def _all_text(code: str) -> dict[str, str]:
+    """Everything a person can read in this language: screens, alerts, settings and server messages."""
+    out = {f"screen {k}": v for k, v in _load(SCREEN, code).items()}
+    out |= {f"alert {k}": v for k, v in _load(messages.LANG_DIR, code).items()}
+    out |= {f"setting {k}": v for k, v in _load(labels.LANG_DIR, code).items()}
+    server = SCREEN / f"server-{code}.json"
+    return out | ({f"server {k}": v for k, v in _load_flat_file(server).items()} if server.is_file() else {})
+
+
+@pytest.mark.parametrize("code", OTHERS)
+def test_screens_and_settings_are_complete_with_the_same_holes(code: str) -> None:
+    for folder in (SCREEN, labels.LANG_DIR):
+        english, other = _load(folder, "en"), _load(folder, code)
+        assert set(other) == set(english)
+        for key, text in other.items():
+            assert _holes(text) == _holes(english[key]), key
+
+
+@pytest.mark.parametrize("code", OTHERS)
+def test_text_is_in_its_own_script(code: str) -> None:
+    english, other = _all_text("en"), _all_text(code)
+    same = [k for k, v in other.items() if v == english.get(k)]
+    assert len(same) <= SAME_AS_ENGLISH_LIMIT, same
     for key, text in other.items():
-        assert _holes(text) == _holes(english[key]), key
+        stray = re.sub(f"[{LETTERS[code]}\u0964\u0965]", "", text)
+        assert not re.search(r"[\u0900-\u0dff]", stray), key
 
 
-@pytest.mark.parametrize("code", [c for c in LANGUAGES if c != "en"])
+@pytest.mark.parametrize("code", OTHERS)
+def test_the_name_is_written_in_the_language(code: str) -> None:
+    text = _all_text(code)
+    name = text["screen app.name"]
+    assert re.fullmatch(f"[{LETTERS[code]}]+", name)
+    assert [k for k, v in text.items() if "Sampati" in v] == []
+    named = [k for k, v in _all_text("en").items() if "Sampati" in v]
+    assert [k for k in named if name not in text[k]] == []
+
+
+@pytest.mark.parametrize("code", OTHERS)
 def test_alert_text_is_complete_with_the_same_holes(code: str) -> None:
     english, other = _load(messages.LANG_DIR, "en"), _load(messages.LANG_DIR, code)
     assert set(other) == set(english)
@@ -94,6 +116,9 @@ def test_every_alert_message_builds(code: str) -> None:
             )
             built.append(messages.opened_text(facts, "Asia/Kolkata", "http://x", code))
             built.append(messages.closed_text(facts, code))
+    blocked = messages.Facts("high", "Gate rule", "Gate", "camera_health", "lt", 1, 0, AT, blocked_percent=45)
+    assert "45" in messages.meaning(blocked, code)
+    built.append(messages.meaning(blocked, code))
     away = messages.Away(AT, AT + timedelta(hours=2), 600, 1)
     built.append(messages.away_text([facts] * 20, away, "Asia/Kolkata", "http://x", code))
     built.append(messages.summary_text([(messages.headline(facts, code), 2)], 90, "http://x", code))
@@ -110,16 +135,12 @@ def test_screens_offer_the_same_languages_as_the_settings() -> None:
     assert tuple(re.findall(r'\{ code: "(\w+)"', source)) == LANGUAGES
 
 
-@pytest.mark.parametrize("code", ["hi", "gu"])
-def test_hindi_and_gujarati_cover_every_screen_and_setting(code: str) -> None:
-    assert set(_load(SCREEN, code)) == set(_load(SCREEN, "en"))
-    assert set(labels.load(code)) == set(labels.load())
-    assert all(labels.load(code)[key] != text for key, text in labels.load().items())
-
-
 def test_server_messages_keep_their_values() -> None:
-    for code in ("hi", "gu"):
-        for english, own in _load_flat_file(SCREEN / f"server-{code}.json").items():
+    known = set(_load_flat_file(SCREEN / "server-hi.json"))
+    for code in OTHERS:
+        table = _load_flat_file(SCREEN / f"server-{code}.json")
+        assert set(table) == known, code
+        for english, own in table.items():
             assert _holes(english) == _holes(own), english
 
 
@@ -138,15 +159,11 @@ def _vision_failures() -> set[str]:
     return found
 
 
-@pytest.mark.parametrize("code", ["hi", "gu"])
+@pytest.mark.parametrize("code", OTHERS)
 def test_vision_failures_are_translated(code: str) -> None:
     failures = _vision_failures()
     assert len(failures) >= 10
     assert failures <= set(_load_flat_file(SCREEN / f"server-{code}.json"))
-
-
-def test_a_language_without_settings_text_reads_in_english() -> None:
-    assert labels.load("ta") == labels.load()
 
 
 def _load_flat_file(path: Path) -> dict[str, str]:

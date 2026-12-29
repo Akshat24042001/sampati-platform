@@ -8,6 +8,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from fastapi import status
@@ -17,6 +18,7 @@ from backend.app.core import registry
 from backend.app.core.errors import AppError, NotFoundError
 from backend.app.core.setting_def import LEVELS_STRONGEST_FIRST, Level, SettingDef, Value
 from backend.app.modules.cameras import service as cameras
+from backend.app.modules.features import accounts
 from backend.app.modules.logs import service as audit
 from backend.app.modules.rules import service as rules
 from backend.app.modules.settings import repository
@@ -27,6 +29,8 @@ UNPROCESSABLE = status.HTTP_422_UNPROCESSABLE_CONTENT
 SETTING_ENTITY = "setting"
 NO_SITE_MESSAGE = "No site has been set up yet."
 OWNER_ONLY_MESSAGE = "Only the Owner can change this value."
+WHATSAPP_KEY = "alert.whatsapp_enabled"
+WHATSAPP_MESSAGE = "WhatsApp is not set up yet. Contact Aivaura."
 REASON_MESSAGE = "This is a risky value. Please give a reason."
 
 
@@ -106,6 +110,12 @@ async def site_value(session: AsyncSession, key: str) -> Value:
     return value
 
 
+async def changed_at(session: AsyncSession, site_id: uuid.UUID, key: str) -> datetime | None:
+    """When a person last set this value for the site. None when it is still the default."""
+    row = await repository.get_exact(session, site_id, key, "site", None)
+    return row.updated_at if row else None
+
+
 async def _check_target(
     session: AsyncSession, site_id: uuid.UUID, level: Level, target_id: uuid.UUID | None
 ) -> None:
@@ -151,6 +161,8 @@ async def set_value(
         clean = registry.check_value(defn, value)
     except ValueError as exc:
         raise AppError(str(exc), UNPROCESSABLE) from exc
+    if key == WHATSAPP_KEY and clean is True and (await accounts.settings_now(session)).whatsapp_missing():
+        raise AppError(WHATSAPP_MESSAGE, status.HTTP_409_CONFLICT)
     site_id = await require_site(session)
     await _check_target(session, site_id, level, target_id)
     row = await repository.get_exact(session, site_id, key, level, target_id)

@@ -16,17 +16,24 @@ from typing import Any
 from sqlalchemy import MetaData, Table, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from contracts import features as signed
 from contracts.rules import RuleDef
 from contracts.vision import Point, ZoneDef, read_kind
 from vision.catchup.plan import CatchupConfig
 from vision.detect.person_filter import PersonLimits
+from vision.health.blocked import SHARES, BlockedConfig
 from vision.health.checker import HealthConfig
 from vision.measures.still_watch import StillConfig
 from vision.rules.defaults import fill_limits
 from vision.strip import DEFAULT_STRIP_FRAMES, DEFAULT_STRIP_WIDTH, StripConfig
+from vision.track.bytetrack import TrackConfig
 from vision.zones.limits import apply_rule_limits
 
 log = logging.getLogger(__name__)
+
+SWITCHED = frozenset({"ppe", "blocked", "ai_look"})  # features the camera program itself runs (D68)
+LISTS_TRIED = 20
+PPE_MEASURE = "people_missing_ppe"
 
 # Product defaults, copied from docs/SETTINGS.md (the backend registry holds the same numbers).
 DEFAULT_CHECKS_PER_SECOND = 2.0  # camera.checks_per_second
@@ -60,6 +67,14 @@ KEY_POLL = "vision.config_poll_seconds"
 KEY_STILL_WINDOW = "still.window_seconds"
 KEY_STILL_LIMIT = "still.move_limit"
 KEY_KEEP_LOST = "track.keep_lost_seconds"
+KEY_START = "track.start_confidence"
+KEY_OVERLAP = "track.match_overlap"
+KEY_BLOCKED = "health.blocked_enabled"
+KEY_BLOCKED_AMOUNT = "health.blocked_amount"
+KEY_BLOCKED_SECONDS = "health.blocked_seconds"
+KEY_LEARN_VIEW = "health.learn_view_from"
+DEFAULT_BLOCKED_AMOUNT = "medium"
+KEY_ZONE_CHECKS = "zone.min_checks_per_second"
 DEFAULT_STILL_WINDOW = 4.0  # still.window_seconds
 DEFAULT_STILL_LIMIT = 0.05  # still.move_limit
 DEFAULT_KEEP_LOST = 2.0  # track.keep_lost_seconds
@@ -95,6 +110,10 @@ CATCHUP_KEYS = {
     "recovery.margin_seconds": "margin_seconds",
 }
 SETTING_KEYS = (
+    KEY_BLOCKED,
+    KEY_BLOCKED_AMOUNT,
+    KEY_BLOCKED_SECONDS,
+    KEY_LEARN_VIEW,
     KEY_CHECKS,
     KEY_QUALITY,
     KEY_WIDTH,
@@ -115,6 +134,9 @@ SETTING_KEYS = (
     KEY_STILL_WINDOW,
     KEY_STILL_LIMIT,
     KEY_KEEP_LOST,
+    KEY_START,
+    KEY_OVERLAP,
+    KEY_ZONE_CHECKS,
     KEY_COOLDOWN,
     KEY_CLEAR_AFTER,
     KEY_STRIP_FRAMES,
@@ -131,6 +153,8 @@ SETUP_TABLES = (
     "rules",
     "setting_values",
     "permits",
+    "provider_accounts",
+    "site_feature_sets",
 )
 PUBLISHED = "published"
 DEFAULT_TIMEZONE = "Asia/Kolkata"  # sites.timezone default; rule windows are read in it (D42)
@@ -188,6 +212,8 @@ class CameraSetup:
     host: str | None = None  # finds the camera's channel on the recorder (D53)
     stream_path: str | None = None
     people: PersonLimits = field(default_factory=PersonLimits)
+    track: TrackConfig = field(default_factory=TrackConfig)
+    blocked: BlockedConfig = field(default_factory=BlockedConfig)
 
 
 @dataclass(frozen=True)
@@ -228,12 +254,40 @@ def still_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> StillC
     )
 
 
+def blocked_config(settings: Sequence[SettingRow], camera_id: uuid.UUID, given: bool) -> BlockedConfig:
+    """`given` is whether the site has this feature at all (D68)."""
+    base = BlockedConfig()
+    amount = str(pick_setting(settings, KEY_BLOCKED_AMOUNT, DEFAULT_BLOCKED_AMOUNT, camera_id))
+    return BlockedConfig(
+        enabled=given and bool(pick_setting(settings, KEY_BLOCKED, base.enabled, camera_id)),
+        share=SHARES.get(amount, base.share),
+        seconds=float(pick_setting(settings, KEY_BLOCKED_SECONDS, base.seconds, camera_id)),
+        learn_from=int(pick_setting(settings, KEY_LEARN_VIEW, base.learn_from, camera_id)),
+    )
+
+
 def person_limits(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> PersonLimits:
     base = PersonLimits()
     return PersonLimits(
         min_confidence=float(pick_setting(settings, KEY_MIN_CONFIDENCE, base.min_confidence, camera_id)),
         min_height=float(pick_setting(settings, KEY_MIN_HEIGHT, base.min_height, camera_id)),
     )
+
+
+def track_config(settings: Sequence[SettingRow], camera_id: uuid.UUID) -> TrackConfig:
+    base = TrackConfig()
+    return TrackConfig(
+        start_confidence=float(pick_setting(settings, KEY_START, base.start_confidence, camera_id)),
+        match_overlap=float(pick_setting(settings, KEY_OVERLAP, base.match_overlap, camera_id)),
+        keep_lost_seconds=float(pick_setting(settings, KEY_KEEP_LOST, base.keep_lost_seconds, camera_id)),
+    )
+
+
+def checks_for(settings: Sequence[SettingRow], camera_id: uuid.UUID, zone_keys: Sequence[uuid.UUID]) -> float:
+    """The camera's own checks per second, or more when one of its zones asks for more."""
+    own = float(pick_setting(settings, KEY_CHECKS, DEFAULT_CHECKS_PER_SECOND, camera_id))
+    asked = [float(pick_setting(settings, KEY_ZONE_CHECKS, 0.0, zone_id=key)) for key in zone_keys]
+    return max([own, *asked])
 
 
 def zone_def(row: Any, camera_ids: Sequence[uuid.UUID]) -> ZoneDef:
@@ -299,7 +353,8 @@ class SetupReader:
     async def settings_stamp(self, site_id: uuid.UUID) -> tuple[int, str]:
         """How many vision settings are stored and when the newest changed (a cheap look, for the poll).
 
-        A save changes the time; a reset to the default removes a row, so the count changes.
+        A save changes the time; a reset to the default removes a row, so the count changes. The site's
+        features are in it too, so switching one on or off is picked up the same way.
         """
         sv = self._tables["setting_values"]
         query = select(func.count(), func.max(sv.c.updated_at)).where(
@@ -307,7 +362,8 @@ class SetupReader:
         )
         async with self._engine.connect() as conn:
             row = (await conn.execute(query)).one()
-        return int(row[0]), str(row[1])
+            given = await self.features(conn, site_id)
+        return int(row[0]), f"{row[1]} {sorted(given)}"
 
     async def site_timezone(self, site_id: uuid.UUID) -> str:
         sites = self._tables["sites"]
@@ -351,7 +407,21 @@ class SetupReader:
             rows = (
                 await conn.execute(select(rules.c.body).where(rules.c.config_version_id == version.id))
             ).all()
-        return int(version.number), [RuleDef.model_validate(r.body) for r in rows]
+            kit = "ppe" in await self.features(conn, site_id)
+        found = [RuleDef.model_validate(r.body) for r in rows]
+        return int(version.number), [r for r in found if kit or r.measure != PPE_MEASURE]
+
+    async def features(self, conn: Any, site_id: uuid.UUID) -> frozenset[str]:
+        """The switchable features this site has (D68). Without Aivaura's login on the PC, all of them."""
+        login, lists = self._tables["provider_accounts"], self._tables["site_feature_sets"]
+        public_key = await conn.scalar(select(login.c.public_key).limit(1))
+        if public_key is None:
+            return SWITCHED
+        query = select(lists.c.number, lists.c.body, lists.c.signature).order_by(lists.c.number.desc())
+        rows = [(r.number, r.body, r.signature) for r in await conn.execute(query.limit(LISTS_TRIED))]
+        good = signed.newest(public_key, rows, str(site_id))
+        today = datetime.now().date()
+        return frozenset(name for name in SWITCHED if signed.has(good, name, today))
 
     async def _settings(self, conn: Any, site_id: uuid.UUID) -> list[SettingRow]:
         sv = self._tables["setting_values"]
@@ -381,9 +451,12 @@ class SetupReader:
             ).all()
             links = (await conn.execute(select(zc.c.zone_id, zc.c.camera_id))).all()
             settings = await self._settings(conn, site_id)
+            given = await self.features(conn, site_id)
         loaded = await self.load_rules(site_id)
         assert loaded is not None
-        setup = build_setup(site_id, int(version.number), cam_rows, zone_rows, links, settings, loaded[1])
+        setup = build_setup(
+            site_id, int(version.number), cam_rows, zone_rows, links, settings, loaded[1], given
+        )
         return replace(setup, timezone=await self.site_timezone(site_id))
 
 
@@ -395,8 +468,11 @@ def build_setup(
     links: Sequence[Any],
     settings: Sequence[SettingRow],
     rules: list[RuleDef],
+    given: frozenset[str] = SWITCHED,
 ) -> Setup:
     """Pure: rows in, `Setup` out."""
+    keys = {row.id: row.zone_key for row in zone_rows}
+    on_camera = [(keys[link.zone_id], link.camera_id) for link in links if link.zone_id in keys]
     cameras = [
         CameraSetup(
             camera_id=c.id,
@@ -404,7 +480,7 @@ def build_setup(
             source_kind=c.source_kind,
             file_path=c.file_path,
             created_at=c.created_at,
-            checks_per_second=float(pick_setting(settings, KEY_CHECKS, DEFAULT_CHECKS_PER_SECOND, c.id)),
+            checks_per_second=checks_for(settings, c.id, [k for k, cam in on_camera if cam == c.id]),
             model=str(pick_setting(settings, KEY_MODEL, DEFAULT_MODEL, c.id)),
             head_blur=bool(pick_setting(settings, KEY_HEAD_BLUR, DEFAULT_HEAD_BLUR, c.id)),
             health=health_config(settings, c.id),
@@ -427,6 +503,8 @@ def build_setup(
             host=getattr(c, "host", None),
             stream_path=getattr(c, "sub_path", None),
             people=person_limits(settings, c.id),
+            track=track_config(settings, c.id),
+            blocked=blocked_config(settings, c.id, "blocked" in given),
         )
         for c in cam_rows
     ]

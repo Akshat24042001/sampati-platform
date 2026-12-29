@@ -39,6 +39,8 @@ class AlertFilter:
     end: datetime
     zone_key: uuid.UUID | None = None
     severity: str | None = None
+    # Zones and cameras this person may see (D69). None means all.
+    subjects: frozenset[uuid.UUID] | None = None
 
 
 def _where(f: AlertFilter) -> list[ColumnElement[bool]]:
@@ -46,6 +48,8 @@ def _where(f: AlertFilter) -> list[ColumnElement[bool]]:
     out = [t.site_id == f.site_id, t.opened_at >= f.start, t.opened_at < f.end]
     if f.zone_key is not None:
         out.append(t.subject_id == f.zone_key)
+    if f.subjects is not None:
+        out.append(t.subject_id.in_(f.subjects))
     if f.severity is not None:
         out.append(t.severity == f.severity)
     return out

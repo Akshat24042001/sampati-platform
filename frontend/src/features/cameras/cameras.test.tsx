@@ -4,6 +4,7 @@ import { AddressStep } from "./address-step";
 import { CameraList, EnableConfirm } from "./camera-list";
 import { Stepper } from "./camera-wizard";
 import { addressComplete, emptyForm, formOf, testRequest, updateBody, withPaths } from "./form";
+import { viewChanged } from "./health";
 import { FoundList } from "./find-cameras";
 import { PrivacyStep } from "./privacy-step";
 import { runTest, switchCamera } from "./queries";
@@ -183,6 +184,16 @@ describe("camera list", () => {
     expect(html).not.toContain("Edit");
     expect(html).not.toContain('role="switch"');
   });
+  it("offers the new normal view only on a camera whose view changed", () => {
+    const html = (onNormalView?: () => void) => renderToStaticMarkup(
+      <CameraList status="ready" cameras={[camera(), camera({ id: "c2", name: "Dock" })]} changedIds={["c2"]} onNormalView={onNormalView} canEdit={false} confirmingId={null} failed={false}
+        onAdd={noop} onEdit={noop} onSwitchOff={noop} onAskOn={noop} onConfirmOn={noop} onCancelOn={noop} onRetry={noop} />,
+    );
+    expect(html(noop).match(/This is the new normal view/g)).toHaveLength(1);
+    expect(html()).not.toContain("This is the new normal view");
+    const status = (reason: string | null) => ({ camera_id: "c2", name: "Dock", status: "cannot_see" as const, reason, since: null, drops: 0 });
+    expect(["blocked", "moved", "no_frames", null].map((r) => viewChanged(status(r)))).toEqual([true, true, false, false]);
+  });
   it("asks for the privacy tick before switching on", () => {
     // The confirm opens in a side panel, so the table itself stays as it was.
     expect(list("ready", [camera()], true, "c1")).toContain('aria-label="Camera Gate on"');
@@ -197,7 +208,7 @@ describe("calls", () => {
   beforeEach(() => {
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
-    useAuth.getState().setSession({ id: "u", username: "a", role: "admin", permissions: [] }, "tok");
+    useAuth.getState().setSession({ id: "u", username: "a", role: "admin", permissions: [], features: {}, technical: true }, "tok");
   });
   afterEach(() => vi.unstubAllGlobals());
   const reply = (data: unknown) => new Response(JSON.stringify({ data, error: null }), { status: HTTP_OK });
