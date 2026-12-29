@@ -20,7 +20,7 @@ For the website, section 3 is a suggested menu and page list built only from sec
 | **People** (Owner and Admin) | Add a person, set their role, choose which features and cameras they get, set a new password, switch them off or on. Nobody can switch themself off, only an Owner can change an Owner, and there is always one Owner. |
 | **Change log** (Owner and Admin) | Who did what and when, in plain words, filtered by person, type and dates. Open an entry to see the values before and after. Passwords, tokens and camera addresses are never shown. |
 | **Settings** | Every adjustable value in one searchable place (checks per second, alert limits, Telegram and WhatsApp, kit check timing), with the default shown and a reason recorded for each change. |
-| **Aivaura** (only us, `/aivaura/`) | Which features this client has, camera and user limits, end date, Telegram, WhatsApp and Claude details, AI cost. The client cannot see it. |
+| **Aivaura** (only us, `/aivaura/`) | Use case library with private prices, which use cases this client has and on how many cameras, which pages they see, features, camera and user limits, end date, Telegram, WhatsApp and Claude details, AI cost. The client cannot see it. |
 
 ## 2. Under the hood (true for every screen)
 

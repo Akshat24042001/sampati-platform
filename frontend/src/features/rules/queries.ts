@@ -3,6 +3,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@/lib/api-types";
 import { api, type ApiResult } from "@/lib/api";
+import { ANY_RULE, type RuleChoices } from "./use-case";
 import type { RuleBody, Rule, RulesReply } from "./sentence";
 import { REFETCH_MS } from "@/features/today/queries";
 
@@ -55,6 +56,11 @@ export const restoreVersion = async (n: number, note: string): Promise<Version> 
   need(await api<Version>(`/versions/${n}/restore`, { method: "POST", body: { note } }));
 
 export const useRules = () => useQuery({ queryKey: RULES_KEY, queryFn: fetchRules });
+/** The use cases this site has. Until the answer is there nothing is held back: the server decides anyway. */
+export function useRuleChoices(enabled: boolean): RuleChoices {
+  const found = useQuery({ queryKey: ["rules", "use-cases"], queryFn: async () => need(await api<RuleChoices>("/rules/use-cases")), enabled });
+  return found.data ?? ANY_RULE;
+}
 export const useVersions = () => useQuery({ queryKey: VERSIONS_KEY, queryFn: fetchVersions });
 export const useChanges = (enabled = true) => useQuery({ queryKey: CHANGES_KEY, queryFn: fetchChanges, enabled });
 

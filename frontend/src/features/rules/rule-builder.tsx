@@ -13,6 +13,9 @@ import { AdvancedPart } from "./rule-advanced";
 import { TEMPLATE_ICONS } from "./rule-icon";
 import { PermitPart, WhenPart } from "./rule-when";
 import { applyTemplate, comparesFor, MEASURES, measureChange, PPE_MEASURE, problem, sentence, STILL_MEASURE, SEVERITIES, TEMPLATES, UNITS, type Compare, type RuleForm, type Severity, type TemplateId, type Unit, type ZoneMeasure } from "./sentence";
+import { TEXT } from "@/features/provider/texts";
+import { ANY_RULE, applyUseCase, changeZone, locksOf, mustPick, type RuleChoices } from "./use-case";
+import { UseCasePicker } from "./use-case-picker";
 
 export interface ZoneChoice {
   id: string;
@@ -26,6 +29,10 @@ interface Props {
   zones: ZoneChoice[];
   /** Safety kit items a rule may name (switched on only). */
   kitItems?: ZoneChoice[];
+  /** Use cases this site has (D73). */
+  choices?: RuleChoices;
+  /** The rule as it was opened, when it is an existing one. */
+  saved?: RuleForm | null;
   saving: boolean;
   /** Old unsaved changes are waiting, so saving is not possible yet. */
   blocked?: boolean;
@@ -41,7 +48,7 @@ interface Props {
 const NUMBER = "w-20 min-h-11 text-center font-semibold";
 
 /** "When [people in] [zone] is [fewer than] [1] for [3] minutes, alert with [high]" as dropdowns. */
-export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiting = false, error, defaults = limitDefaults(undefined), onChange, onSave, onDelete, onCancel }: Props) {
+export function RuleBuilder({ form, zones, kitItems = [], choices = ANY_RULE, saved = null, saving, blocked: waiting = false, error, defaults = limitDefaults(undefined), onChange, onSave, onDelete, onCancel }: Props) {
   const set = (patch: Partial<RuleForm>): void => onChange({ ...form, ...patch });
   const l = form.limits;
   const [picked, setPicked] = useState<TemplateId | null>(null);
@@ -57,6 +64,9 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
   const zoneName = zones.find((z) => z.id === form.zoneId)?.name ?? "";
   const blocked = problem(form);
   const kit = form.measure === PPE_MEASURE;
+  const locks = locksOf(form, saved, choices);
+  const picker = form.id === null && (choices.only_these || choices.use_cases.length > 0);
+  const free = !choices.only_these && (form.id === null || form.useCase === null);
   return (
     <form
       className="flex flex-col gap-3"
@@ -65,7 +75,9 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
         if (blocked === null && !saving && !waiting) onSave();
       }}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      {picker ? <UseCasePicker uses={choices.use_cases} picked={form.useCase} onPick={(use) => { setPicked(null); onChange(applyUseCase(form, use, zoneName)); }} /> : null}
+      {picker && free ? <p className="text-sm font-semibold">{TEXT.ownRule}</p> : null}
+      {free ? <div className="flex flex-wrap items-center gap-2">
         <span className="flex items-center gap-2 text-sm text-soft">
           {t("rules.templates")} <Info text={t("rules.templatesHelp")} />
         </span>
@@ -85,16 +97,19 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
             </button>
           );
         })}
-      </div>
+      </div> : null}
+      {mustPick(form, choices) ? <Button type="button" className="self-start" onClick={onCancel}>{t("rules.cancel")}</Button> : <>
       {picked !== null ? <p className="text-sm text-soft">{t(`rules.templateLine.${picked}`)}</p> : null}
       <p className="flex flex-wrap items-center gap-2 text-base">
         <span>{t("rules.when")}</span>
-        <Select aria-label={t("rules.measureLabel")} value={form.measure} onChange={(e) => set(measureChange(form, e.target.value as ZoneMeasure))}>
-          {MEASURES.map((m) => (
-            <option key={m} value={m}>{t(`rules.measure.${m}`)}</option>
-          ))}
-        </Select>
-        <Select aria-label={t("rules.zone")} value={form.zoneId} onChange={(e) => set({ zoneId: e.target.value })}>
+        {locks.meaning ? <span>{t(`rules.measure.${form.measure}`)}</span> : (
+          <Select aria-label={t("rules.measureLabel")} value={form.measure} onChange={(e) => set(measureChange(form, e.target.value as ZoneMeasure))}>
+            {MEASURES.map((m) => (
+              <option key={m} value={m}>{t(`rules.measure.${m}`)}</option>
+            ))}
+          </Select>
+        )}
+        <Select aria-label={t("rules.zone")} value={form.zoneId} onChange={(e) => set(changeZone(form, e.target.value, zones, choices))}>
           <option value="">{t("rules.pickZone")}</option>
           {zones.map((z) => (
             <option key={z.id} value={z.id}>{z.camera ? tf("rules.zoneOnCamera", { zone: z.name, camera: z.camera }) : z.name}</option>
@@ -105,12 +120,16 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
         ) : (
           <>
             <span>{t("rules.is")}</span>
-            <Select aria-label={t("rules.compareLabel")} value={form.compare} onChange={(e) => set({ compare: e.target.value as Compare })}>
-              {comparesFor(form.value).map((c) => (
-                <option key={c} value={c}>{t(`rules.compare.${c}`)}</option>
-              ))}
-            </Select>
-            <Input aria-label={t("rules.valueLabel")} inputMode="numeric" className={NUMBER} value={form.value} onChange={(e) => set({ value: e.target.value })} />
+            {locks.meaning ? <span>{t(`rules.compare.${form.compare}`)}</span> : (
+              <Select aria-label={t("rules.compareLabel")} value={form.compare} onChange={(e) => set({ compare: e.target.value as Compare })}>
+                {comparesFor(form.value).map((c) => (
+                  <option key={c} value={c}>{t(`rules.compare.${c}`)}</option>
+                ))}
+              </Select>
+            )}
+            {locks.value ? <span className="font-semibold">{form.value}</span> : (
+              <Input aria-label={t("rules.valueLabel")} inputMode="numeric" className={NUMBER} value={form.value} onChange={(e) => set({ value: e.target.value })} />
+            )}
             <span>{t(`rules.countFor.${form.measure}`)}</span>
           </>
         )}
@@ -146,6 +165,7 @@ export function RuleBuilder({ form, zones, kitItems = [], saving, blocked: waiti
         {form.id ? <Button type="button" disabled={saving || waiting} title={waiting ? t("versions.pendingFirst") : undefined} onClick={onDelete}>{t("rules.delete")}</Button> : null}
         <Button type="button" onClick={onCancel}>{t("rules.cancel")}</Button>
       </div>
+      </>}
     </form>
   );
 }

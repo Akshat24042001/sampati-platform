@@ -1022,6 +1022,98 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "ClientUseCase": {
+        "description": "What a client's Rules screen needs to start a rule.",
+        "properties": {
+          "cameras": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cameras"
+          },
+          "cameras_used": {
+            "default": 0,
+            "title": "Cameras Used",
+            "type": "integer"
+          },
+          "compare": {
+            "title": "Compare",
+            "type": "string"
+          },
+          "for_seconds": {
+            "title": "For Seconds",
+            "type": "integer"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "measure": {
+            "title": "Measure",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "permit": {
+            "enum": [
+              "any",
+              "without",
+              "with"
+            ],
+            "title": "Permit",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "value_open": {
+            "title": "Value Open",
+            "type": "boolean"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "help",
+          "measure",
+          "compare",
+          "value",
+          "value_open",
+          "for_seconds",
+          "severity",
+          "window",
+          "permit"
+        ],
+        "title": "ClientUseCase",
+        "type": "object"
+      },
       "CodesOut": {
         "description": "Shown once, when the codes are made.",
         "properties": {
@@ -1248,6 +1340,20 @@
         ],
         "title": "Compare",
         "type": "string"
+      },
+      "CreatedOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "CreatedOut",
+        "type": "object"
       },
       "DayOut": {
         "properties": {
@@ -1617,6 +1723,37 @@
           "error"
         ],
         "title": "Envelope[CollectionOut]",
+        "type": "object"
+      },
+      "Envelope_CreatedOut_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CreatedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "data",
+          "error"
+        ],
+        "title": "Envelope[CreatedOut]",
         "type": "object"
       },
       "Envelope_DetectionStatus_": {
@@ -2045,6 +2182,37 @@
           "error"
         ],
         "title": "Envelope[ProviderStateOut]",
+        "type": "object"
+      },
+      "Envelope_RuleChoicesOut_": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleChoicesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "data",
+          "error"
+        ],
+        "title": "Envelope[RuleChoicesOut]",
         "type": "object"
       },
       "Envelope_RuleOut_": {
@@ -2839,6 +3007,41 @@
         "title": "Envelope[list[StripPictureOut]]",
         "type": "object"
       },
+      "Envelope_list_UseCaseOut__": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/UseCaseOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "required": [
+          "data",
+          "error"
+        ],
+        "title": "Envelope[list[UseCaseOut]]",
+        "type": "object"
+      },
       "Envelope_list_UserRow__": {
         "properties": {
           "data": {
@@ -2976,6 +3179,20 @@
       },
       "FeaturesIn": {
         "properties": {
+          "hidden_tabs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden Tabs"
+          },
           "levels": {
             "additionalProperties": {
               "type": "string"
@@ -2996,6 +3213,32 @@
             "maxLength": 20,
             "title": "Plan",
             "type": "string"
+          },
+          "use_cases": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "maximum": 1000.0,
+                      "minimum": 1.0,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Cases"
           }
         },
         "required": [
@@ -4322,6 +4565,13 @@
             "title": "Features",
             "type": "array"
           },
+          "hidden_tabs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hidden Tabs",
+            "type": "array"
+          },
           "limits": {
             "$ref": "#/components/schemas/LimitsIO"
           },
@@ -4350,6 +4600,37 @@
             "title": "Secrets",
             "type": "array"
           },
+          "tabs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tabs",
+            "type": "array"
+          },
+          "use_cases": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Cases"
+          },
           "users_used": {
             "title": "Users Used",
             "type": "integer"
@@ -4363,7 +4644,10 @@
           "limits",
           "cameras_used",
           "users_used",
-          "secrets"
+          "secrets",
+          "use_cases",
+          "tabs",
+          "hidden_tabs"
         ],
         "title": "ProviderStateOut",
         "type": "object"
@@ -4384,6 +4668,28 @@
           }
         },
         "title": "PublishIn",
+        "type": "object"
+      },
+      "RuleChoicesOut": {
+        "description": "`only_these`: a new rule must be one of the use cases. False: any rule can be made.",
+        "properties": {
+          "only_these": {
+            "title": "Only These",
+            "type": "boolean"
+          },
+          "use_cases": {
+            "items": {
+              "$ref": "#/components/schemas/ClientUseCase"
+            },
+            "title": "Use Cases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "only_these",
+          "use_cases"
+        ],
+        "title": "RuleChoicesOut",
         "type": "object"
       },
       "RuleIn": {
@@ -4497,6 +4803,18 @@
               }
             ]
           },
+          "use_case_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Case Id"
+          },
           "value": {
             "maximum": 200.0,
             "minimum": 0.0,
@@ -4577,6 +4895,11 @@
             "title": "For Seconds",
             "type": "integer"
           },
+          "given": {
+            "default": true,
+            "title": "Given",
+            "type": "boolean"
+          },
           "items": {
             "items": {
               "type": "string"
@@ -4631,6 +4954,18 @@
                 "type": "null"
               }
             ]
+          },
+          "use_case_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use Case Id"
           },
           "value": {
             "title": "Value",
@@ -5256,6 +5591,300 @@
         "title": "TotalsOut",
         "type": "object"
       },
+      "UseCaseEdit": {
+        "description": "What can still be changed on a saved use case.",
+        "properties": {
+          "for_seconds": {
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "For Seconds",
+            "type": "integer"
+          },
+          "help": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Help",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "packs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Packs",
+            "type": "array"
+          },
+          "permit": {
+            "default": "any",
+            "enum": [
+              "any",
+              "without",
+              "with"
+            ],
+            "title": "Permit",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "retired": {
+            "default": false,
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "for_seconds",
+          "severity"
+        ],
+        "title": "UseCaseEdit",
+        "type": "object"
+      },
+      "UseCaseIn": {
+        "properties": {
+          "compare": {
+            "$ref": "#/components/schemas/Compare"
+          },
+          "for_seconds": {
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "For Seconds",
+            "type": "integer"
+          },
+          "help": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Help",
+            "type": "string"
+          },
+          "measure": {
+            "title": "Measure",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "packs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Packs",
+            "type": "array"
+          },
+          "permit": {
+            "default": "any",
+            "enum": [
+              "any",
+              "without",
+              "with"
+            ],
+            "title": "Permit",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "maximum": 1000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "retired": {
+            "default": false,
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "value": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Value",
+            "type": "number"
+          },
+          "value_open": {
+            "default": false,
+            "title": "Value Open",
+            "type": "boolean"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "for_seconds",
+          "severity",
+          "measure",
+          "compare",
+          "value"
+        ],
+        "title": "UseCaseIn",
+        "type": "object"
+      },
+      "UseCaseOut": {
+        "properties": {
+          "cameras": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cameras"
+          },
+          "cameras_used": {
+            "default": 0,
+            "title": "Cameras Used",
+            "type": "integer"
+          },
+          "compare": {
+            "title": "Compare",
+            "type": "string"
+          },
+          "for_seconds": {
+            "title": "For Seconds",
+            "type": "integer"
+          },
+          "help": {
+            "title": "Help",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "measure": {
+            "title": "Measure",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "packs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
+          "permit": {
+            "enum": [
+              "any",
+              "without",
+              "with"
+            ],
+            "title": "Permit",
+            "type": "string"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "retired": {
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          },
+          "value_open": {
+            "title": "Value Open",
+            "type": "boolean"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuleWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "help",
+          "measure",
+          "compare",
+          "value",
+          "value_open",
+          "for_seconds",
+          "severity",
+          "window",
+          "permit",
+          "packs",
+          "retired",
+          "price"
+        ],
+        "title": "UseCaseOut",
+        "type": "object"
+      },
       "UserAdd": {
         "properties": {
           "camera_ids": {
@@ -5391,6 +6020,13 @@
             },
             "title": "Features",
             "type": "object"
+          },
+          "hidden_tabs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hidden Tabs",
+            "type": "array"
           },
           "id": {
             "format": "uuid",
@@ -11187,6 +11823,309 @@
         ]
       }
     },
+    "/api/v1/provider/use-cases": {
+      "get": {
+        "operationId": "list_use_cases_api_v1_provider_use_cases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_UseCaseOut__"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "List Use Cases",
+        "tags": [
+          "provider"
+        ]
+      },
+      "post": {
+        "operationId": "add_use_case_api_v1_provider_use_cases_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseCaseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_CreatedOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "Add Use Case",
+        "tags": [
+          "provider"
+        ]
+      }
+    },
+    "/api/v1/provider/use-cases/{use_case_id}": {
+      "put": {
+        "operationId": "change_use_case_api_v1_provider_use_cases__use_case_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "use_case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Use Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UseCaseEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_EmptyOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "Change Use Case",
+        "tags": [
+          "provider"
+        ]
+      }
+    },
     "/api/v1/rules": {
       "get": {
         "operationId": "list_rules_api_v1_rules_get",
@@ -11464,6 +12403,98 @@
           }
         },
         "summary": "Editing Rules",
+        "tags": [
+          "rules"
+        ]
+      }
+    },
+    "/api/v1/rules/use-cases": {
+      "get": {
+        "description": "The use cases this site has, for a new rule (D73).",
+        "operationId": "rule_choices_api_v1_rules_use_cases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_RuleChoicesOut_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request was not accepted."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict with the current state."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The request has invalid values."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not available right now."
+          }
+        },
+        "summary": "Rule Choices",
         "tags": [
           "rules"
         ]

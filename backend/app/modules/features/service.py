@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Mapping
+from dataclasses import asdict, replace
 from datetime import date, datetime
 from typing import Any
 
@@ -17,7 +17,7 @@ from backend.app.modules.access.permissions import PROVIDER
 from backend.app.modules.features import catalog
 from backend.app.modules.features.catalog import Limits, SiteFeatures
 from backend.app.modules.features.models import ProviderAccount, SiteFeatureSet
-from contracts.features import newest
+from contracts.features import grants_of, newest
 
 LOOK_BACK = 20  # signed lists tried, newest first, before falling back to the core
 
@@ -35,18 +35,19 @@ async def is_managed(session: AsyncSession) -> bool:
     return await account(session) is not None or await _provider_user(session)
 
 
-def body_of(
-    site_id: uuid.UUID | None, number: int, plan: str, levels: Mapping[str, str], limits: Limits
-) -> str:
+def body_of(site_id: uuid.UUID | None, number: int, wanted: SiteFeatures) -> str:
     """The text that is signed. It names the site and the number, so a list cannot be moved or replayed."""
+    limits, sold = wanted.limits, wanted.use_cases
     end = limits.end_date.isoformat() if limits.end_date else None
     return json.dumps(
         {
             "site": str(site_id),
             "number": number,
-            "plan": plan,
-            "levels": dict(levels),
+            "plan": wanted.plan,
+            "levels": dict(wanted.levels),
             "limits": {"cameras": limits.cameras, "users": limits.users, "end_date": end},
+            "use_cases": None if sold is None else {key: asdict(grant) for key, grant in sold.items()},
+            "hidden_tabs": sorted(wanted.hidden_tabs),
         },
         sort_keys=True,
     )
@@ -60,6 +61,8 @@ def _parse(data: dict[str, Any]) -> SiteFeatures:
         limits=Limits(limits["cameras"], limits["users"], end),
         plan=data["plan"],
         number=data["number"],
+        use_cases=grants_of(data),
+        hidden_tabs=frozenset(data.get("hidden_tabs", ())) & frozenset(catalog.TABS),
     )
 
 
@@ -77,14 +80,14 @@ async def granted(session: AsyncSession) -> SiteFeatures:
 
 async def current(session: AsyncSession, today: date | None = None) -> SiteFeatures:
     """`granted`, with the extras closed once the end date has passed."""
-    found = await granted(session)
+    found = catalog.without_tabs(await granted(session))
     end = found.limits.end_date
     if end is None or (today or datetime.now().date()) <= end:
         return found
     levels = {
         name: catalog.lower(level, catalog.ENDED.get(name, level)) for name, level in found.levels.items()
     }
-    return SiteFeatures(levels, found.limits, found.plan, found.managed, found.number)
+    return replace(found, levels=levels)
 
 
 async def last_number(session: AsyncSession) -> int:

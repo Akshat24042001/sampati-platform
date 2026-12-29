@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Bell,
   Camera,
@@ -63,12 +63,16 @@ const TABS = NAV.slice(0, 3);
 const MORE = NAV.slice(3);
 const INCIDENTS = "/incidents/";
 const BADGE_MAX = 99;
+const NOTHING: readonly string[] = [];
 
 function isActive(path: string, href: string): boolean {
   const p = path.replace(/\/$/, "") || "/";
   const h = href.replace(/\/$/, "") || "/";
   return p === h;
 }
+
+/** Pages this site was not given are gone from the menu, and their address leads to Today (D73). */
+export const isHidden = (path: string, hidden: readonly string[]): boolean => hidden.some((tab) => isActive(path, `/${tab}/`));
 
 function Badge({ count }: { count: number }) {
   if (count === 0) return null;
@@ -94,7 +98,12 @@ function Shell({ children }: { children: ReactNode }) {
   useLive();
   useIdleSignOut();
   const permissions = useAuth((s) => s.user?.permissions);
-  const shown = (item: NavItem): boolean => !item.permission || (permissions ?? []).includes(item.permission);
+  const hidden = useAuth((s) => s.user?.hidden_tabs) ?? NOTHING;
+  const shown = (item: NavItem): boolean => !isHidden(item.href, hidden) && (!item.permission || (permissions ?? []).includes(item.permission));
+  const away = isHidden(path, hidden);
+  useEffect(() => {
+    if (away) router.replace("/");
+  }, [away, router]);
 
   async function onSignOut(): Promise<void> {
     await logout();
@@ -147,10 +156,10 @@ function Shell({ children }: { children: ReactNode }) {
         </header>
         <main className="min-w-0 px-4 pb-28 pt-4 md:px-8 md:py-7">
           <CameraSync />
-          {children}
+          {away ? null : children}
         </main>
         <nav aria-label={t("nav.mobileLabel")} className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-nav pb-[env(safe-area-inset-bottom)] md:hidden">
-          {TABS.map((item) => {
+          {TABS.filter(shown).map((item) => {
             const on = isActive(path, item.href);
             const Icon = item.icon;
             return (

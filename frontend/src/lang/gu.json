@@ -1263,6 +1263,11 @@
       "vehicles_in_zone": "વાહનો, સમય",
       "animals_in_zone": "પ્રાણીઓ, સમય",
       "people_near_vehicle": "લોકો, સમય"
+    },
+    "useCase": {
+      "label": "આ શેના પર નજર રાખે?",
+      "none": "આ જગ્યા માટે હજી કોઈ ઉપયોગ ચાલુ નથી. Aivaura ને ઉમેરવા કહો.",
+      "cameras": "{n} માંથી {used} કેમેરા પર"
     }
   },
   "permits": {

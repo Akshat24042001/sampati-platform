@@ -86,7 +86,7 @@ describe("sentence builder", () => {
   });
   it("reads a saved rule back into the sentence", () => {
     const rule: Rule = {
-      enabled: true, rule_key: "r1", name: "Boiler", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
+      given: true, enabled: true, rule_key: "r1", name: "Boiler", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
       compare: "lt", value: 1, for_seconds: 180, severity: "medium", cooldown_seconds: 60, permit: "any",
     };
     expect(formOf(rule)).toMatchObject({ id: "r1", duration: "3", unit: "min", value: "1" });
@@ -153,7 +153,7 @@ describe("safety kit rule", () => {
   });
   it("reads saved items back", () => {
     const rule: Rule = {
-      enabled: true, rule_key: "r2", name: "Helmets", measure: "people_missing_ppe", zone_ids: ["z1"], camera_ids: [], items: ["h"],
+      given: true, enabled: true, rule_key: "r2", name: "Helmets", measure: "people_missing_ppe", zone_ids: ["z1"], camera_ids: [], items: ["h"],
       compare: "gt", value: 0, for_seconds: 10, severity: "high", cooldown_seconds: 600, permit: "any",
     };
     expect(formOf(rule)).toMatchObject({ measure: "people_missing_ppe", items: ["h"] });
@@ -190,7 +190,7 @@ describe("exactly, time windows and permits", () => {
   });
   it("reads a saved window and permit back", () => {
     const rule: Rule = {
-      enabled: true, rule_key: "r3", name: "Night", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
+      given: true, enabled: true, rule_key: "r3", name: "Night", measure: "people_in_zone", zone_ids: ["z1"], camera_ids: [],
       compare: "eq", value: 1, for_seconds: 30, severity: "high", cooldown_seconds: 600, permit: "with",
       window: { days: [0], start: "22:00", end: "06:00" },
     };

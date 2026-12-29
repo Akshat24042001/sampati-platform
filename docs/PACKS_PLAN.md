@@ -1,4 +1,4 @@
-# Use case library: plan (29 December 2026, proposed, waiting for Akshat's go-ahead)
+# Use case library: plan (29 December 2026, part 1 built, see D73)
 
 Goal: Akshat adds a use case (restaurant, road, factory, staff areas, anything) from `/aivaura/`, without a
 developer, and gives it to one client or many.
@@ -61,10 +61,12 @@ their camera: that depends on the place and cannot come in a pack.
 - **Rules must be tied to a bought use case.** Today a client with Rules on "See and change" can build any rule from
   any check, so they could make an unsold use case for free. The client picks from the use cases they have and may
   change only the zone, times and limits. The free rule builder stays for Aivaura. The API and vision both check it.
+  Built: vision checks the use case and its meaning, the API also counts the cameras.
 - **Cameras are counted for each use case**, because that is what costs work and computer power.
 - **Tabs follow use cases.** No safety kit use case, no Safety kit tab. The switches of D68 stay for the rest.
 - Camera stopped and camera blocked belong to every site and are never sold apart: without them, silence looks safe.
-- Rules a site already has are kept and matched to use cases when this is installed. None is switched off by itself.
+- Rules a site already has are kept and go on. They are not matched to use cases: the client can move them and change their
+  times, not what they watch for.
 
 ## Reaching many clients
 
@@ -81,16 +83,16 @@ Each client has their own PC, and `/aivaura/` works on that PC only.
   ids of the use cases with their camera limits. Prices are not part of the signed list.
 - The site's signing key comes from each site's provider password. The library needs one Aivaura publisher key, with
   only its public half in the software.
-- Rules get `use_case_id` and `use_case_version`, so an alert can say what made it, and an edited use case does not
-  change a client's live rule until it is published there.
-- Switching a use case off switches its rules off, after a warning that names them. An end date never does (D68).
-- The ten rule templates in `frontend/src/features/rules/sentence.ts` move into the library as data.
+- Rules get `use_case_id`. No version is needed: what a use case watches for cannot change after saving, and other edits
+  count for new rules only.
+- Switching a use case off switches its rules off, at once. An end date never does (D68).
+- The ten rule templates in `frontend/src/features/rules/sentence.ts` stay for Aivaura and for sites without use cases.
 - A use case has a name and message in English; other languages are optional and fall back to English.
 - Every change is audited. Vision checks the signed list itself, as it does for the safety kit.
 
 ## Order of work
 
-1. Library, add and edit screens, client switches with camera counts, rules tied to use cases, on the checks that exist. Starter packs: Factory, Godown,
+1. **Done.** Library, add and edit screens, client switches with camera counts, rules tied to use cases, on the checks that exist. Starter packs: Factory, Godown,
    Restaurant, Shop, Office and staff areas, Bank, Road and parking.
 2. Try it, and Quiet trial.
 3. Find a thing by its name.

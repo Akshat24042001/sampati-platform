@@ -12,7 +12,7 @@ const TAG: Record<StateName, string> = {
 };
 
 /** Neutral look for a zone with no limits (D51): there is nothing good or bad about its count. */
-const PLAIN = "bg-tile text-ink";
+const PLAIN = "bg-paper text-ink";
 
 /** Colour always comes with a word. `label` replaces the state word for a zone with no limits. */
 export function StateTag({ state, restricted = false, label }: { state: StateName; restricted?: boolean; label?: string }) {

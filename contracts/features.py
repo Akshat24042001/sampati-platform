@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import base64
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
@@ -14,6 +15,39 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 OFF = "off"
 ENDS_WITH_PLAN = frozenset({"ai_look"})  # the only extra here that stops on the end date
+
+
+@dataclass(frozen=True)
+class Grant:
+    """One sold use case (D73). What it means is signed with it, so its name cannot be put on another rule."""
+
+    measure: str
+    compare: str
+    value: float | None  # None: the client may type the number
+    cameras: int | None = None
+
+    def fits(self, measure: str, compare: str, value: float) -> bool:
+        number = value >= 1 if self.value is None else value == self.value
+        return number and (measure, compare) == (self.measure, self.compare)
+
+
+def grants_of(data: Mapping[str, Any] | None) -> dict[str, Grant] | None:
+    """The sold use cases. None: this site is not sold by use case (yet), so nothing is held back."""
+    found = data.get("use_cases") if data else None
+    if found is None:
+        return None
+    return {key: Grant(g["measure"], g["compare"], g["value"], g["cameras"]) for key, g in found.items()}
+
+
+def may_run(
+    grants: Mapping[str, Grant] | None, use_case_id: str | None, measure: str, compare: str, value: float
+) -> bool:
+    """A rule made from a use case runs only while that use case is given and still means the same.
+    A rule without one was made by Aivaura or before use cases, and goes on."""
+    if grants is None or use_case_id is None:
+        return True
+    grant = grants.get(use_case_id)
+    return grant is not None and grant.fits(measure, compare, value)
 
 
 def verified(public_key: str, body: str, signature: str) -> bool:

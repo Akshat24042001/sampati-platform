@@ -29,6 +29,7 @@ def _user_out(p: Principal) -> UserOut:
         permissions=sorted(p.permissions),
         features=dict(p.features),
         technical=p.technical,
+        hidden_tabs=sorted(p.hidden_tabs),
     )
 
 

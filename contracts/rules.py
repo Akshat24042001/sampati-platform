@@ -105,6 +105,8 @@ class RuleDef(_Frozen):
     max_per_hour: int | None = Field(default=None, ge=1)
     # `people_still_in_zone` only (D46); None means the camera's own "not moving" settings.
     still: RuleStill | None = None
+    # The sold use case this rule was made from (D73). None: made freely, or before use cases.
+    use_case_id: str | None = None
     actions: list[RuleAction] = Field(default_factory=list)
 
     @model_validator(mode="after")

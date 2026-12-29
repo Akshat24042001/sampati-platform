@@ -46,13 +46,15 @@ export interface RuleForm {
   window: WindowForm;
   /** Permit to work on the zone (D43). */
   permit: Permit;
+  /** The sold use case it is made from (D73). */
+  useCase: string | null;
 }
 
 /** Starting points (D51): a zone is only an area, so what it means comes from these rules. */
 export type TemplateId = "restricted" | "staffed" | "keep_clear" | "no_lone" | "crowded" | "still" | "ppe" | "near_vehicle" | "vehicle_waiting" | "animal";
 
 const PEOPLE = { measure: ZONE_MEASURE, unit: "min" } as const;
-export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "limits" | "items" | "window" | "permit">> = {
+export const TEMPLATES: Record<TemplateId, Omit<RuleForm, "id" | "zoneId" | "name" | "limits" | "items" | "window" | "permit" | "useCase">> = {
   // Short, so somebody who only runs in and out is not missed (D71).
   restricted: { ...PEOPLE, unit: "s", compare: "gt", value: "0", duration: "1", severity: "high" },
   staffed: { ...PEOPLE, compare: "lt", value: "1", duration: "5", severity: "medium" },
@@ -84,12 +86,12 @@ const isZoneMeasure = (m: string): m is ZoneMeasure => (MEASURES as readonly str
 /** What a blank rule starts as: somebody needed, fewer than 1 for 3 minutes, high. */
 const BLANK: (typeof TEMPLATES)[TemplateId] = { ...PEOPLE, compare: "lt", value: "1", duration: "3", severity: "high" };
 
-export const emptyForm = (zoneId = ""): RuleForm => ({ id: null, name: "", zoneId, limits: emptyLimits(), items: [], window: alwaysOn(), permit: "any", ...BLANK });
+export const emptyForm = (zoneId = ""): RuleForm => ({ id: null, name: "", zoneId, limits: emptyLimits(), items: [], window: alwaysOn(), permit: "any", useCase: null, ...BLANK });
 
 /** A template fills the sentence. The zone stays as picked; the name says what the rule is for. */
 export function applyTemplate(form: RuleForm, id: TemplateId, zoneName: string): RuleForm {
   const name = zoneName ? tf(`rules.templateName.${id}`, { zone: zoneName }) : t(`rules.template.${id}`);
-  return { ...form, ...TEMPLATES[id], name };
+  return { ...form, ...TEMPLATES[id], name, useCase: null };
 }
 
 export function formOf(rule: Rule): RuleForm {
@@ -108,6 +110,7 @@ export function formOf(rule: Rule): RuleForm {
     items: rule.items ?? [],
     window: rule.window ? { on: true, days: [...rule.window.days], start: rule.window.start, end: rule.window.end } : alwaysOn(),
     permit: rule.permit ?? "any",
+    useCase: rule.use_case_id ?? null,
   };
 }
 
@@ -132,7 +135,7 @@ export function problem(form: RuleForm): TextKey | null {
 }
 
 /** The duration in whole seconds, or null when it is not a number. */
-export function secondsOf(form: RuleForm): number | null {
+export function secondsOf(form: Pick<RuleForm, "duration" | "unit">): number | null {
   const n = num(form.duration);
   return n === null ? null : Math.round(form.unit === "min" ? n * SECONDS_PER_MINUTE : n);
 }
@@ -166,6 +169,7 @@ export function bodyOf(form: RuleForm, zoneName: string): RuleBody {
     items: form.measure === PPE_MEASURE ? form.items : [],
     window: form.window.on ? { days: form.window.days, start: form.window.start, end: form.window.end } : null,
     permit: form.permit,
+    use_case_id: form.useCase,
   };
 }
 

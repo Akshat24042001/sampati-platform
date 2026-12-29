@@ -29,6 +29,7 @@ class Principal:
     withheld: frozenset[str] = frozenset()  # the role has it, the site or this person was not given it
     technical: bool = True  # sees addresses and tuning: Aivaura, or a site without Aivaura's login
     cameras: frozenset[uuid.UUID] | None = None  # None is every camera
+    hidden_tabs: frozenset[str] = frozenset()
 
     @property
     def is_provider(self) -> bool:
@@ -54,7 +55,7 @@ async def build(session: AsyncSession, user: User, session_id: uuid.UUID) -> Pri
         return Principal(user.id, session_id, user.username, user.role.name, allowed)
     site = await features.current(session)
     levels = catalog.for_person(site, user.features)
-    withheld = catalog.held_back(allowed, levels)
+    withheld = catalog.held_back(allowed, levels) | (allowed & catalog.tab_permissions(site))
     cameras = limited_cameras(user)
     if cameras is not None:
         withheld |= allowed & WHOLE_SITE
@@ -68,4 +69,5 @@ async def build(session: AsyncSession, user: User, session_id: uuid.UUID) -> Pri
         withheld,
         technical=not site.managed,
         cameras=cameras,
+        hidden_tabs=site.hidden_tabs,
     )

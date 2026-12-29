@@ -767,6 +767,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/provider/use-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Use Cases */
+        get: operations["list_use_cases_api_v1_provider_use_cases_get"];
+        put?: never;
+        /** Add Use Case */
+        post: operations["add_use_case_api_v1_provider_use_cases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/provider/use-cases/{use_case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Use Case */
+        put: operations["change_use_case_api_v1_provider_use_cases__use_case_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rules": {
         parameters: {
             query?: never;
@@ -797,6 +832,26 @@ export interface paths {
          * @description The draft rules if there is a draft, else the published ones.
          */
         get: operations["editing_rules_api_v1_rules_edit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/use-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rule Choices
+         * @description The use cases this site has, for a new rule (D73).
+         */
+        get: operations["rule_choices_api_v1_rules_use_cases_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1704,6 +1759,46 @@ export interface components {
             pictures: number;
         };
         /**
+         * ClientUseCase
+         * @description What a client's Rules screen needs to start a rule.
+         */
+        ClientUseCase: {
+            /** Cameras */
+            cameras?: number | null;
+            /**
+             * Cameras Used
+             * @default 0
+             */
+            cameras_used: number;
+            /** Compare */
+            compare: string;
+            /** For Seconds */
+            for_seconds: number;
+            /** Help */
+            help: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Measure */
+            measure: string;
+            /** Name */
+            name: string;
+            /**
+             * Permit
+             * @enum {string}
+             */
+            permit: "any" | "without" | "with";
+            /** Severity */
+            severity: string;
+            /** Value */
+            value: number;
+            /** Value Open */
+            value_open: boolean;
+            window: components["schemas"]["RuleWindow"] | null;
+        };
+        /**
          * CodesOut
          * @description Shown once, when the codes are made.
          */
@@ -1776,6 +1871,14 @@ export interface components {
          * @enum {string}
          */
         Compare: "lt" | "lte" | "gt" | "gte" | "eq";
+        /** CreatedOut */
+        CreatedOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** DayOut */
         DayOut: {
             /**
@@ -1862,6 +1965,12 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /** Envelope[CreatedOut] */
+        Envelope_CreatedOut_: {
+            data: components["schemas"]["CreatedOut"] | null;
+            /** Error */
+            error: string | null;
+        };
         /** Envelope[DetectionStatus] */
         Envelope_DetectionStatus_: {
             data: components["schemas"]["DetectionStatus"] | null;
@@ -1944,6 +2053,12 @@ export interface components {
         /** Envelope[ProviderStateOut] */
         Envelope_ProviderStateOut_: {
             data: components["schemas"]["ProviderStateOut"] | null;
+            /** Error */
+            error: string | null;
+        };
+        /** Envelope[RuleChoicesOut] */
+        Envelope_RuleChoicesOut_: {
+            data: components["schemas"]["RuleChoicesOut"] | null;
             /** Error */
             error: string | null;
         };
@@ -2103,6 +2218,13 @@ export interface components {
             /** Error */
             error: string | null;
         };
+        /** Envelope[list[UseCaseOut]] */
+        Envelope_list_UseCaseOut__: {
+            /** Data */
+            data: components["schemas"]["UseCaseOut"][] | null;
+            /** Error */
+            error: string | null;
+        };
         /** Envelope[list[UserRow]] */
         Envelope_list_UserRow__: {
             /** Data */
@@ -2145,6 +2267,8 @@ export interface components {
         };
         /** FeaturesIn */
         FeaturesIn: {
+            /** Hidden Tabs */
+            hidden_tabs?: string[] | null;
             /** Levels */
             levels: {
                 [key: string]: string;
@@ -2154,6 +2278,10 @@ export interface components {
             password: string;
             /** Plan */
             plan: string;
+            /** Use Cases */
+            use_cases?: {
+                [key: string]: number | null;
+            } | null;
         };
         /** FeetOut */
         FeetOut: {
@@ -2637,6 +2765,8 @@ export interface components {
             cameras_used: number;
             /** Features */
             features: components["schemas"]["FeatureOut"][];
+            /** Hidden Tabs */
+            hidden_tabs: string[];
             limits: components["schemas"]["LimitsIO"];
             /** Number */
             number: number;
@@ -2650,6 +2780,12 @@ export interface components {
             };
             /** Secrets */
             secrets: components["schemas"]["SecretOut"][];
+            /** Tabs */
+            tabs: string[];
+            /** Use Cases */
+            use_cases: {
+                [key: string]: number | null;
+            } | null;
             /** Users Used */
             users_used: number;
         };
@@ -2657,6 +2793,16 @@ export interface components {
         PublishIn: {
             /** Note */
             note?: string | null;
+        };
+        /**
+         * RuleChoicesOut
+         * @description `only_these`: a new rule must be one of the use cases. False: any rule can be made.
+         */
+        RuleChoicesOut: {
+            /** Only These */
+            only_these: boolean;
+            /** Use Cases */
+            use_cases: components["schemas"]["ClientUseCase"][];
         };
         /** RuleIn */
         RuleIn: {
@@ -2687,6 +2833,8 @@ export interface components {
             permit: "any" | "without" | "with";
             severity: components["schemas"]["Severity"];
             still?: components["schemas"]["RuleStill"] | null;
+            /** Use Case Id */
+            use_case_id?: string | null;
             /** Value */
             value: number;
             window?: components["schemas"]["RuleWindow"] | null;
@@ -2710,6 +2858,11 @@ export interface components {
             enabled: boolean;
             /** For Seconds */
             for_seconds: number;
+            /**
+             * Given
+             * @default true
+             */
+            given: boolean;
             /** Items */
             items?: string[];
             /** Max Per Hour */
@@ -2732,6 +2885,8 @@ export interface components {
             /** Severity */
             severity: string;
             still?: components["schemas"]["RuleStill"] | null;
+            /** Use Case Id */
+            use_case_id?: string | null;
             /** Value */
             value: number;
             window?: components["schemas"]["RuleWindow"] | null;
@@ -2966,6 +3121,120 @@ export interface components {
             /** Medium */
             medium: number;
         };
+        /**
+         * UseCaseEdit
+         * @description What can still be changed on a saved use case.
+         */
+        UseCaseEdit: {
+            /** For Seconds */
+            for_seconds: number;
+            /**
+             * Help
+             * @default
+             */
+            help: string;
+            /** Name */
+            name: string;
+            /** Packs */
+            packs?: string[];
+            /**
+             * Permit
+             * @default any
+             * @enum {string}
+             */
+            permit: "any" | "without" | "with";
+            /** Price */
+            price?: number | null;
+            /**
+             * Retired
+             * @default false
+             */
+            retired: boolean;
+            severity: components["schemas"]["Severity"];
+            window?: components["schemas"]["RuleWindow"] | null;
+        };
+        /** UseCaseIn */
+        UseCaseIn: {
+            compare: components["schemas"]["Compare"];
+            /** For Seconds */
+            for_seconds: number;
+            /**
+             * Help
+             * @default
+             */
+            help: string;
+            /** Measure */
+            measure: string;
+            /** Name */
+            name: string;
+            /** Packs */
+            packs?: string[];
+            /**
+             * Permit
+             * @default any
+             * @enum {string}
+             */
+            permit: "any" | "without" | "with";
+            /** Price */
+            price?: number | null;
+            /**
+             * Retired
+             * @default false
+             */
+            retired: boolean;
+            severity: components["schemas"]["Severity"];
+            /** Value */
+            value: number;
+            /**
+             * Value Open
+             * @default false
+             */
+            value_open: boolean;
+            window?: components["schemas"]["RuleWindow"] | null;
+        };
+        /** UseCaseOut */
+        UseCaseOut: {
+            /** Cameras */
+            cameras?: number | null;
+            /**
+             * Cameras Used
+             * @default 0
+             */
+            cameras_used: number;
+            /** Compare */
+            compare: string;
+            /** For Seconds */
+            for_seconds: number;
+            /** Help */
+            help: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Measure */
+            measure: string;
+            /** Name */
+            name: string;
+            /** Packs */
+            packs: string[];
+            /**
+             * Permit
+             * @enum {string}
+             */
+            permit: "any" | "without" | "with";
+            /** Price */
+            price: number | null;
+            /** Retired */
+            retired: boolean;
+            /** Severity */
+            severity: string;
+            /** Value */
+            value: number;
+            /** Value Open */
+            value_open: boolean;
+            window: components["schemas"]["RuleWindow"] | null;
+        };
         /** UserAdd */
         UserAdd: {
             /** Camera Ids */
@@ -3003,6 +3272,8 @@ export interface components {
             features: {
                 [key: string]: string;
             };
+            /** Hidden Tabs */
+            hidden_tabs?: string[];
             /**
              * Id
              * Format: uuid
@@ -7308,6 +7579,265 @@ export interface operations {
             };
         };
     };
+    list_use_cases_api_v1_provider_use_cases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_list_UseCaseOut__"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    add_use_case_api_v1_provider_use_cases_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseCaseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_CreatedOut_"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    change_use_case_api_v1_provider_use_cases__use_case_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                use_case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseCaseEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_EmptyOut_"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     list_rules_api_v1_rules_get: {
         parameters: {
             query?: never;
@@ -7494,6 +8024,89 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Envelope_RulesOut_"];
+                };
+            };
+            /** @description The request was not accepted. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict with the current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description The request has invalid values. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not available right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    rule_choices_api_v1_rules_use_cases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Envelope_RuleChoicesOut_"];
                 };
             };
             /** @description The request was not accepted. */

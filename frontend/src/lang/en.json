@@ -1263,6 +1263,11 @@
       "vehicles_in_zone": "vehicles for",
       "animals_in_zone": "animals for",
       "people_near_vehicle": "people for"
+    },
+    "useCase": {
+      "label": "What should it watch for?",
+      "none": "No use case is switched on for this site yet. Ask Aivaura to add one.",
+      "cameras": "On {used} of {n} cameras"
     }
   },
   "permits": {

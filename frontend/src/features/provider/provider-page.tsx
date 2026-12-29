@@ -14,8 +14,9 @@ import { useAuth } from "@/stores/auth";
 import { Accounts } from "./accounts";
 import { AiUseBox } from "./ai-use";
 import { FeaturesForm } from "./features-form";
+import { Library } from "./library";
 import { PROVIDER_PERMISSION } from "./logic";
-import { useProviderState } from "./queries";
+import { useLibrary, useProviderState } from "./queries";
 import { SignInSafety } from "./sign-in-safety";
 import { TEXT } from "./texts";
 
@@ -62,14 +63,16 @@ function SignIn() {
 
 function Console() {
   const state = useProviderState();
+  const library = useLibrary();
   return (
     <>
       <PageHeader title={TEXT.title} sub={TEXT.sub} />
-      {state.isPending && <Loading label={t("app.loading")} />}
-      {state.isError && <p role="alert">{TEXT.loadFailed}</p>}
-      {state.data && (
+      {(state.isPending || library.isPending) && <Loading label={t("app.loading")} />}
+      {(state.isError || library.isError) && <p role="alert">{TEXT.loadFailed}</p>}
+      {state.data && library.data && (
         <div className="flex max-w-3xl flex-col gap-4">
-          <FeaturesForm key={state.data.number} state={state.data} />
+          <FeaturesForm key={state.data.number} state={state.data} library={library.data} />
+          <Library items={library.data} />
           <Accounts secrets={state.data.secrets} />
           <AiUseBox />
           <SignInSafety />

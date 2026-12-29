@@ -592,3 +592,17 @@ the VPN only, never funnel, no router port): docs/REMOTE_ACCESS.md.
 - Measured after: 15 of 18 and 10 of 12, middle delay about 1 s, 1 false alert in 97. Numbers and method: `docs/benchmarks/2026-12-28-proof-test.md`.
 - The wait inside the rule comes on top. The "Nobody allowed" starting point now waits 1 s instead of 5 s (Akshat, 29 December 2026): on the same clips it caught 51 of 80 people who stayed 1 second or longer, with no false alert in 81; with 5 s it caught 14 of 86. Rules already saved keep their own time.
 - 1.5 s is a constant (`FRESH_SECONDS`), not a setting: at 2 checks a second it is the shortest window that can still outvote one wrong picture.
+
+## D73. Sampati is sold and switched by use case (2026-12-29, Akshat)
+- A use case is a row in `use_cases` (migration 0028), not code: a check, a direction, a number, and words, time, priority, hours, permit, packs and price. 35 starters in seven packs come from `use_cases/starter.py` the first time the library is opened. Akshat adds more on `/aivaura/`.
+- A pack is only a label that ticks several use cases at once.
+- **What a use case watches for never changes after it is saved.** To watch for something else, copy it and retire the old one. Otherwise a sold name could quietly mean something new.
+- The ticks, their camera numbers and the hidden pages are in the signed list (D68). Each tick is signed with its check, direction and number, so its id cannot be put on another rule. The API and vision both check this (`contracts/features.may_run`).
+- A site whose list has no `use_cases` part is not limited: any rule can be made. That is every site from before, and a site set up with "keep all". A new site starts with an empty list. Once use cases are started on a site, there is no way back to "any rule" on the page; tick everything instead.
+- A client's new rule must come from a use case they have. They choose the zone, time, hours, priority, and the number only where the use case allows it (never below 1, or "too many" would become "nobody"). Aivaura can still make any rule.
+- Rules made before use cases go on. The client can change their time and zone but not what they watch for.
+- Taking a use case away stops its rules on the screens at once and in vision at its next settings check, without a restart. The rules are kept and start again when it is given back. An end date never stops one.
+- Cameras are counted from the switched-on rules, by the camera that counts for the zone. The API refuses a new camera above the number. Vision does not count cameras. A lowered number stops nothing that runs.
+- A safety kit use case and the Safety kit switch go together: the page keeps them in step and the server refuses the mismatch.
+- Pages that can be hidden: Live, Cameras, Zones, Rules, People, Change log, Settings. Today and Alerts always stay. Hidden Cameras, Zones and Rules can also not be changed through the API; People, Change log and Settings are refused there. Live is hidden as a page only: its pictures are also used elsewhere, so the API still gives them to a signed-in person.
+- Prices are encrypted, only on provider routes, and never in the audit log. The library is one per PC; carrying it to other PCs is a later step of `PACKS_PLAN.md`.

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import secrets
 import uuid
-from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -23,10 +22,11 @@ from backend.app.modules.access.principal import Principal
 from backend.app.modules.access.service import AuthError, LockedError, LoginResult
 from backend.app.modules.features import accounts, catalog, signing
 from backend.app.modules.features import service as features
-from backend.app.modules.features.catalog import Limits
+from backend.app.modules.features.catalog import Limits, SiteFeatures
 from backend.app.modules.features.models import ProviderAccount, SiteFeatureSet
 from backend.app.modules.logs import service as audit
 from backend.app.modules.provider import totp
+from backend.app.modules.use_cases import service as use_cases
 from contracts.secret_store import SecretStoreError, decrypt_bytes, encrypt_bytes
 
 # Fixed on purpose, not settings: a client could loosen a setting.
@@ -38,7 +38,6 @@ RECOVERY_GROUP_LENGTH = 5
 RECOVERY_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # nothing that looks like another letter
 ENTITY = "provider"
 Values = dict[str, Any] | None
-Levels = Mapping[str, str]
 WRONG = "Wrong sign in details."
 WRONG_PASSWORD = "That password is not right."
 EXISTS = "There is already an Aivaura login on this PC."
@@ -76,13 +75,11 @@ async def _add_list(
     session: AsyncSession,
     user: User,
     key: Ed25519PrivateKey,
-    plan: str,
-    levels: Levels,
-    limits: Limits,
+    wanted: SiteFeatures,
 ) -> int:
     number = await features.last_number(session) + 1
     site_id = await session.scalar(select(Site.id).order_by(Site.created_at, Site.id).limit(1))
-    body = features.body_of(site_id, number, plan, levels, limits)
+    body = features.body_of(site_id, number, wanted)
     session.add(
         SiteFeatureSet(number=number, body=body, signature=signing.sign(key, body), created_by=user.username)
     )
@@ -110,11 +107,12 @@ async def set_up(session: AsyncSession, username: str, password: str, *, keep_al
     )
     await session.flush()
     if keep_all:
-        levels = {**catalog.UNMANAGED.levels, "ai_look": "off"}
-        await _add_list(session, user, key, CUSTOM, levels, Limits())
+        levels: dict[str, catalog.Level] = {**catalog.UNMANAGED.levels, "ai_look": "off"}
+        await _add_list(session, user, key, SiteFeatures(levels, plan=CUSTOM))
     else:
         start = catalog.START_PLAN
-        await _add_list(session, user, key, start, catalog.PLANS[start], Limits())
+        first = SiteFeatures(dict(catalog.PLANS[start]), plan=start, use_cases={})
+        await _add_list(session, user, key, first)
     await _log(session, user, "provider.setup")
     return secret, recovery
 
@@ -218,23 +216,39 @@ def _plan_name(plan: str, levels: dict[str, catalog.Level]) -> str:
 
 
 async def save_features(
-    session: AsyncSession, who: Principal, password: str, plan: str, levels: dict[str, str], limits: Limits
+    session: AsyncSession,
+    who: Principal,
+    password: str,
+    plan: str,
+    levels: dict[str, str],
+    limits: Limits,
+    sold: dict[uuid.UUID, int | None] | None = None,
+    hidden_tabs: list[str] | None = None,
 ) -> int:
+    """`sold` (use case id -> number of cameras) and `hidden_tabs`: None keeps what the site has."""
     user, account = await _confirmed(session, who, password)
     old = await features.granted(session)
     clean = catalog.clean_levels(levels)
     name = _plan_name(plan, clean)
     key = signing.private_key(password, account.key_salt)
-    number = await _add_list(session, user, key, name, clean, limits)
+    given = old.use_cases if sold is None else await use_cases.grants_for(session, sold, clean)
+    tabs = old.hidden_tabs if hidden_tabs is None else frozenset(hidden_tabs) & frozenset(catalog.TABS)
+    wanted = SiteFeatures(clean, limits, name, use_cases=given, hidden_tabs=tabs)
+    number = await _add_list(session, user, key, wanted)
     changed = {k: v for k, v in clean.items() if old.levels.get(k) != v}
     await _log(
         session,
         user,
         "provider.features",
-        old={"plan": old.plan, **{k: old.levels.get(k) for k in changed}},
-        new={"plan": name, "number": number, **changed, "limits": _limits_text(limits)},
+        old={"plan": old.plan, **{k: old.levels.get(k) for k in changed}, **_sold_text(old)},
+        new={"plan": name, "number": number, **changed, "limits": _limits_text(limits), **_sold_text(wanted)},
     )
     return number
+
+
+def _sold_text(site: SiteFeatures) -> dict[str, Any]:
+    sold = None if site.use_cases is None else {key: g.cameras for key, g in site.use_cases.items()}
+    return {"use_cases": sold, "hidden_tabs": sorted(site.hidden_tabs)}
 
 
 def _limits_text(limits: Limits) -> dict[str, str | int | None]:
@@ -267,7 +281,7 @@ async def _set_password(session: AsyncSession, user: User, account: ProviderAcco
     key = signing.private_key(password, account.key_salt)
     account.public_key = signing.public_text(key)
     await session.flush()
-    await _add_list(session, user, key, now.plan, now.levels, now.limits)
+    await _add_list(session, user, key, now)
     await people.revoke_all_for_user(session, user.id, security.utcnow())
 
 

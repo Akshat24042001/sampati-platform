@@ -127,5 +127,9 @@
   "You cannot change your own access.": "আপুনি নিজৰ প্ৰৱেশ সলাব নোৱাৰে।",
   "An Owner always has everything the site has.": "গৰাকীৰ ওচৰত সদায় ছাইটৰ সকলো থাকে।",
   "Only a Supervisor or a Viewer can be held to some cameras.": "কেৱল ছুপাৰভাইজাৰ বা দৰ্শকক কিছুমান কেমেৰাত সীমিত ৰাখিব পাৰি।",
-  "That feature cannot be chosen.": "সেই সুবিধা বাছিব নোৱাৰি।"
+  "That feature cannot be chosen.": "সেই সুবিধা বাছিব নোৱাৰি।",
+  "Pick a use case for this rule.": "এই নিয়মৰ বাবে এটা ব্যৱহাৰ বাছনি কৰক।",
+  "This use case is not part of your plan.": "এই ব্যৱহাৰ আপোনাৰ প্লেনত নাই।",
+  "What this rule watches for cannot be changed. Add a new rule instead.": "এই নিয়মে কিহৰ ওপৰত চকু ৰাখে সেয়া সলনি কৰিব নোৱাৰি। ইয়াৰ সলনি নতুন নিয়ম যোগ কৰক।",
+  "This use case is already on all the cameras in your plan.": "এই ব্যৱহাৰ আপোনাৰ প্লেনৰ সকলো কেমেৰাত আগৰে পৰা চলি আছে।"
 }

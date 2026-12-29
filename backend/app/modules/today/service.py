@@ -20,6 +20,7 @@ from backend.app.modules.rules import service as versions
 from backend.app.modules.settings import service as settings_service
 from backend.app.modules.today import repository
 from backend.app.modules.today.schemas import PointOut, StateName, StatePeriodOut, ZoneStateOut, ZoneStatesOut
+from backend.app.modules.use_cases import service as use_cases
 from backend.app.modules.zones import service as zones
 from contracts.rules import zone_limits
 from contracts.vision import VISION_HEARTBEAT_SECONDS
@@ -75,7 +76,7 @@ async def zone_states(session: AsyncSession, *, now: datetime | None = None) -> 
         )
     counts = await repository.latest_counts(session, site_id, start)
     # A zone is only an area (D51): its limits come from its people rules, as vision applies them.
-    rules = [versions.parse_rule(r) for r in await versions.list_rules(session, version.id)]
+    rules = [rule for _, rule in await use_cases.running_rules(session, version.id)]
     out: list[ZoneStateOut] = []
     for zone in await zones.visible_for_version(session, site_id, version.id):
         periods = by_zone.get(zone.zone_key, [])

@@ -21,7 +21,7 @@ import { confirmAction } from "@/lib/notify";
 import { useAuth } from "@/stores/auth";
 import { notifyApplied, useApply } from "@/features/versions/apply";
 import { PendingBanner, usePending } from "@/features/versions/pending-banner";
-import { deleteRule, saveRule, switchRule, useRules, useRuleStates, useZoneChoices } from "./queries";
+import { deleteRule, saveRule, switchRule, useRuleChoices, useRules, useRuleStates, useZoneChoices } from "./queries";
 import { isOn, shown, StatusBadge, summaryText, type Show } from "./rule-status";
 import { limitDefaults } from "./limits";
 import { RuleBuilder } from "./rule-builder";
@@ -33,6 +33,7 @@ import { rulesUsingZone } from "@/features/zones/editor";
 import { zoneParams, zonesHref } from "@/features/zones/links";
 import { VersionsList } from "./versions-list";
 import { itemName } from "@/features/ppe/names";
+import { TEXT } from "@/features/provider/texts";
 
 const MANAGE_PERMISSION = "rules.manage";
 
@@ -44,7 +45,7 @@ const SEVERITY_BADGE = {
 
 function ZoneFilterBar({ name }: { name: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-tile px-4 py-2 text-sm sm:px-5">
+    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-4 py-2 text-sm sm:px-5">
       <span>{tf("rules.showingZone", { zone: name })}</span>
       <Link href="/rules/" className="font-semibold underline">{t("rules.showAll")}</Link>
     </div>
@@ -71,6 +72,7 @@ export function RulesScreen() {
   const defaults = limitDefaults(useSettings().data);
   const rules = useRules();
   const kit = usePpeItems(canManage);
+  const choices = useRuleChoices(canManage);
   const kitItems = enabledItems(kit.data ?? []).map((i) => ({ id: i.id, name: itemName(i.name) }));
   const client = useQueryClient();
   const pending = usePending();
@@ -164,6 +166,8 @@ export function RulesScreen() {
             form={form}
             zones={zones}
             kitItems={kitItems}
+            choices={choices}
+            saved={form.id ? start : null}
             saving={save.isPending || remove.isPending}
             blocked={pending}
             error={save.error?.message ?? remove.error?.message ?? null}
@@ -212,6 +216,7 @@ export function RulesScreen() {
                     <span className="inline-flex flex-wrap items-center gap-2">
                       <span className={isOn(r) ? undefined : "text-soft"}>{r.name}</span>
                       {state && !pending ? <StatusBadge state={state} /> : null}
+                      {r.given === false ? <Badge tone="warn">{TEXT.notGiven}</Badge> : null}
                     </span>
                   }
                   sub={<RuleSentence text={fullSentence(f, zoneName(f.zoneId))} zone={zones.find((z) => z.id === f.zoneId)} />}

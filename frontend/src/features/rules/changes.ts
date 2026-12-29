@@ -9,7 +9,7 @@ const FIELDS = new Set([
   "name", "polygon", "min_people", "max_people", "camera_ids", "measure", "zone_ids",
   "compare", "value", "for_seconds", "severity", "cooldown_seconds", "clear_after_seconds", "max_per_hour", "still", "window", "permit", "enabled",
 ]);
-const HIDDEN = new Set(["camera_ids", "measure", "zone_ids"]);
+const HIDDEN = new Set(["camera_ids", "measure", "zone_ids", "use_case_id", "given"]);
 
 export const fieldLabel = (field: string): string =>
   FIELDS.has(field) ? t(`rules.field.${field}` as TextKey) : field;

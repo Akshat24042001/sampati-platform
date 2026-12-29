@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +28,7 @@ from backend.app.modules.provider import service, totp
 from backend.app.modules.provider.schemas import (
     AiUseOut,
     CodesOut,
+    CreatedOut,
     FeatureOut,
     FeaturesIn,
     LimitsIO,
@@ -37,6 +39,9 @@ from backend.app.modules.provider.schemas import (
     SecretIn,
     SecretOut,
 )
+from backend.app.modules.settings import service as settings_service
+from backend.app.modules.use_cases import service as use_cases
+from backend.app.modules.use_cases.schemas import UseCaseEdit, UseCaseIn, UseCaseOut
 
 router = APIRouter(prefix="/provider", tags=["provider"])
 Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
@@ -91,6 +96,11 @@ async def state(_: Aivaura, session: Db) -> JSONResponse:
             cameras_used=await cameras.count(session),
             users_used=await users_service.active_count(session),
             secrets=await _secrets(session),
+            use_cases=None
+            if site.use_cases is None
+            else {uuid.UUID(key): grant.cameras for key, grant in site.use_cases.items()},
+            tabs=list(catalog.TABS),
+            hidden_tabs=sorted(site.hidden_tabs),
         )
     )
 
@@ -105,7 +115,27 @@ async def ai_use(_: Aivaura, session: Db) -> JSONResponse:
 @router.put("/features", response_model=Envelope[EmptyOut])
 async def save_features(body: FeaturesIn, who: Aivaura, session: Db) -> JSONResponse:
     limits = Limits(body.limits.cameras, body.limits.users, body.limits.end_date)
-    await service.save_features(session, who, body.password, body.plan, body.levels, limits)
+    await service.save_features(
+        session, who, body.password, body.plan, body.levels, limits, body.use_cases, body.hidden_tabs
+    )
+    return ok({})
+
+
+@router.get("/use-cases", response_model=Envelope[list[UseCaseOut]])
+async def list_use_cases(_: Aivaura, session: Db) -> JSONResponse:
+    return ok(await use_cases.for_provider(session, await settings_service.require_site(session)))
+
+
+@router.post("/use-cases", response_model=Envelope[CreatedOut], status_code=status.HTTP_201_CREATED)
+async def add_use_case(body: UseCaseIn, who: Aivaura, session: Db) -> JSONResponse:
+    return ok(CreatedOut(id=await use_cases.create(session, who, body)), status.HTTP_201_CREATED)
+
+
+@router.put("/use-cases/{use_case_id}", response_model=Envelope[EmptyOut])
+async def change_use_case(
+    use_case_id: uuid.UUID, body: UseCaseEdit, who: Aivaura, session: Db
+) -> JSONResponse:
+    await use_cases.update(session, who, use_case_id, body)
     return ok({})
 
 

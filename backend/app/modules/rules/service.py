@@ -210,6 +210,7 @@ def rule_out(row: Rule) -> RuleOut:
         window=d.window,
         permit=d.permit,
         enabled=d.enabled,
+        use_case_id=uuid.UUID(d.use_case_id) if d.use_case_id else None,
     )
 
 
@@ -285,6 +286,7 @@ def _rule_def(rule_key: uuid.UUID, number: int, body: RuleIn) -> RuleDef:
         still=body.still,
         window=body.window,
         permit=body.permit if body.measure in ZONE_MEASURES else "any",
+        use_case_id=str(body.use_case_id) if body.use_case_id else None,
     )
 
 
@@ -308,6 +310,10 @@ async def _draft_rule(session: AsyncSession, draft: ConfigVersion, rule_key: uui
     if row is None:
         raise NotFoundError("That rule was not found.")
     return row
+
+
+async def saved_rule(session: AsyncSession, draft: ConfigVersion, rule_key: uuid.UUID) -> RuleDef:
+    return parse_rule(await _draft_rule(session, draft, rule_key))
 
 
 async def update_in_draft(

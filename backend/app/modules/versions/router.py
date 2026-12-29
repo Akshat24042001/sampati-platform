@@ -12,7 +12,9 @@ from backend.app.core.deps import db_session
 from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import RULES_MANAGE, ZONES_MANAGE
+from backend.app.modules.rules import service as rules
 from backend.app.modules.settings import service as settings_service
+from backend.app.modules.use_cases import service as use_cases
 from backend.app.modules.versions import service
 from backend.app.modules.versions.schemas import ChangesOut, PublishIn, VersionOut, VisionVersionOut
 
@@ -56,7 +58,12 @@ async def discard(principal: Manage, session: Db) -> JSONResponse:
 @router.post("/{number}/restore", response_model=Envelope[VersionOut])
 async def restore(number: int, body: PublishIn, principal: Manage, session: Db) -> JSONResponse:
     site_id = await settings_service.require_site(session)
+    live = await rules.latest_published(session, site_id)
+    before = await use_cases.cameras_used(session, live.id) if live else {}
     out = await service.restore(
         session, site_id, number, body.note, actor_label=principal.username, actor_user_id=principal.user_id
     )
+    now = await rules.latest_published(session, site_id)
+    if now is not None:
+        await use_cases.check_cameras(session, before, now.id)
     return ok(out)

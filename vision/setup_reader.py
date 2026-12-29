@@ -302,6 +302,11 @@ def zone_def(row: Any, camera_ids: Sequence[uuid.UUID]) -> ZoneDef:
     )
 
 
+def _sold(grants: dict[str, signed.Grant] | None, rule: RuleDef) -> bool:
+    """A rule of a use case the site does not have is left out, as the API leaves it out (D73)."""
+    return signed.may_run(grants, rule.use_case_id, rule.measure, rule.compare.value, rule.value)
+
+
 def _readable(table: Table) -> list[Any]:
     """Every column except the camera password (the vision role may not read it, D30)."""
     return [c for c in table.c if c.name != "password_enc"]
@@ -363,7 +368,8 @@ class SetupReader:
         async with self._engine.connect() as conn:
             row = (await conn.execute(query)).one()
             given = await self.features(conn, site_id)
-        return int(row[0]), f"{row[1]} {sorted(given)}"
+            _, listed = await self._signed(conn, site_id)
+        return int(row[0]), f"{row[1]} {sorted(given)} {listed['number'] if listed else None}"
 
     async def site_timezone(self, site_id: uuid.UUID) -> str:
         sites = self._tables["sites"]
@@ -407,19 +413,27 @@ class SetupReader:
             rows = (
                 await conn.execute(select(rules.c.body).where(rules.c.config_version_id == version.id))
             ).all()
-            kit = "ppe" in await self.features(conn, site_id)
-        found = [RuleDef.model_validate(r.body) for r in rows]
+            given = await self.features(conn, site_id)
+            grants = signed.grants_of((await self._signed(conn, site_id))[1])
+        found = [r for r in (RuleDef.model_validate(row.body) for row in rows) if _sold(grants, r)]
+        kit = "ppe" in given
         return int(version.number), [r for r in found if kit or r.measure != PPE_MEASURE]
 
-    async def features(self, conn: Any, site_id: uuid.UUID) -> frozenset[str]:
-        """The switchable features this site has (D68). Without Aivaura's login on the PC, all of them."""
+    async def _signed(self, conn: Any, site_id: uuid.UUID) -> tuple[bool, dict[str, Any] | None]:
+        """(is there an Aivaura login, the newest list that counts)."""
         login, lists = self._tables["provider_accounts"], self._tables["site_feature_sets"]
         public_key = await conn.scalar(select(login.c.public_key).limit(1))
         if public_key is None:
-            return SWITCHED
+            return False, None
         query = select(lists.c.number, lists.c.body, lists.c.signature).order_by(lists.c.number.desc())
         rows = [(r.number, r.body, r.signature) for r in await conn.execute(query.limit(LISTS_TRIED))]
-        good = signed.newest(public_key, rows, str(site_id))
+        return True, signed.newest(public_key, rows, str(site_id))
+
+    async def features(self, conn: Any, site_id: uuid.UUID) -> frozenset[str]:
+        """The switchable features this site has (D68). Without Aivaura's login on the PC, all of them."""
+        managed, good = await self._signed(conn, site_id)
+        if not managed:
+            return SWITCHED
         today = datetime.now().date()
         return frozenset(name for name in SWITCHED if signed.has(good, name, today))
 

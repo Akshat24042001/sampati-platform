@@ -127,5 +127,9 @@
   "You cannot change your own access.": "तुम्ही तुमचा स्वतःचा प्रवेश बदलू शकत नाही.",
   "An Owner always has everything the site has.": "मालकाकडे नेहमी साइटवरील सर्व काही असते.",
   "Only a Supervisor or a Viewer can be held to some cameras.": "फक्त पर्यवेक्षक किंवा दर्शक यांना काही कॅमेऱ्यांपुरते मर्यादित करता येते.",
-  "That feature cannot be chosen.": "ती सुविधा निवडता येत नाही."
+  "That feature cannot be chosen.": "ती सुविधा निवडता येत नाही.",
+  "Pick a use case for this rule.": "या नियमासाठी एक वापर निवडा.",
+  "This use case is not part of your plan.": "हा वापर तुमच्या प्लॅनमध्ये नाही.",
+  "What this rule watches for cannot be changed. Add a new rule instead.": "हा नियम कशावर लक्ष ठेवतो ते बदलता येत नाही. त्याऐवजी नवीन नियम जोडा.",
+  "This use case is already on all the cameras in your plan.": "हा वापर तुमच्या प्लॅनमधील सर्व कॅमेऱ्यांवर आधीच चालू आहे."
 }

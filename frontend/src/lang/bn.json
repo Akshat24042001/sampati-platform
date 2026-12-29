@@ -1263,6 +1263,11 @@
       "vehicles_in_zone": "গাড়ি, সময়",
       "animals_in_zone": "পশু, সময়",
       "people_near_vehicle": "লোক, সময়"
+    },
+    "useCase": {
+      "label": "এটি কীসের উপর নজর রাখবে?",
+      "none": "এই জায়গার জন্য এখনও কোনো ব্যবহার চালু নেই। Aivaura-কে যোগ করতে বলুন।",
+      "cameras": "{n}টির মধ্যে {used}টি ক্যামেরায়"
     }
   },
   "permits": {

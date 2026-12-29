@@ -114,7 +114,10 @@ Here you choose which features a client gets. The client never sees it. Do this 
 4. Open Sampati's address followed by `/aivaura/` and sign in with the password and the 6 digit code.
 
 - On a PC that already has cameras, every feature stays on until you change it. On a new PC the client starts with the basics only, until you choose a plan.
-- Each time you save features it asks for your password.
+- **Use cases for this client:** tick what they bought, one by one or a whole pack, and type on how many cameras. Empty means all. The client can then only make rules from these. On a PC that was already in use, press **Start with use cases** first.
+- **Pages the client sees:** tap a page to hide it.
+- **Use case library:** press **Add use case** to make a new one, no developer needed. Type your price there; the client never sees it. What a use case watches for cannot be changed later, so make a copy for that.
+- Each time you save features or ticks it asks for your password.
 - Telegram, WhatsApp and the Claude key can be typed there. Then the lines in `local/dev.env` are not needed.
 - Lost the phone or password: run the same command with `reset` in place of `create --username aivaura`, and type the recovery code.
 - Give the client an Owner or Admin login. In **People** they add their own staff and choose what each one sees.

@@ -18,10 +18,14 @@ from backend.app.core.responses import Envelope, ok
 from backend.app.modules.access import reach
 from backend.app.modules.access.deps import Principal, require_permission
 from backend.app.modules.access.permissions import INCIDENTS_VIEW, RULES_MANAGE
+from backend.app.modules.features import service as features
+from backend.app.modules.features.catalog import SiteFeatures
 from backend.app.modules.rules import service
 from backend.app.modules.rules.models import ConfigVersion
 from backend.app.modules.rules.schemas import PPE_MEASURE, RuleIn, RuleOut, RulesOut, RuleSwitch
 from backend.app.modules.settings import service as settings_service
+from backend.app.modules.use_cases import service as use_cases
+from backend.app.modules.use_cases.schemas import RuleChoicesOut
 from backend.app.modules.zones import service as zones
 
 router = APIRouter(prefix="/rules", tags=["rules"])
@@ -31,8 +35,14 @@ Manage = Annotated[Principal, Depends(require_permission(RULES_MANAGE))]
 Db = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
-def _shown(rows: list[RuleOut], principal: Principal, seen: reach.Subjects) -> list[RuleOut]:
+def _shown(
+    rows: list[RuleOut], principal: Principal, seen: reach.Subjects, site: SiteFeatures
+) -> list[RuleOut]:
     """Without the safety kit its rules are gone. A person held to some cameras sees only those parts."""
+    for row in rows:
+        row.given = use_cases.runs(site, row)
+    if not principal.is_provider:
+        rows = [r for r in rows if r.given]
     if principal.features["ppe"] == "off":
         rows = [r for r in rows if r.measure != PPE_MEASURE]
     if seen is None:
@@ -52,7 +62,7 @@ async def list_rules(principal: View, session: Db) -> JSONResponse:
         return ok([])
     seen = await reach.subjects(session, principal)
     rows = [service.rule_out(r) for r in await service.list_rules(session, version.id)]
-    return ok(_shown(rows, principal, seen))
+    return ok(_shown(rows, principal, seen, await features.current(session)))
 
 
 @router.get("/edit", response_model=Envelope[RulesOut])
@@ -67,9 +77,17 @@ async def editing_rules(principal: Manage, session: Db) -> JSONResponse:
         RulesOut(
             version=version.number,
             is_draft=version.status == "draft",
-            rules=_shown([service.rule_out(r) for r in rows], principal, None),
+            rules=_shown(
+                [service.rule_out(r) for r in rows], principal, None, await features.current(session)
+            ),
         )
     )
+
+
+@router.get("/use-cases", response_model=Envelope[RuleChoicesOut])
+async def rule_choices(principal: Manage, session: Db) -> JSONResponse:
+    """The use cases this site has, for a new rule (D73)."""
+    return ok(await use_cases.choices(session, principal, await settings_service.require_site(session)))
 
 
 def _check_kit(principal: Principal, body: RuleIn) -> None:
@@ -88,10 +106,13 @@ async def _draft(session: AsyncSession, principal: Principal) -> tuple[ConfigVer
 @router.post("", response_model=Envelope[RuleOut], status_code=status.HTTP_201_CREATED)
 async def create_rule(body: RuleIn, principal: Manage, session: Db) -> JSONResponse:
     _check_kit(principal, body)
+    await use_cases.check_rule(session, principal, body)
     draft, zone_keys = await _draft(session, principal)
+    before = await use_cases.cameras_used(session, draft.id)
     row = await service.create_in_draft(
         session, draft, body, zone_keys, actor_label=principal.username, actor_user_id=principal.user_id
     )
+    await use_cases.check_cameras(session, before, draft.id)
     return ok(service.rule_out(row), status.HTTP_201_CREATED)
 
 
@@ -99,6 +120,9 @@ async def create_rule(body: RuleIn, principal: Manage, session: Db) -> JSONRespo
 async def update_rule(rule_id: uuid.UUID, body: RuleIn, principal: Manage, session: Db) -> JSONResponse:
     _check_kit(principal, body)
     draft, zone_keys = await _draft(session, principal)
+    old = await service.saved_rule(session, draft, rule_id)
+    await use_cases.check_rule(session, principal, body, old)
+    before = await use_cases.cameras_used(session, draft.id)
     row = await service.update_in_draft(
         session,
         draft,
@@ -108,12 +132,14 @@ async def update_rule(rule_id: uuid.UUID, body: RuleIn, principal: Manage, sessi
         actor_label=principal.username,
         actor_user_id=principal.user_id,
     )
+    await use_cases.check_cameras(session, before, draft.id)
     return ok(service.rule_out(row))
 
 
 @router.put("/{rule_id}/enabled", response_model=Envelope[RuleOut])
 async def switch_rule(rule_id: uuid.UUID, body: RuleSwitch, principal: Manage, session: Db) -> JSONResponse:
     draft, _ = await _draft(session, principal)
+    before = await use_cases.cameras_used(session, draft.id)
     row = await service.switch_in_draft(
         session,
         draft,
@@ -122,6 +148,7 @@ async def switch_rule(rule_id: uuid.UUID, body: RuleSwitch, principal: Manage, s
         actor_label=principal.username,
         actor_user_id=principal.user_id,
     )
+    await use_cases.check_cameras(session, before, draft.id)
     return ok(service.rule_out(row))
 
 

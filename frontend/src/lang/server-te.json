@@ -127,5 +127,9 @@
   "You cannot change your own access.": "మీ స్వంత యాక్సెస్‌ను మీరు మార్చలేరు.",
   "An Owner always has everything the site has.": "యజమానికి ఎప్పుడూ సైట్‌లోని అన్నీ ఉంటాయి.",
   "Only a Supervisor or a Viewer can be held to some cameras.": "సూపర్‌వైజర్ లేదా వీక్షకుడిని మాత్రమే కొన్ని కెమెరాలకు పరిమితం చేయవచ్చు.",
-  "That feature cannot be chosen.": "ఆ సౌకర్యాన్ని ఎంచుకోలేరు."
+  "That feature cannot be chosen.": "ఆ సౌకర్యాన్ని ఎంచుకోలేరు.",
+  "Pick a use case for this rule.": "ఈ నియమానికి ఒక ఉపయోగాన్ని ఎంచుకోండి.",
+  "This use case is not part of your plan.": "ఈ ఉపయోగం మీ ప్లాన్‌లో లేదు.",
+  "What this rule watches for cannot be changed. Add a new rule instead.": "ఈ నియమం దేనిని గమనిస్తుందో మార్చలేరు. బదులుగా కొత్త నియమాన్ని చేర్చండి.",
+  "This use case is already on all the cameras in your plan.": "ఈ ఉపయోగం మీ ప్లాన్‌లోని అన్ని కెమెరాలపై ఇప్పటికే ఉంది."
 }

@@ -20,6 +20,7 @@ from backend.app.modules.settings import service as settings_service
 from backend.app.modules.today import repository
 from backend.app.modules.today.schemas import RuleStateName, RuleStateOut
 from backend.app.modules.today.service import DEFAULT_TIMEZONE, seen_now
+from backend.app.modules.use_cases import service as use_cases
 from backend.app.modules.zones import service as zones
 from contracts.rules import RuleDef, in_window
 
@@ -80,9 +81,8 @@ async def rule_states(
         seen_cameras={str(c) for c in cameras},
     )
     allowed = None if subjects is None else {str(s) for s in subjects}
-    found = [(r.rule_key, versions.parse_rule(r)) for r in await versions.list_rules(session, version.id)]
     return [
         RuleStateOut(rule_key=key, state=state_of(key, rule, at))
-        for key, rule in found
+        for key, rule in await use_cases.running_rules(session, version.id)
         if allowed is None or allowed & {*rule.zone_ids, *rule.camera_ids}
     ]

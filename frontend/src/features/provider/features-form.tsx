@@ -2,46 +2,62 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { CheckChip } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Row, Section } from "@/components/ui/section";
 import { Segmented } from "@/components/ui/segmented";
 import { notify } from "@/lib/notify";
 import { CUSTOM, levelsOf, limitOf, planOf, type ProviderState } from "./logic";
 import { useSaveFeatures } from "./queries";
-import { FEATURE, LEVEL_NAME, PLAN_NAME, TEXT } from "./texts";
+import { kitFollowsTicks, soldBody, soldOf, ticksFollowKit, type LibraryItem, type Sold } from "./sold";
+import { SoldList } from "./sold-list";
+import { FEATURE, LEVEL_NAME, PLAN_NAME, TAB_NAME, TEXT } from "./texts";
 
 const shown = (n: number | null | undefined): string => (n == null ? "" : String(n));
 
-export function FeaturesForm({ state }: { state: ProviderState }) {
+export function FeaturesForm({ state, library }: { state: ProviderState; library: LibraryItem[] }) {
   const [levels, setLevels] = useState(() => levelsOf(state));
   const [cameras, setCameras] = useState(shown(state.limits.cameras));
   const [users, setUsers] = useState(shown(state.limits.users));
   const [endDate, setEndDate] = useState(state.limits.end_date ?? "");
+  const [sold, setSold] = useState(() => soldOf(state.use_cases));
+  const [hidden, setHidden] = useState(state.hidden_tabs);
   const [password, setPassword] = useState("");
   const save = useSaveFeatures();
   const plan = planOf(levels, state.plans);
   const plans = [...Object.keys(state.plans), ...(plan === CUSTOM ? [CUSTOM] : [])];
   const cameraLimit = limitOf(cameras);
   const userLimit = limitOf(users);
-  const ready = password !== "" && cameraLimit !== undefined && userLimit !== undefined && !save.isPending;
+  const soldNow = sold === null ? null : soldBody(sold);
+  const ready = password !== "" && soldNow !== undefined && cameraLimit !== undefined && userLimit !== undefined && !save.isPending;
+
+  function changeLevels(next: typeof levels): void {
+    setLevels(next);
+    setSold((now) => (now === null ? null : ticksFollowKit(now, next, library)));
+  }
+  function changeSold(next: Sold): void {
+    setLevels((now) => kitFollowsTicks(now, sold ?? {}, next, library));
+    setSold(next);
+  }
 
   function onSubmit(e: FormEvent<HTMLFormElement>): void {
     e.preventDefault();
-    if (!ready || cameraLimit === undefined || userLimit === undefined) return;
+    if (!ready || cameraLimit === undefined || userLimit === undefined || soldNow === undefined) return;
     save.mutate(
-      { plan, levels, limits: { cameras: cameraLimit, users: userLimit, end_date: endDate || null }, password },
+      { plan, levels, limits: { cameras: cameraLimit, users: userLimit, end_date: endDate || null }, password, use_cases: soldNow ?? undefined, hidden_tabs: hidden },
       { onSuccess: () => { setPassword(""); notify(TEXT.saved); }, onError: (err) => notify(err.message, "error") },
     );
   }
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
+      <SoldList library={library} sold={sold} siteCameras={state.cameras_used} onChange={changeSold} />
       <Section title={TEXT.plan} sub={TEXT.planSub}>
         <Segmented
           label={TEXT.plan}
           value={plan}
           options={plans.map((value) => ({ value, label: PLAN_NAME[value] ?? value }))}
-          onChange={(name) => setLevels((now) => state.plans[name] ?? now)}
+          onChange={(name) => changeLevels(state.plans[name] ?? levels)}
         />
       </Section>
       <Section flush title={TEXT.features}>
@@ -53,11 +69,20 @@ export function FeaturesForm({ state }: { state: ProviderState }) {
                 label={words.name}
                 value={levels[f.name] ?? f.level}
                 options={f.levels.map((value) => ({ value, label: value === "edit" && f.levels.length === 2 && f.levels[0] === "off" ? "On" : (LEVEL_NAME[value] ?? value) }))}
-                onChange={(level) => setLevels((now) => ({ ...now, [f.name]: level }))}
+                onChange={(level) => changeLevels({ ...levels, [f.name]: level })}
               />
             </Row>
           );
         })}
+      </Section>
+      <Section title={TEXT.tabs} sub={TEXT.tabsSub}>
+        <div className="flex flex-wrap gap-2">
+          {state.tabs.map((tab) => (
+            <CheckChip key={tab} checked={!hidden.includes(tab)} onChange={(on) => setHidden((now) => (on ? now.filter((x) => x !== tab) : [...now, tab]))}>
+              {TAB_NAME[tab] ?? tab}
+            </CheckChip>
+          ))}
+        </div>
       </Section>
       <Section title={TEXT.limits} sub={TEXT.limitsSub}>
         <div className="grid gap-4 sm:grid-cols-3">

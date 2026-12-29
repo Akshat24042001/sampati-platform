@@ -45,6 +45,8 @@ class RuleIn(BaseModel):
     permit: PermitNeed = "any"
     # None keeps what the rule has (a new rule is on), so editing a switched-off rule leaves it off.
     enabled: bool | None = None
+    # The sold use case it is made from (D73). A client's new rule needs one, once their site has a list.
+    use_case_id: uuid.UUID | None = None
 
 
 class RuleSwitch(BaseModel):
@@ -69,6 +71,8 @@ class RuleOut(BaseModel):
     window: RuleWindow | None = None
     permit: PermitNeed = "any"
     enabled: bool = True
+    use_case_id: uuid.UUID | None = None
+    given: bool = True  # False: its use case was taken away, so it does not run. Only Aivaura sees these
 
 
 class RulesOut(BaseModel):

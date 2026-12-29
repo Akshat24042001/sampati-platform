@@ -127,5 +127,9 @@
   "You cannot change your own access.": "നിങ്ങളുടെ സ്വന്തം പ്രവേശനം മാറ്റാൻ കഴിയില്ല.",
   "An Owner always has everything the site has.": "ഉടമയ്ക്ക് എപ്പോഴും സൈറ്റിലുള്ളതെല്ലാം ഉണ്ടാകും.",
   "Only a Supervisor or a Viewer can be held to some cameras.": "സൂപ്പർവൈസറെയോ കാഴ്ചക്കാരനെയോ മാത്രമേ ചില ക്യാമറകളിലേക്ക് പരിമിതപ്പെടുത്താനാകൂ.",
-  "That feature cannot be chosen.": "ആ സൗകര്യം തിരഞ്ഞെടുക്കാൻ കഴിയില്ല."
+  "That feature cannot be chosen.": "ആ സൗകര്യം തിരഞ്ഞെടുക്കാൻ കഴിയില്ല.",
+  "Pick a use case for this rule.": "ഈ നിയമത്തിന് ഒരു ഉപയോഗം തിരഞ്ഞെടുക്കുക.",
+  "This use case is not part of your plan.": "ഈ ഉപയോഗം നിങ്ങളുടെ പ്ലാനിൽ ഇല്ല.",
+  "What this rule watches for cannot be changed. Add a new rule instead.": "ഈ നിയമം എന്താണ് ശ്രദ്ധിക്കുന്നതെന്ന് മാറ്റാൻ കഴിയില്ല. പകരം പുതിയ നിയമം ചേർക്കുക.",
+  "This use case is already on all the cameras in your plan.": "ഈ ഉപയോഗം നിങ്ങളുടെ പ്ലാനിലെ എല്ലാ ക്യാമറകളിലും ഇതിനകം ഉണ്ട്."
 }

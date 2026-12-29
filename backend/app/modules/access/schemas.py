@@ -22,6 +22,7 @@ class UserOut(BaseModel):
     permissions: list[str]
     features: dict[str, str]
     technical: bool
+    hidden_tabs: list[str] = Field(default_factory=list)  # pages this site was not given
 
 
 class EmptyOut(BaseModel):

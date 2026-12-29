@@ -5,11 +5,12 @@ Today, Live and Alerts are not here: every site always has them.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Final, Literal
 
 from backend.app.modules.access import permissions as p
+from contracts.features import Grant
 
 Level = Literal["off", "view", "edit"]
 RANK: Final[dict[str, int]] = {"off": 0, "view": 1, "edit": 2}
@@ -84,6 +85,16 @@ NEEDS: Final[dict[str, tuple[str, Level]]] = {
 }
 
 
+# Menu entries that can be taken away. Today and Alerts always stay; the others follow their feature.
+TABS: Final = ("live", "cameras", "zones", "rules", "users", "changes", "settings")
+TAB_LEVELS: Final = frozenset({"cameras", "zones", "rules"})  # without the tab nothing can be changed there
+TAB_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
+    "users": frozenset({p.USERS_MANAGE}),
+    "changes": frozenset({p.AUDIT_VIEW}),
+    "settings": frozenset({p.SETTINGS_VIEW, p.SETTINGS_EDIT, p.SETTINGS_MANAGE}),
+}
+
+
 @dataclass(frozen=True)
 class Limits:
     cameras: int | None = None
@@ -100,6 +111,8 @@ class SiteFeatures:
     plan: str = "custom"
     managed: bool = True
     number: int = 0
+    use_cases: dict[str, Grant] | None = None  # None: not sold by use case, any rule can be made (D73)
+    hidden_tabs: frozenset[str] = frozenset()
 
     def has(self, feature: str, level: Level = "view") -> bool:
         return RANK[self.levels.get(feature, "off")] >= RANK[level]
@@ -118,6 +131,17 @@ def clean_levels(given: dict[str, str]) -> dict[str, Level]:
     for name, levels in FEATURES.items():
         out[name] = next((lv for lv in levels if lv == given.get(name)), levels[0])
     return out
+
+
+def without_tabs(site: SiteFeatures) -> SiteFeatures:
+    """A hidden Cameras, Zones or Rules page also cannot be changed through the API."""
+    held = TAB_LEVELS & site.hidden_tabs
+    levels = {name: lower(level, "view") if name in held else level for name, level in site.levels.items()}
+    return replace(site, levels=levels)
+
+
+def tab_permissions(site: SiteFeatures) -> frozenset[str]:
+    return frozenset().union(*(TAB_PERMISSIONS.get(tab, frozenset()) for tab in site.hidden_tabs))
 
 
 def for_person(site: SiteFeatures, own: dict[str, str] | None) -> dict[str, Level]:

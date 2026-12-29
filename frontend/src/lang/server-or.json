@@ -127,5 +127,9 @@
   "You cannot change your own access.": "ଆପଣ ନିଜର ପ୍ରବେଶ ବଦଳାଇପାରିବେ ନାହିଁ।",
   "An Owner always has everything the site has.": "ମାଲିକଙ୍କ ପାଖରେ ସବୁବେଳେ ସାଇଟର ସବୁକିଛି ଥାଏ।",
   "Only a Supervisor or a Viewer can be held to some cameras.": "କେବଳ ସୁପରଭାଇଜର କିମ୍ବା ଦର୍ଶକଙ୍କୁ କିଛି କ୍ୟାମେରାରେ ସୀମିତ ରଖାଯାଇପାରିବ।",
-  "That feature cannot be chosen.": "ସେହି ସୁବିଧା ବାଛିହେବ ନାହିଁ।"
+  "That feature cannot be chosen.": "ସେହି ସୁବିଧା ବାଛିହେବ ନାହିଁ।",
+  "Pick a use case for this rule.": "ଏହି ନିୟମ ପାଇଁ ଗୋଟିଏ ବ୍ୟବହାର ବାଛନ୍ତୁ।",
+  "This use case is not part of your plan.": "ଏହି ବ୍ୟବହାର ଆପଣଙ୍କ ପ୍ଲାନରେ ନାହିଁ।",
+  "What this rule watches for cannot be changed. Add a new rule instead.": "ଏହି ନିୟମ କାହା ଉପରେ ନଜର ରଖେ ତାହା ବଦଳାଯାଇପାରିବ ନାହିଁ। ଏହା ବଦଳରେ ନୂଆ ନିୟମ ଯୋଡ଼ନ୍ତୁ।",
+  "This use case is already on all the cameras in your plan.": "ଏହି ବ୍ୟବହାର ଆପଣଙ୍କ ପ୍ଲାନର ସବୁ କ୍ୟାମେରାରେ ଆଗରୁ ଚାଲୁଛି।"
 }

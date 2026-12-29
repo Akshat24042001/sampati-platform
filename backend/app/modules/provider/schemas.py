@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import date, datetime
+from typing import Annotated
 
 from pydantic import BaseModel, Field
 
@@ -32,6 +34,9 @@ class SecretOut(BaseModel):
     updated_at: datetime | None
 
 
+CameraLimit = Annotated[int, Field(ge=1, le=1000)]
+
+
 class ProviderStateOut(BaseModel):
     plan: str
     number: int
@@ -41,12 +46,18 @@ class ProviderStateOut(BaseModel):
     cameras_used: int
     users_used: int
     secrets: list[SecretOut]
+    # Use case id -> on how many cameras (None: no limit). None: any rule can be made, as before (D73).
+    use_cases: dict[uuid.UUID, int | None] | None
+    tabs: list[str]
+    hidden_tabs: list[str]
 
 
 class FeaturesIn(BaseModel):
     plan: str = Field(max_length=20)
     levels: dict[str, str]
     limits: LimitsIO
+    use_cases: dict[uuid.UUID, CameraLimit | None] | None = None  # None keeps what the site has
+    hidden_tabs: list[str] | None = None
     password: str = Field(min_length=1, max_length=256, repr=False)
 
 
@@ -74,3 +85,7 @@ class CodesOut(BaseModel):
     secret: str
     link: str
     recovery_code: str
+
+
+class CreatedOut(BaseModel):
+    id: uuid.UUID
